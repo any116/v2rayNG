@@ -264,21 +264,26 @@ object SettingsManager {
 
     fun getDomesticDnsServers(): List<String> {
         val domesticDns = Prefs.string(AppConfig.PREF_DOMESTIC_DNS) ?: AppConfig.DNS_DIRECT
-        val ret = domesticDns.split(",")
-            .filter { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
+        val ret = parseDnsServers(domesticDns) { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
         return ret.ifEmpty { listOf(AppConfig.DNS_DIRECT) }
     }
 
     fun getRemoteDnsServers(): List<String> {
         val remoteDns = Prefs.string(AppConfig.PREF_REMOTE_DNS) ?: AppConfig.DNS_PROXY
-        val ret = remoteDns.split(",")
-            .filter { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
+        val ret = parseDnsServers(remoteDns) { Utils.isPureIpAddress(it) || Utils.isCoreDNSAddress(it) }
         return ret.ifEmpty { listOf(AppConfig.DNS_PROXY) }
     }
 
     fun getVpnDnsServers(): List<String> {
         val vpnDns = Prefs.string(AppConfig.PREF_VPN_DNS) ?: AppConfig.DNS_VPN
-        return vpnDns.split(",").filter { Utils.isPureIpAddress(it) }
+        return parseDnsServers(vpnDns) { Utils.isPureIpAddress(it) }
+    }
+
+    /** Trims each entry so comma-separated preferences with spaces retain valid DNS servers. */
+    private fun parseDnsServers(raw: String, isValid: (String) -> Boolean): List<String> {
+        return raw.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && isValid(it) }
     }
 
     // ---------------- misc preferences ----------------
