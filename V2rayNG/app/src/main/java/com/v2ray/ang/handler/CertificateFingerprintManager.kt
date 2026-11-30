@@ -34,13 +34,18 @@ object CertificateFingerprintManager {
         if (!isFetchable(profile)) return null
 
         val server = profile.server?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val port = profile.serverPort?.toIntOrNull()?.takeIf { it > 0 } ?: AppConfig.DEFAULT_PORT
+        val portText = profile.serverPort.orEmpty().trim()
+        val port = if (portText.isEmpty()) {
+            AppConfig.DEFAULT_PORT
+        } else {
+            portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+        }
 
         return CertSha256Request(
             address = resolveDialAddress(server),
             port = port,
-            serverName = inferServerName(profile),
-            timeoutMs = TIMEOUT_MS,
+            serverName = inferServerName(profile) ?: server.takeUnless(Utils::isPureIpAddress),
+            timeoutMs = TIMEOUT_MS
         )
     }
 
@@ -82,7 +87,7 @@ object CertificateFingerprintManager {
     }
 
     private fun inferServerName(profile: ProfileItem): String? {
-        val sni = profile.sni?.takeIf { it.isNotBlank() }
+        val sni = profile.sni?.trim()?.takeIf { it.isNotEmpty() }
         if (sni != null && !Utils.isPureIpAddress(sni)) return sni
         if (profile.configType == EConfigType.MASQUE) {
             if (profile.masqueWarp) return AppConfig.MASQUE_WARP_SNI
