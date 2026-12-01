@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModelStore
 import com.v2ray.ang.data.repository.MainRepository
 import com.v2ray.ang.data.repository.MainServiceEvent
 import com.v2ray.ang.data.repository.SubRepository
+import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.dto.ServerScrollPosition
+import com.v2ray.ang.dto.ServerScrollPositions
 import com.v2ray.ang.ui.base.BaseEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -25,6 +29,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -49,6 +54,31 @@ class MainScrollAnchorViewModelTest {
     fun tearDown() {
         store.clear()
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun coldStartSeedsViewportsAndSavingOneLayoutPreservesTheOthers() = runTest(dispatcher) {
+        val list = ServerScrollPosition(120, 32, "list-guid")
+        val other = ServerScrollPosition(90, 8, "other-guid")
+        val grid = ServerScrollPosition(40, 20, "grid-guid")
+        val saved = ServerScrollPositions(lists = mapOf("a" to list, "b" to other), grids = mapOf("a" to grid))
+        whenever(repo.scrollPositions()).thenReturn(saved)
+        whenever(repo.selectedGroupId()).thenReturn("a")
+        whenever(repo.observeGroups()).thenReturn(flowOf(listOf(GroupMapItem("a", "A"), GroupMapItem("b", "B"))))
+        val vm = MainViewModel(repo, subRepo).also { store.put("main", it) }
+        vm.awaitReady()
+        runCurrent()
+
+        val holder = GroupScrollStates(vm.initialScrollPositions())
+        assertEquals(ScrollAnchor(list.index, list.offset, list.guid), holder.pendingAnchor("a", false))
+        assertEquals(ScrollAnchor(grid.index, grid.offset, grid.guid), holder.pendingAnchor("a", true))
+
+        val updated = ServerScrollPosition(160, 16, "updated-guid")
+        vm.onAction(MainAction.CheckpointScrollPosition("a", false, updated))
+        vm.onAction(MainAction.CheckpointScrollPosition("a", false, updated))
+        runCurrent()
+
+        verify(repo, times(1)).setScrollPositions(saved.copy(lists = saved.lists + ("a" to updated)))
     }
 
     @Test

@@ -7,9 +7,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.v2ray.ang.dto.ServerRowItem
+import com.v2ray.ang.dto.ServerScrollPosition
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filterNotNull
@@ -155,20 +158,37 @@ private fun ObserveGroupScrollAnchor(
         scrolling.cancel()
     }
 
-    // The stable items reference is a key here too; snapshotFlow observes the mutable paging state.
+    fun readAnchor(): ScrollAnchor? {
+        if (items.loadState.refresh !is LoadState.NotLoading || !layoutReady()) return null
+        val snapshot = items.itemSnapshotList
+        if (snapshot.size == 0) {
+            return if (items.loadState.append.endOfPaginationReached) ScrollAnchor(0, 0, query = requestedQuery) else null
+        }
+        // Requested text can be ahead of the currently presented/debouncing generation.
+        val presentedQuery = snapshot.items.firstOrNull()?.pagingQuery ?: return null
+        val (index, offset) = position()
+        return ScrollAnchor(index, offset, snapshot.getOrNull(index)?.guid, presentedQuery)
+    }
+
+    fun recordAnchor(anchor: ScrollAnchor, checkpoint: Boolean) {
+        val recorded = scrollStates.recordAnchor(groupId, isGrid, anchor) ?: return
+        // An empty page has no generation identity, so it must not replace a cold-start seed.
+        if (checkpoint && requestedQuery.isEmpty() && recorded.query.isEmpty() && items.itemCount > 0) {
+            val position = ServerScrollPosition(recorded.index, recorded.offset, recorded.guid)
+            latestAction(MainAction.CheckpointScrollPosition(groupId, isGrid, position))
+        }
+    }
+
+    // Keep the last visible location even if the Activity goes away while a fling is still running.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        readAnchor()?.let { recordAnchor(it, checkpoint = true) }
+    }
+
+    // Track live positions in memory, but checkpoint only when the viewport settles.
     LaunchedEffect(scrollStates, stateKey, groupId, isGrid, items, requestedQuery) {
-        snapshotFlow {
-            if (items.loadState.refresh !is LoadState.NotLoading || !layoutReady()) return@snapshotFlow null
-            val snapshot = items.itemSnapshotList
-            if (snapshot.size == 0) {
-                if (items.loadState.append.endOfPaginationReached) ScrollAnchor(0, 0, query = requestedQuery) else null
-            } else {
-                // Requested text can be ahead of the currently presented/debouncing generation.
-                val presentedQuery = snapshot.items.firstOrNull()?.pagingQuery ?: return@snapshotFlow null
-                val (index, offset) = position()
-                ScrollAnchor(index, offset, snapshot.getOrNull(index)?.guid, presentedQuery)
-            }
-        }.filterNotNull().collect { scrollStates.recordAnchor(groupId, isGrid, it) }
+        snapshotFlow { readAnchor()?.let { it to isScrolling() } }
+            .filterNotNull()
+            .collect { (anchor, scrolling) -> recordAnchor(anchor, checkpoint = !scrolling) }
     }
 }
 

@@ -85,7 +85,9 @@ fun MainScreen(
     }
     search.ObserveQuery { dispatch(MainAction.Search(it)) }
     val dialogs = remember(dispatch) { MainDialogHost(dispatch) }
-    val scrollStates = rememberSaveable(saver = GroupScrollStates.Saver) { GroupScrollStates() }
+    val scrollStates = rememberSaveable(saver = GroupScrollStates.Saver) {
+        GroupScrollStates(viewModel.initialScrollPositions())
+    }
     val handles = remember(viewModel, dialogs, scrollStates) {
         MainScreenHandles(
             dispatch = dispatch,

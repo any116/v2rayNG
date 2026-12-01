@@ -12,6 +12,9 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonPrimitive
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.AppDatabase
 import com.v2ray.ang.data.dao.ProfileDao
@@ -24,6 +27,8 @@ import com.v2ray.ang.dto.ConnectionTestResponse
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.ServerRowItem
+import com.v2ray.ang.dto.ServerScrollPosition
+import com.v2ray.ang.dto.ServerScrollPositions
 import com.v2ray.ang.dto.SubscriptionUpdateResult
 import com.v2ray.ang.dto.TestNotification
 import com.v2ray.ang.dto.TestServiceMessage
@@ -37,6 +42,7 @@ import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineDispatcher
@@ -188,6 +194,36 @@ open class MainRepository @Inject constructor(
     open fun selectedGroupId(): String = settings.string(AppConfig.CACHE_SUBSCRIPTION_ID, "").orEmpty()
 
     open suspend fun setSelectedGroupId(id: String) = settings.putString(AppConfig.CACHE_SUBSCRIPTION_ID, id)
+
+    internal open fun scrollPositions(): ServerScrollPositions? {
+        val saved = JsonUtil.parseString(settings.string(AppConfig.CACHE_SERVER_SCROLL_POSITIONS)) ?: return null
+        return ServerScrollPositions(
+            lists = decodeScrollPositions(saved.get("lists") as? JsonObject),
+            grids = decodeScrollPositions(saved.get("grids") as? JsonObject)
+        )
+    }
+
+    internal open suspend fun setScrollPositions(positions: ServerScrollPositions) = withIO {
+        val saved = JsonUtil.toJson(mapOf(
+            "lists" to encodeScrollPositions(positions.lists),
+            "grids" to encodeScrollPositions(positions.grids)
+        ))
+        settings.putString(AppConfig.CACHE_SERVER_SCROLL_POSITIONS, saved)
+    }
+
+    private fun encodeScrollPositions(positions: Map<String, ServerScrollPosition>) =
+        positions.mapValues { (_, position) -> listOf(position.index, position.offset, position.guid.orEmpty()) }
+
+    private fun decodeScrollPositions(saved: JsonObject?): Map<String, ServerScrollPosition> = buildMap {
+        saved?.entrySet()?.forEach { (groupId, value) ->
+            val fields = value as? JsonArray ?: return@forEach
+            if (fields.size() != 3) return@forEach
+            val index = (fields[0] as? JsonPrimitive)?.asString?.toIntOrNull() ?: return@forEach
+            val offset = (fields[1] as? JsonPrimitive)?.asString?.toIntOrNull() ?: return@forEach
+            val guid = (fields[2] as? JsonPrimitive)?.asString?.nullIfBlank()
+            if (index >= 0 && offset >= 0) put(groupId, ServerScrollPosition(index, offset, guid))
+        }
+    }
 
     open fun selectedGuid(): String? = settings.string(SettingsStore.KEY_SELECTED_SERVER).nullIfBlank()
 

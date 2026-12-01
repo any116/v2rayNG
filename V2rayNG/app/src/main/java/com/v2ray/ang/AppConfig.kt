@@ -106,6 +106,7 @@ object AppConfig {
 
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"
+    const val CACHE_SERVER_SCROLL_POSITIONS = "cache_server_scroll_positions"
     const val CACHE_LOGCAT_CLEARED_AT = "cache_logcat_cleared_at"
     const val CACHE_WORKER_SCHEMA_VERSION = "cache_worker_schema_version"
     const val CACHE_WIDGET_STATE = "cache_widget_state"

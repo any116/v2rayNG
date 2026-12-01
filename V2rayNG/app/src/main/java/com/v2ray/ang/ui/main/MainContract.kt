@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.runtime.Immutable
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.dto.ServerScrollPosition
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
@@ -88,6 +89,12 @@ sealed interface MainAction : BaseAction {
         val query: String
     ) : MainAction
     data class CancelScrollAnchorRestore(val requestId: String) : MainAction
+
+    data class CheckpointScrollPosition(
+        val groupId: String,
+        val isGrid: Boolean,
+        val position: ServerScrollPosition
+    ) : MainAction
     data class AddServer(val configType: EConfigType) : MainAction
     data class EditServer(val guid: String, val configType: EConfigType) : MainAction
     data class ShareQrCode(val guid: String) : MainAction

@@ -135,8 +135,9 @@ LazyColumn(state = scrollStates.list(groupId), contentPadding = contentPadding) 
 - **`collectAsLazyPagingItems()` 的结果要 `remember` 住**，不要每帧重建流。
 - **滚动状态按分组保存**：`GroupScrollStates` 用 `rememberSaveable` + Saver 持有；单列和双列
   分别按分组 ID 保存 index / 像素 offset / 首行 guid / 实际分页 query，不序列化 Compose state
-  或分页数据，也不把视口写入 Room。普通 `remember` 只覆盖同一 Composition 内的切组。
-  再次保存时必须保留尚未 compose 的恢复种子；`retain(validIds)` 同时清理实例与种子，防止复活已删除分组。
+  或分页数据。没有 Android SavedState 的冷启动，使用 Room 设置表中按分组和布局保存的未筛选锚点；
+  仅在列表停止滑动或页面暂停时通过 Action 落盘，搜索词、筛选结果、未完成的恢复与无法确认范围的空页不落盘。
+  再次保存时必须保留尚未 compose 的恢复种子，并在组列表更新时清理已删除分组。
 - **恢复锚点而不是选中节点**：可见页通过 `RestoreScrollAnchor` Action 请求 ViewModel 调已有
   `MainRepository.indexOf`，相关联的 `ScrollAnchorResolved` Event 由屏内处理；不把锚点放进 UiState，
   不暴露绕过 Action 的挂起查询。GUID 重排时保留原像素偏移；已删除/已过滤行退到有效的保存下标。

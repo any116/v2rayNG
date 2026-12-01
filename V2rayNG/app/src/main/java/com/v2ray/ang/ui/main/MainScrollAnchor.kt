@@ -77,8 +77,9 @@ internal class ScrollAnchorStore(seeds: Map<String, ScrollAnchor> = emptyMap()) 
 
     fun pending(groupId: String): ScrollAnchor? = anchors[groupId].takeIf { groupId in pendingIds }
 
-    fun record(groupId: String, anchor: ScrollAnchor) {
-        if (groupId !in pendingIds) anchors[groupId] = mergeScrollAnchor(anchors[groupId], anchor)
+    fun record(groupId: String, anchor: ScrollAnchor): ScrollAnchor? {
+        if (groupId in pendingIds) return null
+        return mergeScrollAnchor(anchors[groupId], anchor).also { anchors[groupId] = it }
     }
 
     fun finishRestore(groupId: String, anchor: ScrollAnchor? = null) {

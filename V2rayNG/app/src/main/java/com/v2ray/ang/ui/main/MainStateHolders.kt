@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.paging.PagingData
 import com.v2ray.ang.dto.ServerRowItem
+import com.v2ray.ang.dto.ServerScrollPositions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,11 @@ class GroupScrollStates private constructor(
     gridSeeds: Map<String, ScrollAnchor>
 ) {
     constructor() : this(emptyMap(), emptyMap())
+
+    internal constructor(positions: ServerScrollPositions) : this(
+        positions.lists.mapValues { (_, position) -> ScrollAnchor(position.index, position.offset, position.guid) },
+        positions.grids.mapValues { (_, position) -> ScrollAnchor(position.index, position.offset, position.guid) }
+    )
 
     private val listAnchors = ScrollAnchorStore(listSeeds)
     private val gridAnchors = ScrollAnchorStore(gridSeeds)

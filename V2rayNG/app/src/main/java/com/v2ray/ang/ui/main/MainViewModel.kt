@@ -9,6 +9,7 @@ import com.v2ray.ang.data.repository.MainServiceEvent
 import com.v2ray.ang.data.repository.SubRepository
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.ServerRowItem
+import com.v2ray.ang.dto.ServerScrollPositions
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseText
@@ -161,6 +162,8 @@ class MainViewModel @Inject constructor(
     private var selectionSeeded = false
     private var groupSelectionWriteJob: Job? = null
     private val scrollAnchorJobs = ConcurrentHashMap<String, Job>()
+    private var savedScrollPositions: ServerScrollPositions? = null
+    private var scrollPositionsWriteJob: Job? = null
 
     /** Main-thread only: awaitReady() is always called from MainActivity's LaunchedEffect. */
     private var storageReadyHandled = false
@@ -190,9 +193,14 @@ class MainViewModel @Inject constructor(
         repo.retryBootstrap()
     }
 
+    /** Cold-start seeds only; live viewports remain owned by the screen. Called after the storage gate. */
+    internal fun initialScrollPositions(): ServerScrollPositions =
+        savedScrollPositions ?: repo.scrollPositions() ?: ServerScrollPositions.Empty
+
     private fun onStorageReady() {
         if (storageReadyHandled) return
         storageReadyHandled = true
+        savedScrollPositions = initialScrollPositions()
         setState {
             copy(
                 selectedGuid = repo.selectedGuid(),
@@ -241,6 +249,7 @@ class MainViewModel @Inject constructor(
             MainAction.LocateFailed -> toastError()
             is MainAction.RestoreScrollAnchor -> restoreScrollAnchor(action)
             is MainAction.CancelScrollAnchorRestore -> scrollAnchorJobs.remove(action.requestId)?.cancel()
+            is MainAction.CheckpointScrollPosition -> checkpointScrollPosition(action)
             is MainAction.AddServer -> navigate(
                 AppRoute.ServerEdit(
                     configType = action.configType.value,
@@ -277,6 +286,7 @@ class MainViewModel @Inject constructor(
             val validIds = groups.mapTo(HashSet()) { it.id }
             retainPagers(validIds)
             countFlows.keys.removeAll { it !in validIds }
+            retainScrollPositions(validIds)
 
             val seededId = if (!selectionSeeded && groups.isNotEmpty()) {
                 selectionSeeded = true
@@ -481,6 +491,40 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    private fun checkpointScrollPosition(action: MainAction.CheckpointScrollPosition) {
+        val positions = savedScrollPositions ?: return
+        val (groupId, isGrid, position) = action
+        if (state.groups.none { it.id == groupId }) return
+        val updated = if (isGrid) {
+            positions.copy(grids = positions.grids + (groupId to position))
+        } else {
+            positions.copy(lists = positions.lists + (groupId to position))
+        }
+        persistScrollPositions(updated)
+    }
+
+    private fun retainScrollPositions(validIds: Set<String>) {
+        val positions = savedScrollPositions ?: return
+        // The All tab may be temporarily hidden rather than removed.
+        persistScrollPositions(positions.copy(
+            lists = positions.lists.filterKeys { it.isEmpty() || it in validIds },
+            grids = positions.grids.filterKeys { it.isEmpty() || it in validIds }
+        ))
+    }
+
+    private fun persistScrollPositions(positions: ServerScrollPositions) {
+        if (positions == savedScrollPositions) return
+        savedScrollPositions = positions
+        // A newer checkpoint must not be overwritten by an older one still finishing on IO.
+        val previous = scrollPositionsWriteJob
+        scrollPositionsWriteJob = launch(onError = {}) {
+            withContext(NonCancellable) {
+                previous?.join()
+                repo.setScrollPositions(positions)
+            }
+        }
+    }
+
     private fun setSearchActive(active: Boolean) {
         if (active == state.isSearchActive) return
         setState { copy(isSearchActive = active) }
@@ -676,6 +720,7 @@ class MainViewModel @Inject constructor(
         batchGroupId = null
         groupSelectionWriteJob?.cancel()
         groupSelectionWriteJob = null
+        scrollPositionsWriteJob = null
         scrollAnchorJobs.values.forEach { it.cancel() }
         scrollAnchorJobs.clear()
         // Every CachedPager scope is a child of viewModelScope's Job, which ViewModel.clear()
