@@ -23,12 +23,12 @@ object RootLanSharing {
      * The cheap, usually-false preference is checked first so the common path
      * short-circuits before touching root state.
      */
-    fun startClientSharing(context: Context): Boolean {
+    fun startClientSharing(context: Context, socksPort: Int): Boolean {
         if (!Prefs.bool(AppConfig.PREF_ROOT_LAN_SHARING, false) || !RootManager.cachedRoot()) return true
         if (lanShareJob != null) return false
 
         lanSharingStarted = true
-        lanShareJob = CoroutineScope(Dispatchers.IO).launch { RootProxyManager.startClientSharing(context) }
+        lanShareJob = CoroutineScope(Dispatchers.IO).launch { RootProxyManager.startClientSharing(context, socksPort) }
         return true
     }
 

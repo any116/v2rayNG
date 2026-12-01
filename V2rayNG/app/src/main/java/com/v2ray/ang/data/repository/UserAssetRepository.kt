@@ -227,7 +227,7 @@ open class UserAssetRepository @Inject constructor(
     }
 
     /** Snapshots proxy settings once per batch; replaceable without initializing process-wide services. */
-    protected open fun downloadRequest(): UrlContentRequest = UrlContentRequest(
+    protected open suspend fun downloadRequest(): UrlContentRequest = UrlContentRequest(
         url = null,
         timeout = 15000,
         httpPort = SettingsManager.getHttpPort(),

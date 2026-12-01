@@ -48,9 +48,9 @@ object RootProxyManager {
         "::1/128", "fe80::/10", "fc00::/7", "ff00::/8"
     )
 
-    fun start(context: Context): Boolean {
+    fun start(context: Context, socksPort: Int): Boolean {
         teardown(context)
-        val script = buildTun2socksSetup(context) ?: return false
+        val script = buildTun2socksSetup(context, socksPort) ?: return false
         val result = RootShell.runScript(context, "setup_rules.sh", script)
         if (!result.success) {
             LogUtil.e(AppConfig.TAG, "RootProxyManager: setup failed, rolling back:\n${result.output}")
@@ -66,9 +66,9 @@ object RootProxyManager {
      * and forwards tethered clients into it, WITHOUT capturing the device's own traffic
      * (that keeps flowing through the VpnService). Requires root.
      */
-    fun startClientSharing(context: Context): Boolean {
+    fun startClientSharing(context: Context, socksPort: Int): Boolean {
         teardown(context)
-        val script = buildTun2socksSetup(context, captureDeviceTraffic = false, forceLanShare = true)
+        val script = buildTun2socksSetup(context, socksPort, captureDeviceTraffic = false, forceLanShare = true)
             ?: return false
         val result = RootShell.runScript(context, "setup_rules.sh", script)
         if (!result.success) {
@@ -101,6 +101,7 @@ object RootProxyManager {
      */
     private fun buildTun2socksSetup(
         context: Context,
+        socksPort: Int,
         captureDeviceTraffic: Boolean = true,
         forceLanShare: Boolean = false,
     ): String? {
@@ -112,7 +113,6 @@ object RootProxyManager {
         val appUid = context.applicationInfo.uid
         val socksUsername = SettingsManager.getSocksUsername()
         val socksPassword = SettingsManager.getSocksPassword()
-        val port = SettingsManager.getSocksPort()
         val runDir = File(context.filesDir, AppConfig.ROOT_RUNTIME_DIR)
         if (!runDir.isDirectory && !runDir.mkdirs()) {
             LogUtil.e(AppConfig.TAG, "RootProxyManager: failed to create runtime directory at ${runDir.absolutePath}")
@@ -126,7 +126,7 @@ object RootProxyManager {
         val lanShare = forceLanShare || Prefs.bool(AppConfig.PREF_ROOT_LAN_SHARING, false)
         val corePid = Process.myPid()
 
-        val config = buildHevConfig(socksUsername, socksPassword, port, ipv6)
+        val config = buildHevConfig(socksUsername, socksPassword, socksPort, ipv6)
         if (!writeHevConfig(cfgFile, config)) {
             return null
         }

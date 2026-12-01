@@ -38,7 +38,7 @@ object CoreConfigManager {
      * Build the runtime configuration for normal startup.
      * Suspends: it reads the profile, routing rules and subscription neighbours.
      */
-    suspend fun getV2rayConfig(context: Context, guid: String): ConfigResult {
+    suspend fun getV2rayConfig(context: Context, guid: String, socksPort: Int? = null): ConfigResult {
         return try {
             val configContext = CoreConfigContextBuilder.build(context, guid)
                 ?: return ConfigResult(
@@ -50,7 +50,8 @@ object CoreConfigManager {
             if (configContext.isCustom) {
                 buildV2rayCustomConfig(context, configContext)
             } else {
-                toConfigResult(configContext, buildUnifiedConfig(configContext))
+                val port = socksPort ?: SettingsManager.getSocksPort()
+                toConfigResult(configContext, buildUnifiedConfig(configContext, port))
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
@@ -79,7 +80,8 @@ object CoreConfigManager {
             if (configContext.isCustom) {
                 return buildV2rayCustomConfig(context, configContext)
             }
-            val v2rayConfig = buildUnifiedConfig(configContext)
+            // Latency tests remove the inbounds, so they don't need to resolve the runtime port.
+            val v2rayConfig = buildUnifiedConfig(configContext, AppConfig.PORT_SOCKS.toInt())
             postProcessForSpeedtest(v2rayConfig)
 
             toConfigResult(configContext, v2rayConfig)
@@ -186,7 +188,7 @@ object CoreConfigManager {
      * The analyzed outbound plan is consumed in order and converted to concrete
      * outbounds before routing, DNS, and runtime extras are assembled.
      */
-    private fun buildUnifiedConfig(configContext: CoreConfigContext): V2rayConfig {
+    private fun buildUnifiedConfig(configContext: CoreConfigContext, socksPort: Int): V2rayConfig {
         require(configContext.resolvedOutbounds.isNotEmpty()) { "resolvedOutbounds must not be empty for a non-CUSTOM context" }
         val primaryResolvedOutbound = configContext.resolvedOutbounds.first()
 
@@ -195,7 +197,7 @@ object CoreConfigManager {
         v2rayConfig.remarks = primaryResolvedOutbound.profile.remarks
 
         val fakeDnsDomains = fakeDnsDomains(configContext)
-        configureInbounds(v2rayConfig, enableFakeDns = fakeDnsDomains.isNotEmpty())
+        configureInbounds(v2rayConfig, socksPort, enableFakeDns = fakeDnsDomains.isNotEmpty())
 
         if (v2rayConfig.outbounds.isNotEmpty()) {
             v2rayConfig.outbounds.removeAt(0)
@@ -536,7 +538,7 @@ object CoreConfigManager {
     /**
      * Configure inbound listeners and related runtime options.
      */
-    private fun configureInbounds(v2rayConfig: V2rayConfig, enableFakeDns: Boolean) {
+    private fun configureInbounds(v2rayConfig: V2rayConfig, socksPort: Int, enableFakeDns: Boolean) {
         val vpn = SettingsManager.isVpnMode()
         val useHev = SettingsManager.isUsingHevTun()
         val forcedByHev = vpn && useHev
@@ -549,7 +551,6 @@ object CoreConfigManager {
         val enableSocksUdp = forcedByHev || forcedBySocksRoot
                 || Prefs.bool(AppConfig.PREF_SOCKS_ENABLE_UDP, AppConfig.SOCKS_ENABLE_UDP_DEFAULT)
 
-        val socksPort = SettingsManager.getSocksPort()
         val socksUsername = SettingsManager.getSocksUsername()
         val socksPassword = SettingsManager.getSocksPassword()
         val inbound1 = v2rayConfig.inbounds[0]
@@ -590,7 +591,7 @@ object CoreConfigManager {
             val inbound2 = JsonUtil.fromJson(JsonUtil.toJson(inbound1), V2rayConfig.InboundBean::class.java)
                 ?: error("Failed to clone inbound template")
             inbound2.tag = EConfigType.HTTP.name.lowercase()
-            inbound2.port = SettingsManager.getHttpPort()
+            inbound2.port = SettingsManager.httpPortForSocksPort(socksPort, isXray = false)
             inbound2.protocol = EConfigType.HTTP.name.lowercase()
             inbound2.settings?.auth = null
             inbound2.settings?.udp = null

@@ -12,6 +12,7 @@ import com.v2ray.ang.AppConfig.GEOSITE_PRIVATE
 import com.v2ray.ang.AppConfig.TAG_DIRECT
 import com.v2ray.ang.AppConfig.VPN
 import com.v2ray.ang.data.Prefs
+import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.dao.RoutingDao
 import com.v2ray.ang.data.dao.SubscriptionDao
@@ -32,8 +33,12 @@ import kotlin.random.Random
 
 object SettingsManager {
 
-    @Volatile
-    private var runtimeSocksPort: Int? = null
+    private const val DYNAMIC_SOCKS_PORT_MIN = 10000
+    private const val MAX_LOCAL_PORT = 65535
+
+    private val settings: SettingsStore by lazy {
+        PlatformDependencies.settingsStore(AngApplication.application)
+    }
 
     /**
      * by lazy: every accessor goes through EntryPointAccessors.fromApplication, which resolves
@@ -194,34 +199,41 @@ object SettingsManager {
 
     // ---------------- ports ----------------
 
-    fun getSocksPort(): Int {
-        val port = if (isDynamicSocksPort()) {
-            // Process-local value first (just set by this process on core start). Fall back to
-            // the persisted value written by whichever process last started the core, then to a
-            // fresh draw. UI-side HTTP requests must target the same port the daemon listens on,
-            // and that only works because the port is stored instead of being process-local.
-            runtimeSocksPort
-                ?: Prefs.int(AppConfig.CACHE_RUNTIME_SOCKS_PORT, 0).takeIf { it > 0 }
-                ?: refreshRuntimeSocksPort()
-        } else {
-            Utils.parseInt(Prefs.string(AppConfig.PREF_SOCKS_PORT), AppConfig.PORT_SOCKS.toInt())
-        }
-        return port ?: AppConfig.PORT_SOCKS.toInt()
-    }
+    /** Exported configs can use the configured port before the first core launch. */
+    suspend fun getSocksPort(): Int = resolveSocksPort(settings) ?: configuredSocksPort(settings)
 
-    /**
-     * Called once per core launch from CoreStartup. Persists the value so sibling processes
-     * converge on the same port.
-     */
-    @Synchronized
-    fun refreshRuntimeSocksPort(): Int? {
-        if (isDynamicSocksPort()) {
-            val port = Random.nextInt(10000, 65535)
-            runtimeSocksPort = port
-            Prefs.setInt(AppConfig.CACHE_RUNTIME_SOCKS_PORT, port)
-            return port
+    /** An HTTP request must not guess a dynamic port that the daemon has not published. */
+    suspend fun getHttpPort(): Int = getHttpPort(settings, Utils.isXray())
+
+    internal suspend fun getHttpPort(settings: SettingsStore, isXray: Boolean): Int =
+        resolveSocksPort(settings)?.let { httpPortForSocksPort(it, isXray) } ?: 0
+
+    internal fun httpPortForSocksPort(socksPort: Int, isXray: Boolean = Utils.isXray()): Int =
+        when {
+            socksPort !in 1..MAX_LOCAL_PORT -> 0
+            isXray -> socksPort
+            socksPort < MAX_LOCAL_PORT -> socksPort + 1
+            else -> 0
         }
-        return null
+
+    private suspend fun resolveSocksPort(settings: SettingsStore): Int? =
+        if (settings.bool(AppConfig.PREF_DYNAMIC_SOCKS_PORT)) {
+            settings.readCommittedInt(AppConfig.CACHE_RUNTIME_SOCKS_PORT)
+                ?.takeIf { it in DYNAMIC_SOCKS_PORT_MIN..MAX_LOCAL_PORT }
+        } else {
+            configuredSocksPort(settings)
+        }
+
+    private fun configuredSocksPort(settings: SettingsStore): Int =
+        Utils.parseInt(settings.string(AppConfig.PREF_SOCKS_PORT), AppConfig.PORT_SOCKS.toInt())
+
+    /** Only daemon startup may choose a port; commit it before configuring any listeners. */
+    internal suspend fun prepareSocksPort(settings: SettingsStore): Int {
+        if (!settings.bool(AppConfig.PREF_DYNAMIC_SOCKS_PORT)) return configuredSocksPort(settings)
+        // Leave room for a separate HTTP listener at SOCKS + 1 on non-Xray builds.
+        val port = Random.nextInt(DYNAMIC_SOCKS_PORT_MIN, MAX_LOCAL_PORT)
+        settings.putInt(AppConfig.CACHE_RUNTIME_SOCKS_PORT, port)
+        return port
     }
 
     fun getSocksUsername(): String? =
@@ -229,11 +241,6 @@ object SettingsManager {
 
     fun getSocksPassword(): String? =
         Prefs.string(AppConfig.PREF_SOCKS_PASSWORD)?.trim()?.takeIf { it.isNotEmpty() }
-
-    fun getHttpPort(): Int = getSocksPort() + if (Utils.isXray()) 0 else 1
-
-    private fun isDynamicSocksPort(): Boolean =
-        Prefs.bool(AppConfig.PREF_DYNAMIC_SOCKS_PORT, false)
 
     // ---------------- assets ----------------
 

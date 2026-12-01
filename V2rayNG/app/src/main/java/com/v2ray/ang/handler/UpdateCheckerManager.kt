@@ -32,6 +32,7 @@ object UpdateCheckerManager {
         )
         if (response.isNullOrEmpty()) {
             val httpPort = SettingsManager.getHttpPort()
+            check(httpPort != 0) { "Failed to get response" }
             response = HttpUtil.getUrlContent(
                 UrlContentRequest(
                     url = url,

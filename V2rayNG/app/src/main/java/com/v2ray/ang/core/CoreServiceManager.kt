@@ -72,6 +72,10 @@ object CoreServiceManager {
     @Volatile
     private var currentVpnInterface: ParcelFileDescriptor? = null
 
+    // The VPN's advertised HTTP proxy and tun2socks keep this port during a network handover.
+    // Protected by coreLifecycleMutex, like the core launch/reload itself.
+    private var currentSocksPort: Int? = null
+
     private val bgScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: Uncaught background failure", error)
@@ -116,17 +120,22 @@ object CoreServiceManager {
     suspend fun startCoreLoop(
         vpnInterface: ParcelFileDescriptor?,
         requestToken: Long = startRequestToken(),
+        socksPort: Int? = null,
     ): Boolean {
         val pendingStop = synchronized(lifecycleJobsLock) { stopJob }
         pendingStop?.join()
         if (requestToken != lifecycleGeneration.get()) return false
         return coreLifecycleMutex.withLock {
             if (requestToken != lifecycleGeneration.get()) return@withLock false
-            startCoreLoopLocked(vpnInterface, requestToken)
+            startCoreLoopLocked(vpnInterface, requestToken, socksPort)
         }
     }
 
-    private suspend fun startCoreLoopLocked(vpnInterface: ParcelFileDescriptor?, requestToken: Long): Boolean {
+    private suspend fun startCoreLoopLocked(
+        vpnInterface: ParcelFileDescriptor?,
+        requestToken: Long,
+        socksPort: Int?,
+    ): Boolean {
         if (isRunning()) {
             LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
             return false
@@ -136,7 +145,7 @@ object CoreServiceManager {
             return false
         }
         return try {
-            doStartCoreLoop(service, vpnInterface, requestToken)
+            doStartCoreLoop(service, vpnInterface, requestToken, socksPort ?: SettingsManager.getSocksPort())
             true
         } catch (e: CancellationException) {
             unregisterReceiverSafely(service)
@@ -156,11 +165,13 @@ object CoreServiceManager {
         service: Service,
         vpnInterface: ParcelFileDescriptor?,
         requestToken: Long,
+        socksPort: Int,
     ) {
         ensureStartCurrent(requestToken)
         registerReceiverSafely(service)
         currentVpnInterface = vpnInterface
-        launchCore(service, vpnInterface, requestToken = requestToken)
+        launchCore(service, vpnInterface, socksPort, requestToken = requestToken)
+        currentSocksPort = socksPort
         startNetworkMonitor(service)
     }
 
@@ -195,6 +206,7 @@ object CoreServiceManager {
     private suspend fun launchCore(
         service: Service,
         vpnInterface: ParcelFileDescriptor?,
+        socksPort: Int,
         isReload: Boolean = false,
         requestToken: Long? = null,
     ) {
@@ -213,7 +225,7 @@ object CoreServiceManager {
         }
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
-        val result = CoreConfigManager.getV2rayConfig(service, guid)
+        val result = CoreConfigManager.getV2rayConfig(service, guid, socksPort)
         LogUtil.d(AppConfig.TAG, result.content)
         if (!result.status) {
             error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
@@ -302,6 +314,7 @@ object CoreServiceManager {
                             LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop V2Ray loop", e)
                         } finally {
                             currentConfig = null
+                            currentSocksPort = null
                         }
                     }
                 }
@@ -351,10 +364,11 @@ object CoreServiceManager {
                 }
 
                 val tunFd = currentVpnInterface
+                val socksPort = checkNotNull(currentSocksPort)
                 LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
                 withContext(NonCancellable) {
                     coreController.stopLoop()
-                    launchCore(service, tunFd, isReload = true)
+                    launchCore(service, tunFd, socksPort, isReload = true)
                 }
                 LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
                 true

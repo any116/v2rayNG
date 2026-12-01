@@ -100,15 +100,17 @@ open class PerAppProxyRepository @Inject constructor(
         val url = AppConfig.ANDROID_PACKAGE_NAME_LIST_URL
         val direct = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = TIMEOUT_MS))
             ?.takeIf { it.isNotBlank() }
-        val downloaded = direct ?: HttpUtil.getUrlContent(
-            UrlContentRequest(
-                url = url,
-                timeout = TIMEOUT_MS,
-                httpPort = SettingsManager.getHttpPort(),
-                proxyUsername = SettingsManager.getSocksUsername(),
-                proxyPassword = SettingsManager.getSocksPassword()
-            )
-        )?.takeIf { it.isNotBlank() }
+        val downloaded = direct ?: SettingsManager.getHttpPort().takeIf { it != 0 }?.let { httpPort ->
+            HttpUtil.getUrlContent(
+                UrlContentRequest(
+                    url = url,
+                    timeout = TIMEOUT_MS,
+                    httpPort = httpPort,
+                    proxyUsername = SettingsManager.getSocksUsername(),
+                    proxyPassword = SettingsManager.getSocksPassword()
+                )
+            )?.takeIf { it.isNotBlank() }
+        }
 
         downloaded ?: runCatching { Utils.readTextFromAssets(app, BUNDLED_PROXY_LIST) }
             .onFailure { LogUtil.e(AppConfig.TAG, "Failed to read bundled proxy list", it) }

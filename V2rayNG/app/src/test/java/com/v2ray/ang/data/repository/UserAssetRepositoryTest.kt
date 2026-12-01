@@ -229,7 +229,7 @@ class UserAssetRepositoryTest {
         httpPort: Int = 0,
         transfer: (UrlContentRequest, File) -> Boolean
     ): UserAssetRepository = object : UserAssetRepository(app, assetDao, settings, dispatcher) {
-        protected override fun downloadRequest(): UrlContentRequest = UrlContentRequest(
+        protected override suspend fun downloadRequest(): UrlContentRequest = UrlContentRequest(
             url = null,
             httpPort = httpPort,
             proxyUsername = "test-user",

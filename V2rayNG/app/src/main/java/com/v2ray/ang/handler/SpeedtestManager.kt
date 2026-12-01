@@ -54,7 +54,7 @@ object SpeedtestManager {
         return -1
     }
 
-    fun getRemoteIPInfo(): RemoteEndpointInfo? {
+    suspend fun getRemoteIPInfo(): RemoteEndpointInfo? {
         val url = Prefs.string(AppConfig.PREF_IP_API_URL)
             .takeIf { !it.isNullOrBlank() } ?: AppConfig.IP_API_URL
 

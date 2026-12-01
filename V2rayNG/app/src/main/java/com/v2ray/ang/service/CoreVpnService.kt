@@ -36,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicBoolean
@@ -109,8 +110,10 @@ class CoreVpnService : VpnService(), ServiceControl {
         val requestedGuid = intent?.getStringExtra(LauncherManager.EXTRA_SELECTED_GUID)
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
 
-        startJob?.cancel()
+        val previousStart = startJob
         startJob = serviceScope.launch {
+            previousStart?.cancelAndJoin()
+            if (CoreServiceManager.isRunning()) return@launch
             if (!startSequence(requestedGuid, requestToken)) {
                 unlockStart()
                 stopSelf()
@@ -132,7 +135,8 @@ class CoreVpnService : VpnService(), ServiceControl {
         // Aborts when this process' storage bootstrap (integrity check and snapshot refresh)
         // failed: starting the core on coded defaults would ignore the user's mode,
         // ports and routing settings.
-        if (!CoreStartup.refreshPreferences(this)) {
+        val socksPort = CoreStartup.prepareLaunch(this)
+        if (socksPort == null) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: storage not ready; aborting start")
             // The start command was already accepted; without a terminal message the UI, tile
             // and widget would keep waiting for a start that never happens.
@@ -149,16 +153,16 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
 
         val bypassLan = SettingsManager.routingRulesetsBypassLan()
-        if (!setupVpnService(bypassLan)) {
+        if (!setupVpnService(bypassLan, socksPort)) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Setup failed")
             return false
         }
-        if (!CoreServiceManager.startCoreLoop(mInterface, requestToken)) {
+        if (!CoreServiceManager.startCoreLoop(mInterface, requestToken, socksPort)) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to start core loop")
             stopAllService()
             return false
         }
-        RootLanSharing.startClientSharing(this)
+        RootLanSharing.startClientSharing(this, socksPort)
         return true
     }
 
@@ -184,20 +188,20 @@ class CoreVpnService : VpnService(), ServiceControl {
         super.attachBaseContext(AppLocaleManager.localizedContext(base))
     }
 
-    private fun setupVpnService(bypassLan: Boolean): Boolean {
+    private fun setupVpnService(bypassLan: Boolean, socksPort: Int): Boolean {
         if (prepare(this) != null) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Permission not granted")
             return false
         }
-        if (configureVpnService(bypassLan) != true) {
+        if (configureVpnService(bypassLan, socksPort) != true) {
             LogUtil.e(AppConfig.TAG, "StartCore-VPN: Configuration failed")
             return false
         }
-        runTun2socks()
+        runTun2socks(socksPort)
         return true
     }
 
-    private fun configureVpnService(bypassLan: Boolean): Boolean {
+    private fun configureVpnService(bypassLan: Boolean, socksPort: Int): Boolean {
         val builder = Builder()
         configureNetworkSettings(builder, bypassLan)
         configurePerAppProxy(builder)
@@ -208,7 +212,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             LogUtil.w(AppConfig.TAG, "Failed to close old interface", e)
         }
 
-        configurePlatformFeatures(builder)
+        configurePlatformFeatures(builder, socksPort)
 
         return try {
             mInterface = builder.establish()!!
@@ -251,11 +255,12 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
     }
 
-    private fun configurePlatformFeatures(builder: Builder) {
+    private fun configurePlatformFeatures(builder: Builder, socksPort: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
             if (Prefs.bool(AppConfig.PREF_APPEND_HTTP_PROXY)) {
-                builder.setHttpProxy(ProxyInfo.buildDirectProxy(LOOPBACK, SettingsManager.getHttpPort()))
+                val httpPort = SettingsManager.httpPortForSocksPort(socksPort)
+                if (httpPort != 0) builder.setHttpProxy(ProxyInfo.buildDirectProxy(LOOPBACK, httpPort))
             }
         }
     }
@@ -295,13 +300,14 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
     }
 
-    private fun runTun2socks() {
+    private fun runTun2socks(socksPort: Int) {
         tun2SocksService = if (SettingsManager.isUsingHevTun()) {
             TProxyService(
                 context = applicationContext,
                 vpnInterface = mInterface,
+                socksPort = socksPort,
                 isRunningProvider = { isRunning },
-                restartCallback = { runTun2socks() }
+                restartCallback = { runTun2socks(socksPort) }
             )
         } else {
             null

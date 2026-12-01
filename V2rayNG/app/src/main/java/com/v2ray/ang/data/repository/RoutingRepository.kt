@@ -150,13 +150,15 @@ open class RoutingRepository @Inject constructor(
             val request = UrlContentRequest(url = url.toString())
             val direct = HttpUtil.getUrlContent(request)?.takeIf { it.isNotBlank() }
             currentCoroutineContext().ensureActive()
-            direct ?: HttpUtil.getUrlContent(
-                request.copy(
-                    httpPort = SettingsManager.getHttpPort(),
-                    proxyUsername = SettingsManager.getSocksUsername(),
-                    proxyPassword = SettingsManager.getSocksPassword()
-                )
-            )?.takeIf { it.isNotBlank() } ?: return@runIO false
+            direct ?: SettingsManager.getHttpPort().takeIf { it != 0 }?.let { httpPort ->
+                HttpUtil.getUrlContent(
+                    request.copy(
+                        httpPort = httpPort,
+                        proxyUsername = SettingsManager.getSocksUsername(),
+                        proxyPassword = SettingsManager.getSocksPassword()
+                    )
+                )?.takeIf { it.isNotBlank() }
+            } ?: return@runIO false
         }
         // Blocking HTTP calls may finish after the importing screen has been closed.
         currentCoroutineContext().ensureActive()

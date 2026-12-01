@@ -661,7 +661,9 @@ object AngConfigManager {
                     proxyUsername = proxyUsername,
                     proxyPassword = proxyPassword
                 )
-                var downloaded = downloadSubscription(proxyRequest, download) { context.ensureActive() }
+                var downloaded = if (proxyRequest.httpPort == 0) 0L else {
+                    downloadSubscription(proxyRequest, download) { context.ensureActive() }
+                }
                 if (downloaded == 0L) {
                     downloaded = downloadSubscription(directRequest, download) { context.ensureActive() }
                 }

@@ -78,9 +78,12 @@ class CoreRootService : Service(), ServiceControl {
 
         // Child of the service-owned scope, so onDestroy cancels it. A second equivalent command
         // must not install a second rule set: cancel the in-flight attempt before replacing it.
-        setupJob?.cancel()
+        val previousSetup = setupJob
         setupJob = serviceScope.launch {
-            if (!CoreStartup.refreshPreferences(this@CoreRootService)) {
+            previousSetup?.cancelAndJoin()
+            if (CoreServiceManager.isRunning()) return@launch
+            val socksPort = CoreStartup.prepareLaunch(this@CoreRootService)
+            if (socksPort == null) {
                 LogUtil.e(AppConfig.TAG, "StartCore-Root: storage not ready; aborting start")
                 // The start command was already accepted; without a terminal message the UI,
                 // tile and widget would keep waiting for a start that never happens.
@@ -98,12 +101,12 @@ class CoreRootService : Service(), ServiceControl {
 
             // In-process core first (this also posts the foreground notification), then install the
             // root routing. Order is load-bearing: rules must never point at a dead core.
-            if (!CoreServiceManager.startCoreLoop(null, requestToken)) {
+            if (!CoreServiceManager.startCoreLoop(null, requestToken, socksPort)) {
                 LogUtil.e(AppConfig.TAG, "StartCore-Root: core failed to start")
                 stopService()
                 return@launch
             }
-            if (!RootProxyManager.start(this@CoreRootService)) {
+            if (!RootProxyManager.start(this@CoreRootService, socksPort)) {
                 LogUtil.e(AppConfig.TAG, "StartCore-Root: failed to start root mode, stopping")
                 stopService()
             }

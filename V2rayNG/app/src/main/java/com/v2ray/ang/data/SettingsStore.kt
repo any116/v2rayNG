@@ -144,6 +144,9 @@ class SettingsStore @Inject constructor(
         return JsonUtil.fromJsonSafe(raw, Array<String>::class.java)?.toSet() ?: default
     }
 
+    /** Bypasses the eventually consistent snapshot for cross-process runtime values. */
+    internal suspend fun readCommittedInt(key: String): Int? = dao.value(key)?.toIntOrNull()
+
     // ---- Suspend writes ----
 
     suspend fun putBool(key: String, value: Boolean) = put(key, value.toString(), KIND_BOOL)

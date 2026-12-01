@@ -15,6 +15,7 @@ import java.io.File
 class TProxyService(
     private val context: Context,
     private val vpnInterface: ParcelFileDescriptor,
+    private val socksPort: Int,
     private val isRunningProvider: () -> Boolean,
     private val restartCallback: () -> Unit
 ) : Tun2SocksControl {
@@ -62,7 +63,6 @@ class TProxyService(
     }
 
     private fun buildConfig(): String {
-        val socksPort = SettingsManager.getSocksPort()
         val socksUsername = SettingsManager.getSocksUsername()
         val socksPassword = SettingsManager.getSocksPassword()
         val vpnConfig = SettingsManager.getCurrentVpnInterfaceAddressConfig()
