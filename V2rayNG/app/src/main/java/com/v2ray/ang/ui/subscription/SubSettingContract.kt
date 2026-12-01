@@ -54,12 +54,9 @@ sealed interface SubAction : BaseAction {
     data class ToggleEnabled(val subId: String, val enabled: Boolean) : SubAction
     data class Move(val fromId: String, val toId: String) : SubAction
 
-    /** Refresh one subscription only. Separate from the toolbar's update-everything action. */
-    data class UpdateOne(val subId: String) : SubAction
-
-    data object OpenUpdateOptions : SubAction
+    data class OpenUpdateOptions(val subId: String? = null) : SubAction
     data class UpdateOptionChanged(val field: UpdateOptionField, val value: Boolean) : SubAction
-    data object ConfirmUpdateOptions : SubAction
+    data class ConfirmUpdateOptions(val subId: String?) : SubAction
     data object DismissUpdateOptions : SubAction
     data class ShareClicked(val url: String) : SubAction
     data class ShareMethodSelected(val method: ShareMethod, val url: String) : SubAction
@@ -67,7 +64,7 @@ sealed interface SubAction : BaseAction {
 }
 
 sealed interface SubEvent : BaseEvent.Platform {
-    data object ShowUpdateOptions : SubEvent
+    data class ShowUpdateOptions(val subscription: SubRow?) : SubEvent
     data class ShowShare(val url: String) : SubEvent
     data class ShowQrCode(val bitmap: Bitmap) : SubEvent
     data object CloseUpdateOptions : SubEvent

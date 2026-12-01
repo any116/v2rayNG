@@ -63,8 +63,8 @@ fun SubSettingScreen(viewModel: SubSettingViewModel) {
         viewModel = viewModel,
         onEvent = { event ->
             when (event) {
-                SubEvent.ShowUpdateOptions -> {
-                    dialogs.show(SubDialog.UpdateOptions)
+                is SubEvent.ShowUpdateOptions -> {
+                    dialogs.show(SubDialog.UpdateOptions(event.subscription))
                     true
                 }
                 is SubEvent.ShowShare -> {
@@ -101,7 +101,7 @@ fun SubSettingScreen(viewModel: SubSettingViewModel) {
                 onEdit = { guid -> dispatch(SubAction.Edit(guid)) },
                 onRemove = dialogs.requestRemove,
                 onToggle = { guid, enabled -> dispatch(SubAction.ToggleEnabled(guid, enabled)) },
-                onUpdate = { guid -> dispatch(SubAction.UpdateOne(guid)) }
+                onUpdate = { guid -> dispatch(SubAction.OpenUpdateOptions(guid)) }
             )
         }
 
@@ -133,7 +133,7 @@ private fun SubSettingTopBar(
                     contentDescription = stringResource(R.string.menu_item_add_config)
                 )
             }
-            IconButton(onClick = { onAction(SubAction.OpenUpdateOptions) }) {
+            IconButton(onClick = { onAction(SubAction.OpenUpdateOptions()) }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_restore_24dp),
                     contentDescription = stringResource(R.string.title_sub_update)

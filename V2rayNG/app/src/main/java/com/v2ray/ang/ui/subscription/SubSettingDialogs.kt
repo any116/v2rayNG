@@ -22,7 +22,8 @@ import com.v2ray.ang.ui.components.SelectListDialog
 import com.v2ray.ang.ui.components.SettingsSwitchItem
 
 sealed interface SubDialog {
-    data object UpdateOptions : SubDialog
+    @Immutable
+    data class UpdateOptions(val subscription: SubRow?) : SubDialog
     @Immutable
     data class Share(val url: String) : SubDialog
     @Immutable
@@ -82,8 +83,9 @@ fun SubDialogs(
             onConfirm = { onAction(SubAction.RemoveConfirmed(dialog.subId)) },
             onDismiss = host.dismiss
         )
-        SubDialog.UpdateOptions -> SubUpdateOptionsDialog(
+        is SubDialog.UpdateOptions -> SubUpdateOptionsDialog(
             options = updateOptions,
+            subscription = dialog.subscription,
             onAction = onAction,
             onDismiss = {
                 host.dismiss()
@@ -97,20 +99,28 @@ fun SubDialogs(
 @Composable
 private fun SubUpdateOptionsDialog(
     options: SubUpdateOptions,
+    subscription: SubRow?,
     onAction: (SubAction) -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        title = if (subscription != null) {
+            { Text(subscription.remarks.ifBlank { subscription.guid }) }
+        } else {
+            null
+        },
         text = {
             Column {
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_sub_update),
-                    checked = options.updateSubscription,
-                    onCheckedChange = {
-                        onAction(SubAction.UpdateOptionChanged(UpdateOptionField.UPDATE_SUBSCRIPTION, it))
-                    }
-                )
+                if (subscription == null) {
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.title_sub_update),
+                        checked = options.updateSubscription,
+                        onCheckedChange = {
+                            onAction(SubAction.UpdateOptionChanged(UpdateOptionField.UPDATE_SUBSCRIPTION, it))
+                        }
+                    )
+                }
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
                     summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
@@ -140,7 +150,7 @@ private fun SubUpdateOptionsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onAction(SubAction.ConfirmUpdateOptions) }) {
+            TextButton(onClick = { onAction(SubAction.ConfirmUpdateOptions(subscription?.guid)) }) {
                 Text(stringResource(R.string.action_ok))
             }
         },

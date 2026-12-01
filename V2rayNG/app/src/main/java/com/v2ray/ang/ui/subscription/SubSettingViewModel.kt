@@ -46,11 +46,10 @@ class SubSettingViewModel @Inject constructor(
             is SubAction.RemoveConfirmed -> remove(action.subId)
             is SubAction.ToggleEnabled -> toggleEnabled(action.subId, action.enabled)
             is SubAction.Move -> move(action.fromId, action.toId)
-            is SubAction.UpdateOne -> updateOne(action.subId)
-            SubAction.OpenUpdateOptions -> platform(SubEvent.ShowUpdateOptions)
+            is SubAction.OpenUpdateOptions -> openUpdateOptions(action.subId)
             is SubAction.UpdateOptionChanged ->
                 setState { copy(updateOptions = action.field.set(updateOptions, action.value)) }
-            SubAction.ConfirmUpdateOptions -> confirmUpdateOptions()
+            is SubAction.ConfirmUpdateOptions -> confirmUpdateOptions(action.subId)
             SubAction.DismissUpdateOptions -> setState { copy(updateOptions = persistedOptions) }
             is SubAction.ShareClicked -> platform(SubEvent.ShowShare(action.url))
             is SubAction.ShareMethodSelected -> share(action.method, action.url)
@@ -145,22 +144,25 @@ class SubSettingViewModel @Inject constructor(
 
     // ===== Update =====
 
-    /**
-     * Refreshes a single subscription. Deliberately does not reuse [performUpdate]: that path
-     * walks every row, which is what made "update this subscription" refresh all of them.
-     */
-    private fun updateOne(subId: String) = launch(loading = true) {
-        awaitWrites()
-        val item = subscriptions.firstOrNull { it.guid == subId } ?: return@launch
+    private fun openUpdateOptions(subId: String?) {
+        val subscription = subId?.let { id ->
+            state.subscriptions.firstOrNull { it.guid == id && it.hasUrl } ?: return
+        }
+        platform(SubEvent.ShowUpdateOptions(subscription))
+    }
 
-        if (state.updateOptions.autoTestAfterUpdate) {
+    private suspend fun updateOne(subId: String, options: SubUpdateOptions) {
+        awaitWrites()
+        if (subscriptions.none { it.guid == subId }) return
+
+        if (options.autoTestAfterUpdate) {
             if (repo.updateInBackground(subIds = listOf(subId), forced = true)) {
                 changed = true
                 toast(R.string.subscription_updater_job_tips)
             } else {
                 toastError()
             }
-            return@launch
+            return
         }
 
         _updateProgress.value = SubUpdateProgress(0, 1)
@@ -175,15 +177,15 @@ class SubSettingViewModel @Inject constructor(
         reload()
     }
 
-    private fun confirmUpdateOptions() = launch(loading = true) {
+    private fun confirmUpdateOptions(subId: String?) = launch(loading = true) {
         val options = state.updateOptions
         repo.saveUpdateOptions(options)
         persistedOptions = options
         platform(SubEvent.CloseUpdateOptions)
-        performUpdate(options)
+        if (subId == null) updateAll(options) else updateOne(subId, options)
     }
 
-    private suspend fun performUpdate(options: SubUpdateOptions) {
+    private suspend fun updateAll(options: SubUpdateOptions) {
         if (!options.updateSubscription) {
             toastInfo(R.string.title_sub_update)
             return
