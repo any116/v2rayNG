@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
@@ -40,6 +41,7 @@ class GroupScrollStates private constructor(
     private val gridAnchors = ScrollAnchorStore(gridSeeds)
     private val listStates = HashMap<String, LazyListState>()
     private val gridStates = HashMap<String, LazyGridState>()
+    private val resetVersions = mutableStateMapOf<String, Int>()
     private val anchorLookups = HashMap<String, CompletableDeferred<Int?>>()
 
     fun list(groupId: String): LazyListState = listStates.getOrPut(groupId) {
@@ -74,11 +76,24 @@ class GroupScrollStates private constructor(
         anchorLookups.remove(requestId)?.cancel()
     }
 
+    internal fun resetVersion(groupId: String): Int = resetVersions[groupId] ?: 0
+
+    /** Discards the viewport so stable row keys cannot keep it anchored to a pre-sort row. */
+    internal fun resetToTop(groupId: String) {
+        val top = ScrollAnchor(0, 0)
+        listAnchors.finishRestore(groupId, top)
+        gridAnchors.finishRestore(groupId, top)
+        listStates.remove(groupId)
+        gridStates.remove(groupId)
+        resetVersions[groupId] = resetVersion(groupId) + 1
+    }
+
     fun retain(validIds: Set<String>) {
         listStates.keys.retainAll(validIds)
         gridStates.keys.retainAll(validIds)
         listAnchors.retain(validIds)
         gridAnchors.retain(validIds)
+        resetVersions.keys.retainAll(validIds)
     }
 
     private fun snapshotList(): Map<String, ScrollAnchor> = listAnchors.snapshot(

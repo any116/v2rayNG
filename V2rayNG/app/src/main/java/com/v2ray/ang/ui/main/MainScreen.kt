@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -135,6 +136,10 @@ fun MainScreen(
                 when (event) {
                     is MainEvent.ShowQrCode -> { dialogs.show(MainDialog.QrCode(event.bitmap)); true }
                     is MainEvent.LocateProfile -> { locateTarget = event.target; true }
+                    is MainEvent.ScrollToTop -> {
+                        scrollStates.resetToTop(event.groupId)
+                        true
+                    }
                     is MainEvent.ScrollAnchorResolved -> {
                         scrollStates.resolveAnchorIndex(event.requestId, event.index)
                         true
@@ -343,15 +348,17 @@ private fun MainContent(
             key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
         ) { page ->
             val group = groups.getOrNull(page) ?: return@HorizontalPager
-            GroupPagerPage(
-                groupId = group.id,
-                selectedGuid = args.selectedGuid,
-                doubleColumnDisplay = args.doubleColumnDisplay,
-                canReorder = group.id.isNotEmpty() && !args.isFiltering,
-                handles = handles,
-                contentPadding = contentPadding,
-                query = args.searchQuery
-            )
+            key(scrollStates.resetVersion(group.id)) {
+                GroupPagerPage(
+                    groupId = group.id,
+                    selectedGuid = args.selectedGuid,
+                    doubleColumnDisplay = args.doubleColumnDisplay,
+                    canReorder = group.id.isNotEmpty() && !args.isFiltering,
+                    handles = handles,
+                    contentPadding = contentPadding,
+                    query = args.searchQuery
+                )
+            }
         }
     }
 }

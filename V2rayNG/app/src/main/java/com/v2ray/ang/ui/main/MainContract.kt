@@ -119,6 +119,7 @@ sealed interface MainEvent : BaseEvent.Platform {
     data object PickConfigFile : MainEvent
     data class ShowQrCode(val bitmap: Bitmap) : MainEvent
     data class LocateProfile(val target: LocateTarget) : MainEvent
+    data class ScrollToTop(val groupId: String) : MainEvent
 
     /** Correlated, one-shot lookup response; null means the saved row no longer belongs to the scope. */
     data class ScrollAnchorResolved(val requestId: String, val index: Int?) : MainEvent

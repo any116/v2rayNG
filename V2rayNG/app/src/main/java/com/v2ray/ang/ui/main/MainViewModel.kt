@@ -592,8 +592,13 @@ class MainViewModel @Inject constructor(
     private fun refreshSelection() = setState { copy(selectedGuid = repo.selectedGuid()) }
 
     private fun sortByTestResults() = launch(loading = true) {
-        val groups = if (state.selectedGroupId.isEmpty()) emptyList() else listOf(state.selectedGroupId)
-        repo.sortByTestResults(groups)
+        val groupId = state.selectedGroupId
+        repo.sortByTestResults(if (groupId.isEmpty()) emptyList() else listOf(groupId))
+        if (state.groups.any { it.id == groupId }) {
+            // Start the sorted page at index 0 instead of refreshing around the old paging anchor.
+            synchronized(pagerLock) { pagers.remove(groupId)?.scope?.cancel() }
+            platform(MainEvent.ScrollToTop(groupId))
+        }
         toastSuccess()
     }
 

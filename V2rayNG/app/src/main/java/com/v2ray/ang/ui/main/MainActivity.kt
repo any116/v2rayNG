@@ -214,6 +214,7 @@ class MainActivity : BaseHelperActivity() {
         }
         is MainEvent.ShowQrCode -> false
         is MainEvent.LocateProfile -> false
+        is MainEvent.ScrollToTop -> false
         is MainEvent.ScrollAnchorResolved -> false
     }
 
