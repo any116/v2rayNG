@@ -1,6 +1,9 @@
 package com.v2ray.ang.ui
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -25,9 +28,11 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.PermissionType
+import com.v2ray.ang.extension.toast
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.ui.about.AboutScreen
 import com.v2ray.ang.ui.about.AboutViewModel
@@ -324,18 +329,31 @@ fun AppNavHost(
 
         composable<AppRoute.Backup> { entry ->
             val viewModel = hiltViewModel<BackupViewModel>()
-            val platformEventHandler: (BackupEvent) -> Boolean = remember(viewModel, context, platform) {
+            val recovery = entry.toRoute<AppRoute.Backup>().recovery
+            val createDocumentContract = remember { ActivityResultContracts.CreateDocument("application/zip") }
+            val pickFileContract = remember { ActivityResultContracts.GetContent() }
+            val createDocument = rememberLauncherForActivityResult(createDocumentContract) { uri ->
+                viewModel.onAction(BackupAction.ExportUriSelected(uri))
+            }
+            val pickFile = rememberLauncherForActivityResult(pickFileContract) { uri ->
+                viewModel.onAction(BackupAction.ImportUriSelected(uri))
+            }
+            val platformEventHandler: (BackupEvent) -> Boolean = remember(viewModel, context, createDocument, pickFile) {
                 { event ->
                     when (event) {
                         is BackupEvent.CreateDocument -> {
-                            platform.createDocument(event.fileName) { uri ->
-                                viewModel.onAction(BackupAction.ExportUriSelected(uri))
+                            try {
+                                createDocument.launch(event.fileName)
+                            } catch (_: ActivityNotFoundException) {
+                                context.toast(R.string.toast_require_file_manager)
                             }
                             true
                         }
                         BackupEvent.PickFile -> {
-                            platform.pickFile { uri ->
-                                viewModel.onAction(BackupAction.ImportUriSelected(uri))
+                            try {
+                                pickFile.launch("*/*")
+                            } catch (_: ActivityNotFoundException) {
+                                context.toast(R.string.toast_require_file_manager)
                             }
                             true
                         }
@@ -354,7 +372,7 @@ fun AppNavHost(
                 }
             }
             CompositionLocalProvider(LocalAppNavigator provides navigator(entry)) {
-                BackupScreen(viewModel, platformEventHandler)
+                BackupScreen(viewModel, recovery, platformEventHandler)
             }
         }
 

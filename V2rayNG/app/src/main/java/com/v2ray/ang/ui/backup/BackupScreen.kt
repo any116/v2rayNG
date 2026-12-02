@@ -39,6 +39,7 @@ class BackupMenuCallbacks(onAction: (BackupAction) -> Unit) {
 @Composable
 fun BackupScreen(
     viewModel: BackupViewModel,
+    recovery: Boolean,
     onPlatformEvent: (BackupEvent) -> Boolean
 ) {
     val dispatch = remember(viewModel) { viewModel::onAction }
@@ -90,6 +91,7 @@ fun BackupScreen(
     ) { state, _ ->
         BackupContent(
             webDavSummary = state.webDav.summary,
+            recovery = recovery,
             callbacks = callbacks
         )
         // A restored dialog may be visible before the new ViewModel has loaded its opening seed.
@@ -97,6 +99,7 @@ fun BackupScreen(
             BackupDialogs(
                 dialog = dialogs.current,
                 initialForm = state.webDav,
+                recovery = recovery,
                 onDismiss = dialogs.dismiss,
                 onAction = dispatch
             )
@@ -108,23 +111,26 @@ fun BackupScreen(
 private fun BackupContent(
     webDavSummary: String?,
     callbacks: BackupMenuCallbacks,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    recovery: Boolean = false
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_backup_24dp),
-            title = stringResource(R.string.title_configuration_backup),
-            onClick = callbacks.onBackup
-        )
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_share_24dp),
-            title = stringResource(R.string.title_configuration_share),
-            onClick = callbacks.onShare
-        )
+        if (!recovery) {
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_backup_24dp),
+                title = stringResource(R.string.title_configuration_backup),
+                onClick = callbacks.onBackup
+            )
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_share_24dp),
+                title = stringResource(R.string.title_configuration_share),
+                onClick = callbacks.onShare
+            )
+        }
         SettingsMenuItem(
             icon = painterResource(R.drawable.ic_restore_24dp),
             title = stringResource(R.string.title_configuration_restore),
@@ -137,13 +143,15 @@ private fun BackupContent(
             onClick = callbacks.onWebDav,
             subtitle = webDavSummary
         )
-        Spacer(modifier = Modifier.height(SectionGap))
-        SettingsMenuItem(
-            icon = painterResource(R.drawable.ic_delete_24dp),
-            title = stringResource(R.string.title_profile_storage_cleanup),
-            onClick = callbacks.onCleanup,
-            subtitle = stringResource(R.string.summary_profile_storage_cleanup)
-        )
+        if (!recovery) {
+            Spacer(modifier = Modifier.height(SectionGap))
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_delete_24dp),
+                title = stringResource(R.string.title_profile_storage_cleanup),
+                onClick = callbacks.onCleanup,
+                subtitle = stringResource(R.string.summary_profile_storage_cleanup)
+            )
+        }
         NavigationBarsSpacer()
     }
 }

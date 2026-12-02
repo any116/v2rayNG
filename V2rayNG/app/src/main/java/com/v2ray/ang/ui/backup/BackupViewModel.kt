@@ -1,9 +1,12 @@
 package com.v2ray.ang.ui.backup
 
 import android.net.Uri
+import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.toRoute
 import com.v2ray.ang.R
 import com.v2ray.ang.data.entities.WebDavConfig
 import com.v2ray.ang.data.repository.BackupRepository
+import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseText
 import com.v2ray.ang.ui.base.BaseViewModel
@@ -17,8 +20,11 @@ import javax.inject.Inject
 
 @HiltViewModel
 class BackupViewModel @Inject constructor(
-    private val repo: BackupRepository
+    private val repo: BackupRepository,
+    savedStateHandle: SavedStateHandle
 ) : BaseViewModel<BackupUiState, BackupAction>(BackupUiState()) {
+
+    private val recovery = savedStateHandle.toRoute<AppRoute.Backup>().recovery
 
     /** File transfers are refused while one is running: two of them would race over the cache. */
     private var transferJob: Job? = null
@@ -32,10 +38,10 @@ class BackupViewModel @Inject constructor(
     private val busy: Boolean get() = transferJob?.isActive == true
 
     init {
+        launch(onError = {}) { repo.cleanWorkDir() }
         launch(onError = {
             setState { copy(isWebDavLoadFinished = true) }
         }) {
-            repo.cleanWorkDir()
             val form = repo.loadWebDav().toForm()
             setState { acceptInitialWebDav(form) }
         }
@@ -117,6 +123,11 @@ class BackupViewModel @Inject constructor(
     // ===== WebDAV settings =====
 
     private fun saveWebDav(snapshot: WebDavConfig) {
+        if (recovery) {
+            setState { copy(webDav = snapshot.toForm()) }
+            platform(BackupEvent.WebDavSaved)
+            return
+        }
         val previous = saveJob
         saveJob = launch {
             withContext(NonCancellable) {
@@ -130,7 +141,7 @@ class BackupViewModel @Inject constructor(
     }
 
     private fun requireWebDav(): WebDavForm? {
-        if (saveJob?.isActive == true) {
+        if (!state.isWebDavLoadFinished || saveJob?.isActive == true) {
             toastInfo(R.string.msg_dialog_progress)
             return null
         }
@@ -159,7 +170,8 @@ class BackupViewModel @Inject constructor(
     }
 
     private fun onShareResult(path: String, ok: Boolean) {
-        if (!ok) toastError()
+        if (ok) return
+        toastError()
         launch(onError = {}) { repo.discard(File(path)) }
     }
 

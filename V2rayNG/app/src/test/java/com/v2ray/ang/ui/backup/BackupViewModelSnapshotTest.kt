@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.backup
 
 import java.io.File
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.v2ray.ang.data.entities.WebDavConfig
 import com.v2ray.ang.data.repository.BackupRepository
@@ -49,7 +50,7 @@ class BackupViewModelSnapshotTest {
     fun openingAndSavingCannotUseAnEmptySeedBeforeTheSettingsLoad() = runTest(dispatcher) {
         val load = CompletableDeferred<WebDavConfig?>()
         whenever(repo.loadWebDav()).doSuspendableAnswer { load.await() }
-        val vm = BackupViewModel(repo).also { store.put("backup", it) }
+        val vm = BackupViewModel(repo, SavedStateHandle()).also { store.put("backup", it) }
         val events = mutableListOf<BaseEvent>()
         backgroundScope.launch { vm.events.collect { events += it } }
 
@@ -76,7 +77,7 @@ class BackupViewModelSnapshotTest {
         val second = WebDavConfig("https://example.test/second", password = "second")
         val firstWrite = CompletableDeferred<Unit>()
         whenever(repo.saveWebDav(first)).doSuspendableAnswer { firstWrite.await() }
-        val vm = BackupViewModel(repo).also { store.put("backup", it) }
+        val vm = BackupViewModel(repo, SavedStateHandle()).also { store.put("backup", it) }
         runCurrent()
 
         vm.onAction(BackupAction.SaveWebDav(first))
@@ -96,7 +97,7 @@ class BackupViewModelSnapshotTest {
         val snapshot = WebDavConfig("https://example.test/saved")
         val save = CompletableDeferred<Unit>()
         whenever(repo.saveWebDav(snapshot)).doSuspendableAnswer { save.await() }
-        val vm = BackupViewModel(repo).also { store.put("backup", it) }
+        val vm = BackupViewModel(repo, SavedStateHandle()).also { store.put("backup", it) }
         val events = mutableListOf<BaseEvent>()
         backgroundScope.launch { vm.events.collect { events += it } }
         runCurrent()
@@ -122,7 +123,7 @@ class BackupViewModelSnapshotTest {
 
     @Test
     fun channelSelectionKeepsBackupAndRestoreIntent() = runTest(dispatcher) {
-        val vm = BackupViewModel(repo).also { store.put("backup", it) }
+        val vm = BackupViewModel(repo, SavedStateHandle()).also { store.put("backup", it) }
         val events = mutableListOf<BaseEvent>()
         backgroundScope.launch { vm.events.collect { events += it } }
         whenever(repo.defaultFileName()).doReturn("backup.zip")
@@ -143,7 +144,7 @@ class BackupViewModelSnapshotTest {
         whenever(repo.packToCache()).doSuspendableAnswer { archive }
         whenever(repo.uploadBackup(any(), any())).doSuspendableAnswer { true }
         whenever(repo.downloadBackup(any())).doSuspendableAnswer { null }
-        val vm = BackupViewModel(repo).also { store.put("backup", it) }
+        val vm = BackupViewModel(repo, SavedStateHandle()).also { store.put("backup", it) }
         runCurrent()
 
         vm.onAction(BackupAction.ChannelSelected(BackupChannel.WEBDAV, restoring = false))
@@ -156,12 +157,45 @@ class BackupViewModelSnapshotTest {
     }
 
     @Test
+    fun recoveryUsesSessionCredentialsWithoutWritingToStorage() = runTest(dispatcher) {
+        whenever(repo.loadWebDav()).doReturn(null)
+        val snapshot = WebDavConfig("https://example.test/recovery", "user", "password")
+        whenever(repo.downloadBackup(snapshot)).doSuspendableAnswer { null }
+        val vm = BackupViewModel(repo, SavedStateHandle(mapOf("recovery" to true))).also {
+            store.put("backup", it)
+        }
+        runCurrent()
+
+        vm.onAction(BackupAction.SaveWebDav(snapshot))
+        vm.onAction(BackupAction.ChannelSelected(BackupChannel.WEBDAV, restoring = true))
+        runCurrent()
+
+        verify(repo, never()).saveWebDav(any())
+        verify(repo).downloadBackup(snapshot)
+    }
+
+    @Test
+    fun startingTheChooserKeepsTheArchiveAvailableForTheRecipient() = runTest(dispatcher) {
+        val vm = BackupViewModel(repo, SavedStateHandle()).also { store.put("backup", it) }
+        val archive = File("backup.zip")
+        whenever(repo.packToCache()).doSuspendableAnswer { archive }
+        runCurrent()
+
+        vm.onAction(BackupAction.ShareClicked)
+        runCurrent()
+        vm.onAction(BackupAction.ShareResult(archive.absolutePath, ok = true))
+        runCurrent()
+
+        verify(repo, never()).discard(any())
+    }
+
+    @Test
     fun clearingViewModelDoesNotDropQueuedConfirmedSnapshots() = runTest(dispatcher) {
         val first = WebDavConfig("https://example.test/first")
         val second = WebDavConfig("https://example.test/second")
         val firstWrite = CompletableDeferred<Unit>()
         whenever(repo.saveWebDav(first)).doSuspendableAnswer { firstWrite.await() }
-        val vm = BackupViewModel(repo).also { store.put("backup", it) }
+        val vm = BackupViewModel(repo, SavedStateHandle()).also { store.put("backup", it) }
         runCurrent()
 
         vm.onAction(BackupAction.SaveWebDav(first))

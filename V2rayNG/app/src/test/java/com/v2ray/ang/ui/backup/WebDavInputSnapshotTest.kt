@@ -6,7 +6,6 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.text.TextRange
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.WebDavConfig
-import com.v2ray.ang.ui.components.InputFieldStatesSaver
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -58,7 +57,7 @@ class WebDavInputSnapshotTest {
     }
 
     @Test
-    fun savedDialogVisibilityAndFourDirectedSelectionsRestoreTogether() {
+    fun savedDialogVisibilityAndNonPasswordSelectionsRestoreTogether() {
         val host = BackupDialogHost().apply { openWebDav() }
         val states = WebDavFieldOrder.map { TextFieldState("draft-$it", TextRange(5, 1)) }
         val scope = object : SaverScope {
@@ -67,30 +66,35 @@ class WebDavInputSnapshotTest {
         val expected = snapshotWebDavFields(states)
         val expectedDialog = host.current
         val savedHost = checkNotNull(with(BackupDialogHost.Saver) { scope.save(host) })
-        val savedStates = checkNotNull(with(InputFieldStatesSaver) { scope.save(states) })
+        val saver = webDavFieldStatesSaver(expected.password.orEmpty())
+        val savedStates = checkNotNull(with(saver) { scope.save(states) })
         host.dismiss()
         states.forEach { it.setTextAndPlaceCursorAtEnd("later edit") }
 
         val restoredHost = checkNotNull(BackupDialogHost.Saver.restore(savedHost))
-        val restoredStates = checkNotNull(InputFieldStatesSaver.restore(savedStates))
+        val restoredStates = checkNotNull(saver.restore(savedStates))
 
         assertEquals(expectedDialog, restoredHost.current)
         assertEquals(expected, snapshotWebDavFields(restoredStates))
-        assertEquals(List(WebDavFieldOrder.size) { TextRange(5, 1) }, restoredStates.map { it.selection })
+        val nonPasswordFields = WebDavFieldOrder.zip(restoredStates).filter { (field, _) ->
+            field != WebDavField.PASSWORD
+        }
+        assertEquals(List(nonPasswordFields.size) { TextRange(5, 1) }, nonPasswordFields.map { it.second.selection })
     }
 
     @Test
-    fun passwordIsNotRestoredFromInstanceStateAndMissingFieldsUseEmptyBuffers() {
+    fun passwordIsReSeededFromCommittedSettingsInsteadOfTheSavedDraft() {
         val states = WebDavFieldOrder.map { field ->
             TextFieldState(if (field == WebDavField.PASSWORD) "secret" else "value-$field")
         }
         val scope = object : SaverScope {
             override fun canBeSaved(value: Any): Boolean = true
         }
-        val saved = checkNotNull(with(WebDavFieldStatesSaver) { scope.save(states) })
-        val restored = checkNotNull(WebDavFieldStatesSaver.restore(saved))
+        val saved = checkNotNull(with(webDavFieldStatesSaver("old committed password")) { scope.save(states) })
+        val restored = checkNotNull(webDavFieldStatesSaver("new committed password").restore(saved))
 
-        assertEquals("", restored[WebDavFieldOrder.indexOf(WebDavField.PASSWORD)].text.toString())
+        assertNull((saved as List<*>)[WebDavFieldOrder.indexOf(WebDavField.PASSWORD)])
+        assertEquals("new committed password", snapshotWebDavFields(restored).password)
         assertEquals("value-URL", restored.first().text.toString())
         assertEquals(AppConfig.WEBDAV_BACKUP_DIR, snapshotWebDavFields(restored.dropLast(1)).remoteBasePath)
     }

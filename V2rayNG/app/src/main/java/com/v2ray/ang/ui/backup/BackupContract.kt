@@ -73,10 +73,6 @@ sealed interface BackupAction : BaseAction {
     data class ShareResult(val path: String, val ok: Boolean) : BackupAction
 }
 
-/**
- * The first three are screen-scoped (intercepted by `BackupScreen.onEvent`), the last three are
- * platform capabilities translated by `BackupActivity`.
- */
 sealed interface BackupEvent : BaseEvent.Platform {
     data class ShowChannelPicker(val restoring: Boolean) : BackupEvent
     data object ShowWebDavEditor : BackupEvent

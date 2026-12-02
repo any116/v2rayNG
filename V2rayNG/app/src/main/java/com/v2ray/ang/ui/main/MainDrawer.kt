@@ -122,7 +122,11 @@ private val drawerMenus = listOf(
         DrawerItem(R.drawable.ic_promotion_24dp, R.string.title_pref_promotion, MainAction.OpenPromotion),
         DrawerItem(R.drawable.ic_logcat_24dp, R.string.title_logcat, MainAction.Navigate(AppRoute.Logcat)),
         DrawerItem(R.drawable.ic_check_update_24dp, R.string.update_check_for_update, MainAction.Navigate(AppRoute.CheckUpdate)),
-        DrawerItem(R.drawable.ic_restore_24dp, R.string.title_configuration_backup_restore, MainAction.Navigate(AppRoute.Backup)),
+        DrawerItem(
+            R.drawable.ic_restore_24dp,
+            R.string.title_configuration_backup_restore,
+            MainAction.Navigate(AppRoute.Backup())
+        ),
         DrawerItem(R.drawable.ic_about_24dp, R.string.title_about, MainAction.Navigate(AppRoute.About))
     )
 )

@@ -47,7 +47,7 @@ internal val WebDavFieldOrder = listOf(
 )
 
 /** Passwords are deliberately not restored from Android's instance-state bundle. */
-internal val WebDavFieldStatesSaver: Saver<List<TextFieldState>, Any> = Saver(
+internal fun webDavFieldStatesSaver(committedPassword: String): Saver<List<TextFieldState>, Any> = Saver(
     save = { states ->
         WebDavFieldOrder.mapIndexed { index, field ->
             if (field == WebDavField.PASSWORD) {
@@ -64,7 +64,7 @@ internal val WebDavFieldStatesSaver: Saver<List<TextFieldState>, Any> = Saver(
         } else {
             WebDavFieldOrder.mapIndexed { index, field ->
                 if (field == WebDavField.PASSWORD) {
-                    TextFieldState()
+                    TextFieldState(committedPassword)
                 } else {
                     val saved = values.getOrNull(index)
                     if (saved == null) TextFieldState()
@@ -144,6 +144,7 @@ internal fun rememberBackupDialogHost(): BackupDialogHost =
 fun BackupDialogs(
     dialog: BackupDialog?,
     initialForm: WebDavForm,
+    recovery: Boolean,
     onDismiss: () -> Unit,
     onAction: (BackupAction) -> Unit
 ) = when (dialog) {
@@ -157,6 +158,7 @@ fun BackupDialogs(
 
     is BackupDialog.WebDav -> WebDavDialog(
         seed = webDavDialogSeed(dialog.sessionKey, initialForm),
+        recovery = recovery,
         onDismiss = onDismiss,
         onAction = onAction
     )
@@ -206,10 +208,12 @@ private fun ChannelDialog(
 private fun WebDavDialog(
     seed: WebDavDialogSeed,
     onDismiss: () -> Unit,
-    onAction: (BackupAction) -> Unit
+    onAction: (BackupAction) -> Unit,
+    recovery: Boolean = false
 ) {
     // The form is an opening seed, not a key: persisted-state recomposition cannot erase a draft.
-    val states = rememberSaveable(seed.sessionKey, saver = WebDavFieldStatesSaver) {
+    val saver = remember(seed.form.password) { webDavFieldStatesSaver(seed.form.password) }
+    val states = rememberSaveable(seed.sessionKey, saver = saver) {
         WebDavFieldOrder.map { field ->
             TextFieldState(
                 when (field) {
@@ -254,7 +258,7 @@ private fun WebDavDialog(
     InputDialog(
         title = stringResource(R.string.title_webdav_config_setting),
         fields = fields,
-        confirmText = stringResource(R.string.menu_item_save_config),
+        confirmText = stringResource(if (recovery) R.string.action_ok else R.string.menu_item_save_config),
         dismissText = stringResource(R.string.action_cancel),
         onConfirm = { values -> onAction(BackupAction.SaveWebDav(snapshotWebDavValues(values))) },
         onDismiss = onDismiss

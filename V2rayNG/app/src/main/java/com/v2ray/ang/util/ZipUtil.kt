@@ -100,15 +100,18 @@ object ZipUtil {
         }
     }
 
+    internal fun validateArchive(zipFile: File, destination: File) {
+        checkArchiveSize(zipFile, DEFAULT_EXTRACTION_LIMITS)
+        val root = destination.canonicalFile
+        ZipFile(zipFile).use { zip -> validateEntries(zip, root, DEFAULT_EXTRACTION_LIMITS) }
+    }
+
     internal fun extractArchive(
         zipFile: File,
         destination: File,
         limits: ExtractionLimits,
     ) {
-        if (!zipFile.isFile || zipFile.length() > limits.maxArchiveBytes) {
-            throw ZipException("ZIP archive is missing or exceeds the compressed-size limit")
-        }
-
+        checkArchiveSize(zipFile, limits)
         val root = destination.canonicalFile
         ZipFile(zipFile).use { zip ->
             val entries = validateEntries(zip, root, limits)
@@ -120,6 +123,12 @@ object ZipUtil {
                 if (rootCreated) root.delete()
                 throw error
             }
+        }
+    }
+
+    private fun checkArchiveSize(zipFile: File, limits: ExtractionLimits) {
+        if (!zipFile.isFile || zipFile.length() > limits.maxArchiveBytes) {
+            throw ZipException("ZIP archive is missing or exceeds the compressed-size limit")
         }
     }
 

@@ -1,16 +1,9 @@
 package com.v2ray.ang.di
 
 import android.app.Application
-import androidx.room3.Room
-import androidx.room3.RoomDatabase
-import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import androidx.sqlite.execSQL
 import com.v2ray.ang.data.AppDatabase
 import com.v2ray.ang.data.dao.AssetDao
-import com.v2ray.ang.data.GROUP_ORDER_TRIGGERS
-import com.v2ray.ang.data.MIGRATION_1_2
-import com.v2ray.ang.data.MIGRATION_2_3
+import com.v2ray.ang.data.appDatabaseBuilder
 import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.dao.RoutingDao
 import com.v2ray.ang.data.dao.SettingsDao
@@ -46,26 +39,10 @@ object DatabaseModule {
     fun provideDatabase(
         app: Application,
         @IoDispatcher io: CoroutineDispatcher,
-    ): AppDatabase = Room.databaseBuilder<AppDatabase>(app, AppDatabase.NAME)
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(io)
+    ): AppDatabase = appDatabaseBuilder(app, AppDatabase.NAME, io)
         .enableMultiInstanceInvalidation()
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
-        .addCallback(object : RoomDatabase.Callback() {
-            override suspend fun onCreate(connection: SQLiteConnection) {
-                installGroupOrderTriggers(connection)
-            }
-
-            override suspend fun onOpen(connection: SQLiteConnection) {
-                installGroupOrderTriggers(connection)
-            }
-        })
         .build()
-
-    private fun installGroupOrderTriggers(connection: SQLiteConnection) {
-        GROUP_ORDER_TRIGGERS.forEach { sql -> connection.execSQL(sql) }
-    }
 
     @Provides
     fun profileDao(db: AppDatabase): ProfileDao = db.profileDao()

@@ -1,9 +1,14 @@
 package com.v2ray.ang.data
 
+import android.content.Context
 import androidx.room3.ColumnTypeConverter
 import androidx.room3.ColumnTypeConverters
 import androidx.room3.Database
+import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import com.v2ray.ang.data.dao.AssetDao
 import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.dao.RoutingDao
@@ -19,6 +24,22 @@ import com.v2ray.ang.data.entities.SettingsEntry
 import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.util.JsonUtil
+import kotlinx.coroutines.CoroutineDispatcher
+
+internal fun appDatabaseBuilder(context: Context, name: String, io: CoroutineDispatcher) =
+    Room.databaseBuilder<AppDatabase>(context, name)
+        .setDriver(BundledSQLiteDriver())
+        .setQueryCoroutineContext(io)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+        .addCallback(object : RoomDatabase.Callback() {
+            override suspend fun onCreate(connection: SQLiteConnection) = installGroupOrderTriggers(connection)
+
+            override suspend fun onOpen(connection: SQLiteConnection) = installGroupOrderTriggers(connection)
+        })
+
+private fun installGroupOrderTriggers(connection: SQLiteConnection) {
+    GROUP_ORDER_TRIGGERS.forEach { sql -> connection.execSQL(sql) }
+}
 
 object DbConverters {
 

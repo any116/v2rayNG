@@ -123,7 +123,7 @@ class MainActivity : BaseHelperActivity() {
             recovering -> AppNavHost(
                 mainViewModel = viewModel,
                 onMainPlatformEvent = ::handlePlatformEvent,
-                startDestination = AppRoute.Backup,
+                startDestination = AppRoute.Backup(recovery = true),
                 // Recovery never consumes external entries; pending requests wait for the ready graph.
                 externalEntryAction = null,
                 onRootFinish = {

@@ -6,12 +6,16 @@ import android.app.Application
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import android.system.Os
 import androidx.room3.useWriterConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.data.AppDatabase
 import com.v2ray.ang.data.SettingsStore
+import com.v2ray.ang.data.appDatabaseBuilder
 import com.v2ray.ang.data.entities.WebDavConfig
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.handler.WebDavManager
@@ -21,9 +25,13 @@ import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.ZipUtil
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
@@ -54,12 +62,17 @@ open class BackupRepository @Inject constructor(
     open suspend fun defaultFileName(): String = withIO { "${appName}_${timestamp()}$ZIP_SUFFIX" }
 
     open suspend fun cleanWorkDir() = withIO {
-        workDir.deleteRecursively()
+        val cutoff = System.currentTimeMillis() - CACHE_RETENTION_MS
+        workDir.listFiles()?.forEach { file ->
+            if (file.lastModified() in 1L..cutoff) file.deleteRecursively()
+        }
         Unit
     }
 
     open suspend fun discard(archive: File) = withIO {
         archive.delete()
+        val parent = archive.parentFile
+        if (parent != null && parent.parentFile == workDir && parent.name.startsWith(PACK_PREFIX)) parent.delete()
         Unit
     }
 
@@ -69,37 +82,21 @@ open class BackupRepository @Inject constructor(
      * Produces a self-consistent copy of the database with VACUUM INTO, then zips it.
      */
     open suspend fun packToCache(): File? = runIO(null) {
-        val dir = prepareWorkDir()
-        val folder = "${appName}_${timestamp()}"
-        val dumpDir = File(dir, folder)
-        val zip = File(dir, "$folder$ZIP_SUFFIX")
+        val dir = File(prepareWorkDir(), "$PACK_PREFIX${UUID.randomUUID()}")
+        val dumpDir = File(dir, "snapshot")
+        val zip = File(dir, "${appName}_${timestamp()}$ZIP_SUFFIX")
+        var ready = false
         try {
-            dumpDir.mkdirs()
+            check(dumpDir.mkdirs())
             val target = File(dumpDir, AppDatabase.NAME)
-            target.delete()  // VACUUM INTO refuses to overwrite
-
-            db.useWriterConnection<Unit> { conn ->
-                conn.usePrepared("VACUUM INTO ?") { st ->
-                    st.bindText(1, target.absolutePath)
-                    st.step()
-                }
-            }
-
-            if (!target.isFile || target.length() == 0L) {
-                LogUtil.w(AppConfig.TAG, "Backup aborted: VACUUM INTO produced no file")
-                zip.delete()
-                return@runIO null
-            }
-
-            if (ZipUtil.zipFromFolder(dumpDir.absolutePath, zip.absolutePath)) {
-                zip
-            } else {
-                LogUtil.w(AppConfig.TAG, "Backup aborted: zipping ${dumpDir.name} failed")
-                zip.delete()
-                null
-            }
+            snapshotDatabase(db, target)
+            check(target.isFile && target.length() > 0L)
+            if (!ZipUtil.zipFromFolder(dumpDir.absolutePath, zip.absolutePath)) return@runIO null
+            ZipUtil.validateArchive(zip, dumpDir)
+            ready = true
+            zip
         } finally {
-            dumpDir.deleteRecursively()
+            if (ready) dumpDir.deleteRecursively() else dir.deleteRecursively()
         }
     }
 
@@ -135,18 +132,28 @@ open class BackupRepository @Inject constructor(
             }
 
             val incoming = File(target, AppDatabase.NAME)
-            if (!incoming.isFile) {
-                LogUtil.w(AppConfig.TAG, "Restore aborted: archive does not contain ${AppDatabase.NAME}")
+            if (!incoming.isFile || incoming.length() == 0L || target.listFiles()?.singleOrNull() != incoming) {
+                LogUtil.w(AppConfig.TAG, "Restore aborted: archive must contain only a non-empty ${AppDatabase.NAME}")
                 return@runIO false
             }
 
             val dbPath = app.getDatabasePath(AppDatabase.NAME)
-            stopSiblingProcesses()
-            db.close()
-            clearSidecars(dbPath)
-            incoming.copyTo(dbPath, overwrite = true)
-
-            scheduleSelfRestart()
+            val dbDir = checkNotNull(dbPath.parentFile)
+            check(dbDir.isDirectory || dbDir.mkdirs())
+            val staged = File.createTempFile("restore-", ".db", dbDir)
+            try {
+                stageDatabase(incoming, staged)
+                withContext(NonCancellable) {
+                    stopSiblingProcesses()
+                    db.close()
+                    replaceDatabase(dbPath, staged)
+                    zip.delete()
+                    target.deleteRecursively()
+                    scheduleSelfRestart()
+                }
+            } finally {
+                staged.delete()
+            }
             true
         } finally {
             target.deleteRecursively()
@@ -173,9 +180,59 @@ open class BackupRepository @Inject constructor(
         }.onFailure { LogUtil.w(AppConfig.TAG, "Failed to kill sibling processes", it) }
     }
 
-    private fun clearSidecars(dbPath: File) {
-        File("${dbPath.path}-wal").delete()
-        File("${dbPath.path}-shm").delete()
+    private suspend fun stageDatabase(incoming: File, staged: File) {
+        val driver = BundledSQLiteDriver()
+        driver.open(incoming.absolutePath).use { connection ->
+            connection.prepare("PRAGMA quick_check").use { result ->
+                check(result.step() && result.getText(0) == "ok" && !result.step())
+            }
+            connection.prepare("PRAGMA user_version").use { result ->
+                check(result.step() && result.getLong(0) > 0L)
+            }
+            connection.execSQL("DROP TABLE IF EXISTS room_master_table")
+        }
+        val candidate = appDatabaseBuilder(app, incoming.absolutePath, io).build()
+        try {
+            snapshotDatabase(candidate, staged)
+        } finally {
+            candidate.close()
+        }
+        check(staged.length() > 0L)
+        FileOutputStream(staged, true).use { it.fd.sync() }
+    }
+
+    private suspend fun snapshotDatabase(source: AppDatabase, target: File) {
+        source.useWriterConnection<Unit> { conn ->
+            conn.usePrepared("VACUUM INTO ?") { statement ->
+                statement.bindText(1, target.absolutePath)
+                statement.step()
+            }
+        }
+    }
+
+    private fun replaceDatabase(dbPath: File, staged: File) {
+        val rollbackRoot = File(dbPath.parentFile, ROLLBACK_DIR_NAME)
+        val rollback = File(rollbackRoot, UUID.randomUUID().toString())
+        val sidecars = listOf("-wal", "-shm", "-journal").map { File(dbPath.path + it) }.filter { it.exists() }
+        check(rollback.mkdirs())
+        val removedSidecars = mutableListOf<File>()
+        try {
+            (listOf(dbPath).filter { it.exists() } + sidecars).forEach { file ->
+                Os.link(file.absolutePath, File(rollback, file.name).absolutePath)
+            }
+            sidecars.forEach { file ->
+                Os.remove(file.absolutePath)
+                removedSidecars += file
+            }
+            Os.rename(staged.absolutePath, dbPath.absolutePath)
+        } catch (error: Exception) {
+            val failures = removedSidecars.mapNotNull { file ->
+                runCatching { Os.link(File(rollback, file.name).absolutePath, file.absolutePath) }.exceptionOrNull()
+            }
+            if (failures.isEmpty()) rollback.deleteRecursively() else failures.forEach(error::addSuppressed)
+            throw error
+        }
+        rollbackRoot.listFiles()?.filter { it != rollback }?.forEach { it.deleteRecursively() }
     }
 
     private fun scheduleSelfRestart() {
@@ -229,6 +286,9 @@ open class BackupRepository @Inject constructor(
 
     companion object {
         private const val WORK_DIR_NAME = "backup"
+        private const val ROLLBACK_DIR_NAME = "backup-rollback"
+        private const val CACHE_RETENTION_MS = 24 * 60 * 60 * 1000L
+        private const val PACK_PREFIX = "pack_"
         private const val ZIP_SUFFIX = ".zip"
         private const val IMPORT_PREFIX = "restore_"
         private const val UNPACK_PREFIX = "unpack_"

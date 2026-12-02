@@ -32,7 +32,7 @@ sealed interface AppRoute : BaseRoute {
     data object CheckUpdate : AppRoute
 
     @Serializable
-    data object Backup : AppRoute
+    data class Backup(val recovery: Boolean = false) : AppRoute
 
     @Serializable
     data object About : AppRoute
