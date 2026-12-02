@@ -77,6 +77,8 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun onDestroy() {
+        serviceScope.cancel()
+        RootLanSharing.stopClientSharing(this)
         CoreServiceManager.stopCoreLoop()
         super.onDestroy()
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service destroyed")
@@ -87,7 +89,6 @@ class CoreVpnService : VpnService(), ServiceControl {
                 LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to close interface in onDestroy", e)
             }
         }
-        serviceScope.cancel()
         unlockStart()
         NotificationManager.cancelNotification()
     }
@@ -162,7 +163,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             stopAllService()
             return false
         }
-        RootLanSharing.startClientSharing(this, socksPort)
+        RootLanSharing.startClientSharing(this, socksPort, serviceScope)
         return true
     }
 

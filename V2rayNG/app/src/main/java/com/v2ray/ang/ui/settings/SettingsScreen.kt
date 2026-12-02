@@ -553,7 +553,6 @@ private fun MuxSection(state: SettingsUiState, onAction: (SettingsAction) -> Uni
         state[StringPref.MUX_CONCURRENCY],
         R.string.title_pref_mux_concurrency,
         enabled = mux,
-        keyboardNumber = true,
         onAction = onAction
     )
     TextItem(
@@ -561,7 +560,6 @@ private fun MuxSection(state: SettingsUiState, onAction: (SettingsAction) -> Uni
         state[StringPref.MUX_XUDP_CONCURRENCY],
         R.string.title_pref_mux_xudp_concurrency,
         enabled = mux,
-        keyboardNumber = true,
         onAction = onAction
     )
     OptionItem(

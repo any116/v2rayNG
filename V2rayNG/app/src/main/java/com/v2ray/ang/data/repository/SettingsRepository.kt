@@ -3,6 +3,7 @@ package com.v2ray.ang.data.repository
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.VPN
 import com.v2ray.ang.data.SettingsStore
+import com.v2ray.ang.data.entities.SettingsEntry
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.enums.AppThemeMode
 import com.v2ray.ang.enums.RootCertificateProvider
@@ -72,8 +73,8 @@ enum class StringPref(val key: String, val default: String) {
         AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.OUTBOUND_DOMAIN_RESOLVE_DEFAULT
     ),
 
-    MUX_CONCURRENCY(AppConfig.PREF_MUX_CONCURRENCY, "8"),
-    MUX_XUDP_CONCURRENCY(AppConfig.PREF_MUX_XUDP_CONCURRENCY, "8"),
+    MUX_CONCURRENCY(AppConfig.PREF_MUX_CONCURRENCY, AppConfig.MUX_CONCURRENCY_DEFAULT.toString()),
+    MUX_XUDP_CONCURRENCY(AppConfig.PREF_MUX_XUDP_CONCURRENCY, AppConfig.MUX_CONCURRENCY_DEFAULT.toString()),
     MUX_XUDP_QUIC(AppConfig.PREF_MUX_XUDP_QUIC, "reject"),
 
     FRAGMENT_PACKETS(AppConfig.PREF_FRAGMENT_PACKETS, "tlshello"),
@@ -157,16 +158,32 @@ open class SettingsRepository @Inject constructor(
         SettingsChangeManager.notifySettingChanged(pref.key)
     }
 
-    open suspend fun setBool(pref: BoolPref, value: Boolean) {
-        if (pref == BoolPref.DYNAMIC_COLOR) theme.setDynamicColorEnabled(value)
-        else settings.putBool(pref.key, value)
-        SettingsChangeManager.notifySettingChanged(pref.key)
-    }
-
-    open suspend fun setString(pref: StringPref, value: String) {
-        if (pref == StringPref.UI_MODE_NIGHT) theme.setThemeMode(AppThemeMode.from(value))
-        else settings.putString(pref.key, value)
-        SettingsChangeManager.notifySettingChanged(pref.key)
+    open suspend fun setPreferences(bools: Map<BoolPref, Boolean>, strings: Map<StringPref, String>) {
+        val dynamicColor = bools[BoolPref.DYNAMIC_COLOR]
+        val themeMode = strings[StringPref.UI_MODE_NIGHT]
+        when {
+            dynamicColor != null -> {
+                require(bools.size == 1 && strings.isEmpty())
+                theme.setDynamicColorEnabled(dynamicColor)
+            }
+            themeMode != null -> {
+                require(bools.isEmpty() && strings.size == 1)
+                theme.setThemeMode(AppThemeMode.from(themeMode))
+            }
+            else -> {
+                val entries = buildList {
+                    bools.forEach { (pref, value) ->
+                        add(SettingsEntry(pref.key, value.toString(), SettingsStore.KIND_BOOL))
+                    }
+                    strings.forEach { (pref, value) ->
+                        add(SettingsEntry(pref.key, value, SettingsStore.KIND_STRING))
+                    }
+                }
+                if (entries.isNotEmpty()) settings.putAll(entries)
+            }
+        }
+        bools.keys.forEach { SettingsChangeManager.notifySettingChanged(it.key) }
+        strings.keys.forEach { SettingsChangeManager.notifySettingChanged(it.key) }
     }
 
     /** Re-probes after a denial, so a second tap can still raise the su prompt. */

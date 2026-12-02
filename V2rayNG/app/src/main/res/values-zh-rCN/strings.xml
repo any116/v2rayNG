@@ -325,6 +325,7 @@
     <string name="title_root_mode_enabled">启用 Root 模式 (仅限 Root 用户)</string>
     <string name="summary_root_mode_enabled">使用 Root 权限实现底层透明代理。Root 模式不使用 Android 的 VPN 服务，而是直接处理网络流量。启用期间，常规模式、应用分流及相关 VPN 设置不会生效。</string>
     <string name="toast_root_required">此功能需要 Root 权限</string>
+    <string name="toast_root_lan_sharing_failed">无法启动 Root 局域网共享</string>
     <string name="title_root_lan_sharing">与局域网 / 热点设备共享 VPN (仅限 Root 用户)</string>
     <string name="summary_root_lan_sharing">将 Wi-Fi 热点和 USB 网络共享设备的流量通过 VPN 转发。</string>
 

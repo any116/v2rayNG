@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.LocaleManager
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -65,17 +64,15 @@ object AppLocaleManager {
         }
     }
 
-    fun setApplicationLanguage(context: Context, languageCode: String) {
+    fun applyPersistedLanguage(context: Context, languageCode: String) {
         val language = Language.fromCode(languageCode)
-        scope.launch {
-            persistLegacyPreference(language)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Api33.setApplicationLanguage(context, language)
-            }
-            MessageHelper.sendMsg2Service(context, AppConfig.MSG_LOCALE_CHANGED, language.code)
-            MessageHelper.sendMsg2UI(context, AppConfig.MSG_LOCALE_CHANGED, language.code)
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) restartApplication(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Api33.setApplicationLanguage(context, language)
+        } else {
+            findActivity(context)?.recreate()
         }
+        MessageHelper.sendMsg2Service(context, AppConfig.MSG_LOCALE_CHANGED, language.code)
+        MessageHelper.sendMsg2UI(context, AppConfig.MSG_LOCALE_CHANGED, language.code)
     }
 
     /**
@@ -110,21 +107,6 @@ object AppLocaleManager {
         if (Prefs.string(AppConfig.PREF_LANGUAGE) == language.code) return
         Prefs.putString(AppConfig.PREF_LANGUAGE, language.code)
         SettingsChangeManager.notifySettingChanged(AppConfig.PREF_LANGUAGE)
-    }
-
-    private fun restartApplication(context: Context) {
-        val component = context.packageManager
-            .getLaunchIntentForPackage(context.packageName)
-            ?.component
-        if (component == null) {
-            LogUtil.e(AppConfig.TAG, "Unable to restart application: launch activity not found")
-            return
-        }
-
-        context.startActivity(Intent.makeRestartActivityTask(component))
-        // Do not remove the task here: the restart intent already clears/builds the new task, and
-        // removing it synchronously can race ActivityManager and discard the freshly launched root.
-        findActivity(context)?.finish()
     }
 
     private fun findActivity(context: Context): Activity? =

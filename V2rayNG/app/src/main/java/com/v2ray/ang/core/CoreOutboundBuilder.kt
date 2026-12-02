@@ -59,8 +59,8 @@ object CoreOutboundBuilder {
             if (outbound.streamSettings?.network == NetworkType.XDRIVE.type) {
                 val mux = outbound.mux ?: OutboundBean.MuxBean(enabled = true).also { outbound.mux = it }
                 mux.enabled = true
-                mux.concurrency = nonNegativeMuxPreference(AppConfig.PREF_MUX_CONCURRENCY, 8)
-                mux.xudpConcurrency = nonNegativeMuxPreference(AppConfig.PREF_MUX_XUDP_CONCURRENCY, 16)
+                mux.concurrency = muxPreference(AppConfig.PREF_MUX_CONCURRENCY).coerceAtLeast(0)
+                mux.xudpConcurrency = muxPreference(AppConfig.PREF_MUX_XUDP_CONCURRENCY).coerceAtLeast(0)
                 mux.xudpProxyUDP443 = when (Prefs.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject")) {
                     "allow", "reject" -> Prefs.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject")
                     else -> "reject"
@@ -86,8 +86,8 @@ object CoreOutboundBuilder {
 
             if (muxEnabled) {
                 outbound.mux?.enabled = true
-                outbound.mux?.concurrency = Prefs.string(AppConfig.PREF_MUX_CONCURRENCY, "8").orEmpty().toInt()
-                outbound.mux?.xudpConcurrency = Prefs.string(AppConfig.PREF_MUX_XUDP_CONCURRENCY, "16").orEmpty().toInt()
+                outbound.mux?.concurrency = muxPreference(AppConfig.PREF_MUX_CONCURRENCY)
+                outbound.mux?.xudpConcurrency = muxPreference(AppConfig.PREF_MUX_XUDP_CONCURRENCY)
                 outbound.mux?.xudpProxyUDP443 = Prefs.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject")
                 if (protocol.equals(EConfigType.VLESS.name, true) && outbound.settings?.flow?.isNotEmpty() == true) {
                     outbound.mux?.concurrency = -1
@@ -104,8 +104,9 @@ object CoreOutboundBuilder {
         return true
     }
 
-    private fun nonNegativeMuxPreference(key: String, default: Int): Int =
-        Prefs.string(key, default.toString())?.toIntOrNull()?.coerceAtLeast(0) ?: default
+    private fun muxPreference(key: String): Int =
+        Prefs.string(key)?.toIntOrNull()?.takeIf { it in AppConfig.MUX_CONCURRENCY_RANGE }
+            ?: AppConfig.MUX_CONCURRENCY_DEFAULT
 
     private fun isUsableXdriveProfile(profileItem: ProfileItem): Boolean {
         if (profileItem.configType != EConfigType.VLESS) return false

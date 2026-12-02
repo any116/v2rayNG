@@ -3,10 +3,13 @@ package com.v2ray.ang.root
 import android.content.Context
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.Prefs
+import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -23,13 +26,35 @@ object RootLanSharing {
      * The cheap, usually-false preference is checked first so the common path
      * short-circuits before touching root state.
      */
-    fun startClientSharing(context: Context, socksPort: Int): Boolean {
-        if (!Prefs.bool(AppConfig.PREF_ROOT_LAN_SHARING, false) || !RootManager.cachedRoot()) return true
-        if (lanShareJob != null) return false
+    @Synchronized
+    fun startClientSharing(context: Context, socksPort: Int, scope: CoroutineScope) {
+        if (!Prefs.bool(AppConfig.PREF_ROOT_LAN_SHARING, false) || lanShareJob != null) return
 
-        lanSharingStarted = true
-        lanShareJob = CoroutineScope(Dispatchers.IO).launch { RootProxyManager.startClientSharing(context, socksPort) }
-        return true
+        lanShareJob = scope.launch {
+            try {
+                if (!RootManager.cachedRoot() && !RootManager.refresh()) {
+                    LogUtil.w(AppConfig.TAG, "Root LAN sharing not started: root access unavailable in VPN process")
+                    reportFailure(context)
+                    return@launch
+                }
+                ensureActive()
+                lanSharingStarted = true
+                if (!RootProxyManager.startClientSharing(context, socksPort)) {
+                    ensureActive()
+                    reportFailure(context)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                LogUtil.e(AppConfig.TAG, "Root LAN sharing setup failed", e)
+                reportFailure(context)
+            }
+        }
+    }
+
+    private fun reportFailure(context: Context) {
+        MessageHelper.sendMsg2UI(context, AppConfig.MSG_WARN_ROOT_LAN_SHARING, "")
     }
 
     /**
@@ -37,12 +62,14 @@ object RootLanSharing {
      * async setup to finish first, otherwise a stop during setup tears down before the
      * rules are installed and they leak (orphan FORWARD/policy-routing rules + client tun).
      */
+    @Synchronized
     fun stopClientSharing(context: Context) {
-        if (!lanSharingStarted) return
-
-        lanSharingStarted = false
-        runBlocking { lanShareJob?.cancelAndJoin() }
+        val job = lanShareJob ?: return
+        runBlocking { job.cancelAndJoin() }
         lanShareJob = null
-        RootProxyManager.stop(context)
+        if (lanSharingStarted) {
+            lanSharingStarted = false
+            RootProxyManager.stop(context)
+        }
     }
 }

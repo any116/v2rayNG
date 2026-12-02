@@ -43,6 +43,8 @@ object AppConfig {
     const val PREF_MUX_ENABLED = "pref_mux_enabled"
     const val PREF_MUX_CONCURRENCY = "pref_mux_concurrency"
     const val PREF_MUX_XUDP_CONCURRENCY = "pref_mux_xudp_concurrency"
+    const val MUX_CONCURRENCY_DEFAULT = 8
+    val MUX_CONCURRENCY_RANGE = -1..1024
     const val PREF_MUX_XUDP_QUIC = "pref_mux_xudp_quic"
     const val PREF_FRAGMENT_ENABLED = "pref_fragment_enabled"
     const val PREF_FRAGMENT_PACKETS = "pref_fragment_packets"
@@ -214,6 +216,7 @@ object AppConfig {
     // Legacy protocol code kept out of numeric order for protocol compatibility; do not reuse.
     const val MSG_WARN_INSECURE = 9
     const val MSG_LOCALE_CHANGED = 10
+    const val MSG_WARN_ROOT_LAN_SHARING = 13
 
     /** Notification channel IDs. */
     // Use a new ID because Android does not let an app raise an existing channel's importance.

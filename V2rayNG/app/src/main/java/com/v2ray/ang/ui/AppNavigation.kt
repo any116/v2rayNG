@@ -284,7 +284,7 @@ fun AppNavHost(
                 { event ->
                     when (event) {
                         is SettingsEvent.ApplyLanguage -> {
-                            AppLocaleManager.setApplicationLanguage(context, event.code)
+                            AppLocaleManager.applyPersistedLanguage(context, event.code)
                             true
                         }
                         SettingsEvent.PredictiveBackChanged -> {

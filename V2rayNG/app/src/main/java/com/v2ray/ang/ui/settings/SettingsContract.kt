@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.settings
 
 import androidx.compose.runtime.Immutable
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.VPN
 import com.v2ray.ang.data.repository.BoolPref
 import com.v2ray.ang.data.repository.StringPref
@@ -31,25 +32,17 @@ data class SettingsUiState(
     val rootProxy: Boolean
         get() = get(BoolPref.ROOT_MODE_ENABLE) || get(BoolPref.ROOT_LAN_SHARING)
 
-    /**
-     * Kept in sync with CoreConfigManager.configureInbounds()'s `forcedByHev ||
-     * forcedBySocksRoot`. It used to be `hevTunnel` only, so with root mode on the menu let the
-     * user switch the local proxy off while the core kept building the inbound anyway.
-     */
-    val localProxyForced: Boolean get() = hevTunnel || rootProxy
+    val socksUdpForced: Boolean get() = hevTunnel || rootProxy
+    val localProxyForced: Boolean get() = !isVpn || socksUdpForced
     val localProxy: Boolean get() = get(BoolPref.ENABLE_LOCAL_PROXY) || localProxyForced
-
-    /**
-     * Same condition, separate name because the reason differs: hev-socks5-tunnel only speaks
-     * standard SOCKS5 UDP ASSOCIATE, so a SOCKS inbound with "udp": false silently drops every
-     * UDP packet it forwards — DNS included, which looks like "connected but nothing loads".
-     */
-    val socksUdpForced: Boolean get() = localProxyForced
     val socksUdp: Boolean get() = get(BoolPref.SOCKS_ENABLE_UDP) || socksUdpForced
 
     val xudpQuicEnabled: Boolean
-        get() = get(BoolPref.MUX_ENABLED) &&
-            (get(StringPref.MUX_XUDP_CONCURRENCY).toIntOrNull() ?: 8) >= 0
+        get() {
+            val concurrency = get(StringPref.MUX_XUDP_CONCURRENCY).toIntOrNull()
+                ?.takeIf { it in AppConfig.MUX_CONCURRENCY_RANGE } ?: AppConfig.MUX_CONCURRENCY_DEFAULT
+            return get(BoolPref.MUX_ENABLED) && concurrency >= 0
+        }
 }
 
 sealed interface SettingsAction : BaseAction {
@@ -60,7 +53,7 @@ sealed interface SettingsAction : BaseAction {
 }
 
 sealed interface SettingsEvent : BaseEvent.Platform {
-    /** API 33+ applies the framework locale; older Android versions restart the application. */
+    /** Applies the persisted locale without clearing the navigation stack. */
     data class ApplyLanguage(val code: String) : SettingsEvent
 
     /** Recreates the host after the setting write so the back dispatcher reads the new value. */

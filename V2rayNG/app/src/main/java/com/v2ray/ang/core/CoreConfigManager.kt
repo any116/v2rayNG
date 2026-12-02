@@ -545,7 +545,8 @@ object CoreConfigManager {
         val forcedBySocksRoot = SettingsManager.isRootMode()
                 || Prefs.bool(AppConfig.PREF_ROOT_LAN_SHARING)
 
-        val enableLocalProxy = forcedByHev || forcedBySocksRoot || Prefs.bool(AppConfig.PREF_ENABLE_LOCAL_PROXY, true)
+        val enableLocalProxy = !vpn || forcedByHev || forcedBySocksRoot ||
+            Prefs.bool(AppConfig.PREF_ENABLE_LOCAL_PROXY, true)
 
         // hev relays UDP only via SOCKS5 UDP ASSOCIATE; "udp": false drops every packet (DNS first).
         val enableSocksUdp = forcedByHev || forcedBySocksRoot

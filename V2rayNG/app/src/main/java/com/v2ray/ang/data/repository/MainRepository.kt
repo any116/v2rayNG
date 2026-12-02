@@ -67,8 +67,8 @@ sealed interface MainServiceEvent {
     data object StateStartSuccess : MainServiceEvent
     data class StateStartFailure(val errorMessage: String) : MainServiceEvent
     data object StateStopSuccess : MainServiceEvent
-    /** Non-fatal warning from the service. Currently only allow-insecure without a pin. */
     data object WarnInsecure : MainServiceEvent
+    data object WarnRootLanSharing : MainServiceEvent
     data class MeasureDelayResult(val requestId: String, val result: ConnectionTestResult) : MainServiceEvent
     data class MeasureDelayCanceled(val requestId: String) : MainServiceEvent
     data class MeasureConfigSuccess(val requestId: String) : MainServiceEvent
@@ -124,6 +124,7 @@ open class MainRepository @Inject constructor(
                     MainServiceEvent.StateStartFailure(content.orEmpty())
                 AppConfig.MSG_STATE_STOP_SUCCESS -> MainServiceEvent.StateStopSuccess
                 AppConfig.MSG_WARN_INSECURE -> MainServiceEvent.WarnInsecure
+                AppConfig.MSG_WARN_ROOT_LAN_SHARING -> MainServiceEvent.WarnRootLanSharing
                 AppConfig.MSG_MEASURE_DELAY_RESULT -> data
                     .serializable<ConnectionTestResponse>("content")
                     ?.let { MainServiceEvent.MeasureDelayResult(it.requestId, it.result) }

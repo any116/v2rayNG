@@ -32,8 +32,9 @@ class ThemeRepository @Inject constructor(
     override fun isDynamicColorEnabled(): Boolean = _dynamicColorEnabled.value
 
     override suspend fun setThemeMode(mode: AppThemeMode) {
-        if (!applyThemeMode(mode)) return
+        if (_themeMode.value == mode) return
         settings.putString(AppConfig.PREF_UI_MODE_NIGHT, mode.value)
+        _themeMode.value = mode
     }
 
     override fun setThemeModeAsync(mode: AppThemeMode) {
@@ -42,8 +43,10 @@ class ThemeRepository @Inject constructor(
     }
 
     override suspend fun setDynamicColorEnabled(enabled: Boolean) {
-        val resolved = resolveDynamicColor(enabled) ?: return
+        val resolved = enabled && isDynamicColorSupported
+        if (_dynamicColorEnabled.value == resolved) return
         settings.putBool(AppConfig.PREF_DYNAMIC_COLOR, resolved)
+        _dynamicColorEnabled.value = resolved
     }
 
     override fun setDynamicColorEnabledAsync(enabled: Boolean) {

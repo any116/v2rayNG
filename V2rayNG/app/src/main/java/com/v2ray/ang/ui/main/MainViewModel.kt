@@ -418,6 +418,7 @@ class MainViewModel @Inject constructor(
             }
             MainServiceEvent.StateStopSuccess -> onRunningChanged(false)
             MainServiceEvent.WarnInsecure -> toastError(R.string.toast_allow_insecure_deprecated)
+            MainServiceEvent.WarnRootLanSharing -> toastError(R.string.toast_root_lan_sharing_failed)
             is MainServiceEvent.MeasureDelayResult -> onCurrentTestResult(event.requestId, event.result)
             is MainServiceEvent.MeasureDelayCanceled -> onCurrentTestCanceled(event.requestId)
             is MainServiceEvent.MeasureConfigNotify -> onBatchProgress(event.requestId, event.progress)

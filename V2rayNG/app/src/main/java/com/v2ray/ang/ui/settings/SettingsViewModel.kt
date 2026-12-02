@@ -16,7 +16,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val repo: SettingsRepository,
+    private val repo: SettingsRepository
 ) : BaseViewModel<SettingsUiState, SettingsAction>(SettingsUiState()) {
 
     private var writeJob: Job? = null
@@ -27,10 +27,14 @@ class SettingsViewModel @Inject constructor(
     }
 
     override fun onAction(action: SettingsAction) {
+        if (exiting || (!state.loaded && action != SettingsAction.Back)) return
         when (action) {
             SettingsAction.Back -> exit()
-            is SettingsAction.BoolChanged -> onBoolChanged(action.pref, action.value)
-            is SettingsAction.TextChanged -> onTextChanged(action.pref, action.value)
+            is SettingsAction.BoolChanged -> {
+                val checkRoot = action.value && action.pref in RootPreferences
+                enqueue(loading = checkRoot) { onBoolChanged(action.pref, action.value) }
+            }
+            is SettingsAction.TextChanged -> enqueue { onTextChanged(action.pref, action.value) }
             SettingsAction.ModeHelpClicked -> navigate(AppRoute.OpenUrl(AppConfig.APP_WIKI_MODE))
         }
     }
@@ -41,107 +45,67 @@ class SettingsViewModel @Inject constructor(
             copy(
                 bools = prefs.bools,
                 strings = prefs.strings,
-                dynamicColorSupported = prefs.dynamicColorSupported,
+                dynamicColorSupported = prefs.dynamicColorSupported
             )
         }
     }
 
-    /** Waits for the write chain, so leaving right after a tap cannot drop that tap. */
     private fun exit() {
-        if (exiting) return
         exiting = true
-        launch(onError = {}) {
-            try {
-                writeJob?.join()
-            } finally {
-                finishWith(
-                    if (state.changed) {
-                        BaseResult.Changed(restartService = state.restartService, refreshList = true)
-                    } else {
-                        BaseResult.Cancelled
-                    }
-                )
-            }
-        }
-    }
-
-    // ===== boolean rules =====
-
-    private fun onBoolChanged(pref: BoolPref, value: Boolean) {
-        when (pref) {
-            BoolPref.ROOT_MODE_ENABLE, BoolPref.ROOT_LAN_SHARING -> requireRoot(pref, value)
-
-            // hev-tunnel needs the local proxy AND its UDP relay; turn both on instead of
-            // failing silently later.
-            BoolPref.USE_HEV_TUNNEL -> {
-                applyBool(pref, value)
-                if (value && state.isVpn) applySocksInboundRequirements()
-            }
-
-            BoolPref.ENABLE_LOCAL_PROXY -> {
-                if (state.localProxyForced) return
-                applyBool(pref, value)
-                if (!value) applyBool(BoolPref.APPEND_HTTP_PROXY, false)
-            }
-
-            // Disabling this under hev/root would drop every forwarded UDP packet, DNS first.
-            BoolPref.SOCKS_ENABLE_UDP -> {
-                if (state.socksUdpForced) return
-                applyBool(pref, value)
-            }
-
-            BoolPref.DYNAMIC_COLOR -> {
-                if (!state.dynamicColorSupported) return
-                applyBool(pref, value)
-            }
-
-            else -> applyBool(pref, value)
-        }
-    }
-
-    private fun requireRoot(pref: BoolPref, value: Boolean) {
-        if (!value) {
-            applyBool(pref, false)
-            return
-        }
         launch(loading = true) {
-            if (repo.ensureRoot()) {
-                applyBool(pref, true)
-                applySocksInboundRequirements()
-            } else {
-                toastError(R.string.toast_root_required)
-            }
+            writeJob?.join()
+            finishWith(
+                if (state.changed) {
+                    BaseResult.Changed(restartService = state.restartService, refreshList = true)
+                } else {
+                    BaseResult.Cancelled
+                }
+            )
         }
     }
 
-    private fun applySocksInboundRequirements() {
-        applyBool(BoolPref.ENABLE_LOCAL_PROXY, true)
-        applyBool(BoolPref.SOCKS_ENABLE_UDP, true)
-    }
-
-    // ===== string rules =====
-
-    private fun onTextChanged(pref: StringPref, value: String) {
-        val text = value.trim()
+    private suspend fun onBoolChanged(pref: BoolPref, value: Boolean) {
+        if (state[pref] == value) return
+        val bools = mapOf(pref to value)
         when (pref) {
-            StringPref.OBS_LEAST_PING_INTERVAL,
-            StringPref.OBS_LEAST_LOAD_INTERVAL,
-            StringPref.OBS_LEAST_LOAD_TIMEOUT -> applyString(pref, validDuration(text) ?: return)
-
-            StringPref.OBS_LEAST_LOAD_SAMPLING -> applyString(pref, validSampling(text) ?: return)
-
-            StringPref.HYSTERIA2_HOP_INTERVAL -> applyString(pref, text.ifEmpty { pref.default })
-
-            // Switching back to VPN re-arms the hev requirements.
-            StringPref.MODE -> {
-                applyString(pref, text)
-                if (text == AppConfig.VPN && state[BoolPref.USE_HEV_TUNNEL]) {
-                    applySocksInboundRequirements()
+            BoolPref.ROOT_MODE_ENABLE, BoolPref.ROOT_LAN_SHARING -> {
+                if (!value) {
+                    commit(bools = bools)
+                } else if (repo.ensureRoot()) {
+                    commit(bools = bools + SocksInboundRequirements)
+                } else {
+                    toastError(R.string.toast_root_required)
                 }
             }
-
-            else -> applyString(pref, text)
+            BoolPref.USE_HEV_TUNNEL ->
+                commit(bools = if (value && state.isVpn) bools + SocksInboundRequirements else bools)
+            BoolPref.ENABLE_LOCAL_PROXY -> {
+                if (state.localProxyForced) return
+                commit(bools = if (value) bools else bools + (BoolPref.APPEND_HTTP_PROXY to false))
+            }
+            BoolPref.SOCKS_ENABLE_UDP -> if (!state.socksUdpForced) commit(bools = bools)
+            BoolPref.DYNAMIC_COLOR -> if (state.dynamicColorSupported) commit(bools = bools)
+            else -> commit(bools = bools)
         }
+    }
+
+    private suspend fun onTextChanged(pref: StringPref, value: String) {
+        val text = value.trim()
+        val normalized = when (pref) {
+            StringPref.OBS_LEAST_PING_INTERVAL,
+            StringPref.OBS_LEAST_LOAD_INTERVAL,
+            StringPref.OBS_LEAST_LOAD_TIMEOUT -> validDuration(text) ?: return
+            StringPref.OBS_LEAST_LOAD_SAMPLING -> validSampling(text) ?: return
+            StringPref.HYSTERIA2_HOP_INTERVAL -> text.ifEmpty { pref.default }
+            StringPref.MUX_CONCURRENCY, StringPref.MUX_XUDP_CONCURRENCY -> validMuxConcurrency(pref, text) ?: return
+            else -> text
+        }
+        val bools = if (pref == StringPref.MODE && normalized == AppConfig.VPN && state[BoolPref.USE_HEV_TUNNEL]) {
+            SocksInboundRequirements
+        } else {
+            emptyMap()
+        }
+        commit(bools = bools, strings = mapOf(pref to normalized))
     }
 
     private fun validDuration(value: String): String? {
@@ -157,47 +121,48 @@ class SettingsViewModel @Inject constructor(
         return null
     }
 
-    // ===== state + persistence =====
-
-    private fun applyBool(pref: BoolPref, value: Boolean) {
-        if (state[pref] == value) return
-        setState {
-            copy(
-                bools = bools + (pref to value),
-                changed = true,
-                restartService = restartService || !pref.uiOnly,
-            )
-        }
-        persist {
-            repo.setBool(pref, value)
-            if (pref == BoolPref.PREDICTIVE_BACK) platform(SettingsEvent.PredictiveBackChanged)
-        }
+    private fun validMuxConcurrency(pref: StringPref, value: String): String? {
+        val concurrency = value.toIntOrNull()?.takeIf { it in AppConfig.MUX_CONCURRENCY_RANGE }
+        if (concurrency != null) return concurrency.toString()
+        toastError(
+            if (pref == StringPref.MUX_CONCURRENCY) R.string.title_pref_mux_concurrency
+            else R.string.title_pref_mux_xudp_concurrency
+        )
+        return null
     }
 
-    private fun applyString(pref: StringPref, value: String) {
-        if (state[pref] == value) return
-        setState {
-            copy(
-                strings = strings + (pref to value),
-                changed = true,
-                restartService = restartService || !pref.uiOnly,
-            )
-        }
-        persist { repo.setString(pref, value) }
-        if (pref == StringPref.LANGUAGE) {
-            platform(SettingsEvent.ApplyLanguage(value))
-        }
-    }
-
-    /**
-     * Writes are chained so a later tap can never overwrite an earlier one, and made
-     * NonCancellable so a started write survives the ViewModel being cleared.
-     */
-    private fun persist(write: suspend () -> Unit) {
+    private fun enqueue(loading: Boolean = false, write: suspend () -> Unit) {
         val previous = writeJob
-        writeJob = launch {
+        writeJob = launch(loading = loading) {
             previous?.join()
-            withContext(NonCancellable) { write() }
+            write()
         }
+    }
+
+    private suspend fun commit(
+        bools: Map<BoolPref, Boolean> = emptyMap(),
+        strings: Map<StringPref, String> = emptyMap()
+    ) {
+        val changedBools = bools.filter { (pref, value) -> state[pref] != value }
+        val changedStrings = strings.filter { (pref, value) -> state[pref] != value }
+        if (changedBools.isEmpty() && changedStrings.isEmpty()) return
+
+        withContext(NonCancellable) { repo.setPreferences(changedBools, changedStrings) }
+        setState {
+            copy(
+                bools = this.bools + changedBools,
+                strings = this.strings + changedStrings,
+                changed = true,
+                restartService = restartService || changedBools.keys.any { !it.uiOnly } ||
+                    changedStrings.keys.any { !it.uiOnly }
+            )
+        }
+        changedStrings[StringPref.LANGUAGE]?.let { platform(SettingsEvent.ApplyLanguage(it)) }
+        if (BoolPref.PREDICTIVE_BACK in changedBools) platform(SettingsEvent.PredictiveBackChanged)
+    }
+
+    private companion object {
+        val RootPreferences = setOf(BoolPref.ROOT_MODE_ENABLE, BoolPref.ROOT_LAN_SHARING)
+        val SocksInboundRequirements = mapOf(BoolPref.ENABLE_LOCAL_PROXY to true, BoolPref.SOCKS_ENABLE_UDP to true)
     }
 }

@@ -5,7 +5,7 @@ import com.v2ray.ang.root.RootManager.isRootAvailable
 import com.v2ray.ang.root.RootManager.refresh
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runInterruptible
 import java.util.concurrent.TimeUnit
 
 /**
@@ -35,7 +35,7 @@ object RootManager {
     }
 
     /** Probes root off the main thread, updates the cache, and returns the result. */
-    suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun refresh(): Boolean = runInterruptible(Dispatchers.IO) {
         val result = probe()
         cached = result
         result
@@ -45,16 +45,21 @@ object RootManager {
         val process = ProcessBuilder("su", "-c", "id -u")
             .redirectErrorStream(true)
             .start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
-        if (!process.waitFor(10, TimeUnit.SECONDS)) {
+        try {
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                LogUtil.w(AppConfig.TAG, "RootManager: su probe timed out")
+                false
+            } else {
+                val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
+                val isRoot = process.exitValue() == 0 && output.lineSequence().lastOrNull()?.trim() == "0"
+                LogUtil.i(AppConfig.TAG, "RootManager: root available = $isRoot")
+                isRoot
+            }
+        } finally {
             process.destroy()
-            LogUtil.w(AppConfig.TAG, "RootManager: su probe timed out")
-            false
-        } else {
-            val isRoot = process.exitValue() == 0 && output.lineSequence().lastOrNull()?.trim() == "0"
-            LogUtil.i(AppConfig.TAG, "RootManager: root available = $isRoot")
-            isRoot
         }
+    } catch (e: InterruptedException) {
+        throw e
     } catch (e: Exception) {
         LogUtil.w(AppConfig.TAG, "RootManager: no root access (${e.message})")
         false
