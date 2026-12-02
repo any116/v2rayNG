@@ -178,14 +178,14 @@ fun <S : BaseUiState, A : BaseAction> BaseScreen(
 /**
  * Lifecycle-aware consumer of one-time [BaseEvent]s.
  *
- * Events are collected while the lifecycle is at least STARTED; buffered events are delivered on
- * resume.
+ * Events are collected while the lifecycle is at least [minActiveState].
  */
 @Composable
 fun BaseEventEffect(
     events: Flow<BaseEvent>,
     onEvent: (BaseEvent) -> Boolean = { false },
     onFinish: (BaseResult) -> Boolean = { false },
+    minActiveState: Lifecycle.State = Lifecycle.State.STARTED
 ) {
     val context = LocalContext.current
     val snackbar = LocalAppSnackbar.current
@@ -193,8 +193,8 @@ fun BaseEventEffect(
     val handler by rememberUpdatedState(onEvent)
     val finishHandler by rememberUpdatedState(onFinish)
 
-    LaunchedEffect(events, lifecycleOwner) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    LaunchedEffect(events, lifecycleOwner, minActiveState) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(minActiveState) {
             events.collect { event ->
                 if (handler(event)) return@collect
                 when (event) {

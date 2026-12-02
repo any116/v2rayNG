@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Looper
+import android.widget.Toast
+import androidx.annotation.MainThread
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -20,13 +22,22 @@ import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 
 object LauncherManager {
 
     /** Guid requested for adoption at startup; persisted by the service, not by the receiver. */
     const val EXTRA_SELECTED_GUID = "launcher_selected_guid"
+    private const val EXTRA_SHORTCUT_START_GENERATION = "launcher_shortcut_start_generation"
+
+    private val shortcutStartGeneration = MutableStateFlow(System.nanoTime())
 
     /** Owns the deferred starts issued from callbacks that cannot suspend. */
     private val readyScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -63,7 +74,7 @@ object LauncherManager {
     }
 
     /**
-     * For callbacks that cannot suspend (tile, shortcuts). When storage is already settled the
+     * For callbacks that cannot suspend. When storage is already settled the
      * start happens synchronously, inside the user-interaction window that background
      * foreground-service restrictions (Android 12+) grant; only a cold process defers.
      */
@@ -76,6 +87,47 @@ object LauncherManager {
         readyScope.launch {
             startServiceWhenReady(appContext, guid)
         }
+    }
+
+    internal fun shortcutStartGeneration(): Long = shortcutStartGeneration.value
+
+    internal fun isShortcutStartCurrent(generation: Long): Boolean = generation == shortcutStartGeneration()
+
+    internal suspend fun awaitShortcutStorage(generation: Long): Boolean? {
+        if (!isShortcutStartCurrent(generation)) return null
+        if (StorageBootstrap.isReady) return true
+        return coroutineScope {
+            val ready = async {
+                StorageBootstrap.retry()
+                StorageBootstrap.awaitReadyOrNull()
+            }
+            val superseded = async { shortcutStartGeneration.first { it != generation } }
+            try {
+                select<Boolean?> {
+                    superseded.onAwait { null }
+                    ready.onAwait { if (isShortcutStartCurrent(generation)) it else null }
+                }
+            } finally {
+                ready.cancel()
+                superseded.cancel()
+            }
+        }
+    }
+
+    @MainThread
+    internal fun startServiceFromShortcut(context: Context, generation: Long): Boolean {
+        if (!isShortcutStartCurrent(generation)) return false
+        return startContextService(context, guid = null, shortcutGeneration = generation)
+    }
+
+    internal fun isObsoleteShortcutStart(intent: Intent?): Boolean =
+        intent != null && intent.hasExtra(EXTRA_SHORTCUT_START_GENERATION) &&
+            !isShortcutStartCurrent(intent.getLongExtra(EXTRA_SHORTCUT_START_GENERATION, Long.MIN_VALUE))
+
+    @MainThread
+    internal fun stopServiceFromShortcut() {
+        shortcutStartGeneration.update { it + 1 }
+        CoreServiceManager.stopAttachedService()
     }
 
     fun stopService(context: Context) {
@@ -104,17 +156,19 @@ object LauncherManager {
      *
      * @return true when the start request was handed to the system.
      */
-    private fun startContextService(context: Context, guid: String?): Boolean {
-        if (Prefs.bool(AppConfig.PREF_PROXY_SHARING)) {
-            context.toast(R.string.toast_warning_pref_proxysharing_short)
+    private fun startContextService(context: Context, guid: String?, shortcutGeneration: Long? = null): Boolean {
+        val shortcut = shortcutGeneration != null
+        val startMessage = if (Prefs.bool(AppConfig.PREF_PROXY_SHARING)) {
+            R.string.toast_warning_pref_proxysharing_short
         } else {
-            context.toast(R.string.toast_services_start)
+            R.string.toast_services_start
         }
+        if (!shortcut) context.toast(startMessage)
 
         val isRootMode = SettingsManager.isRootMode()
         if (isRootMode && !RootManager.isRootAvailable()) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: root mode requires root but none available")
-            context.toast(R.string.toast_root_required)
+            notifyStart(context, context.getString(R.string.toast_root_required), shortcut)
             return false
         }
 
@@ -129,23 +183,30 @@ object LauncherManager {
             Intent(context.applicationContext, CoreProxyOnlyService::class.java)
         }.apply {
             guid?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_SELECTED_GUID, it) }
+            shortcutGeneration?.let { putExtra(EXTRA_SHORTCUT_START_GENERATION, it) }
         }
 
         return try {
             ContextCompat.startForegroundService(context, intent)
+            if (shortcut) notifyStart(context, context.getString(startMessage), shortcut = true)
             true
         } catch (e: SecurityException) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: Missing permission to start foreground service", e)
-            context.toast(e.message ?: e.javaClass.simpleName)
+            notifyStart(context, e.message ?: e.javaClass.simpleName, shortcut)
             false
         } catch (e: RuntimeException) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: ${e.message}", e)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            val foregroundStartDenied = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 e.javaClass.name == "android.app.ForegroundServiceStartNotAllowedException"
-            ) {
-                context.toast(e.message ?: e.javaClass.simpleName)
+            if (shortcut || foregroundStartDenied) {
+                notifyStart(context, e.message ?: e.javaClass.simpleName, shortcut)
             }
             false
         }
+    }
+
+    private fun notifyStart(context: Context, message: CharSequence, shortcut: Boolean) {
+        if (shortcut) Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+        else context.toast(message)
     }
 }

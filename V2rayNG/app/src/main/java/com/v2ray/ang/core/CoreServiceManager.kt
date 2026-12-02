@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor
 import android.system.OsConstants
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.R
 import com.v2ray.ang.contracts.IDialerService
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.data.SettingsStore
@@ -85,13 +86,23 @@ object CoreServiceManager {
     var serviceControl: SoftReference<ServiceControl>? = null
         set(value) {
             field = value
-            val service = value?.get()?.getService()
+            val service = value?.get()?.getService() ?: return
             CoreNativeManager.initCoreEnv(service)
-            if (service != null && processFinder == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (processFinder == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 processFinder = XrayProcessFinder(service)
                 coreController.registerProcessFinder(processFinder)
             }
         }
+
+    internal fun stopAttachedService() {
+        val control = serviceControl?.get() ?: return
+        synchronized(lifecycleJobsLock) { lifecycleGeneration.incrementAndGet() }
+        control.stopService()
+    }
+
+    internal fun detachService(control: ServiceControl) {
+        if (serviceControl?.get() === control) serviceControl = null
+    }
 
     fun isRunning() = coreController.isRunning
 
@@ -102,12 +113,22 @@ object CoreServiceManager {
     /** Captures the lifecycle generation when a start request is accepted. */
     fun startRequestToken(): Long = lifecycleGeneration.get()
 
-    /**
-     * Persists a guid requested by a receiver or Tasker.
-     */
-    suspend fun adoptSelectedGuid(context: Context, guid: String) {
-        runCatching { PlatformDependencies.profileDao(context).writeSelectedGuid(guid) }
-            .onFailure { LogUtil.e(AppConfig.TAG, "StartCore-Manager: failed to adopt guid $guid", it) }
+    internal suspend fun adoptSelectedGuid(context: Context, guid: String?): Boolean {
+        if (guid.isNullOrBlank()) return true
+        try {
+            if (PlatformDependencies.profileDao(context).selectTaskerProfile(guid)) return true
+            LogUtil.w(AppConfig.TAG, "StartCore-Manager: requested profile $guid is unavailable")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-Manager: failed to adopt guid $guid", e)
+        }
+        MessageHelper.sendMsg2UI(
+            context,
+            AppConfig.MSG_STATE_START_FAILURE,
+            context.getString(R.string.tasker_profile_unavailable)
+        )
+        return false
     }
 
     /**
@@ -167,8 +188,10 @@ object CoreServiceManager {
         requestToken: Long,
         socksPort: Int,
     ) {
-        ensureStartCurrent(requestToken)
-        registerReceiverSafely(service)
+        synchronized(lifecycleJobsLock) {
+            ensureStartCurrent(requestToken)
+            registerReceiverSafely(service)
+        }
         currentVpnInterface = vpnInterface
         launchCore(service, vpnInterface, socksPort, requestToken = requestToken)
         currentSocksPort = socksPort
@@ -278,14 +301,17 @@ object CoreServiceManager {
 
     fun stopCoreLoop(): Boolean {
         val service = getService() ?: return false
+        synchronized(lifecycleJobsLock) { lifecycleGeneration.incrementAndGet() }
         val hadResources = coreController.isRunning ||
             receiverRegistered.get() ||
             networkMonitor != null ||
             browserDialer != null ||
             synchronized(lifecycleJobsLock) { stopJob?.isActive == true }
-        if (!hadResources) return false
+        if (!hadResources) {
+            NotificationManager.cancelNotification()
+            return false
+        }
 
-        lifecycleGeneration.incrementAndGet()
         reloadSequence.incrementAndGet()
         networkMonitor?.unregister()
         networkMonitor = null

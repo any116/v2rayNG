@@ -66,6 +66,10 @@ class CoreRootService : Service(), ServiceControl {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Before any database access, same reason as the VPN service.
         NotificationManager.ensureForeground()
+        if (LauncherManager.isObsoleteShortcutStart(intent)) {
+            if (setupJob?.isActive != true && !CoreServiceManager.isRunning()) stopSelf(startId)
+            return START_NOT_STICKY
+        }
         LogUtil.i(AppConfig.TAG, "StartCore-Root: command received")
 
         if (CoreServiceManager.isRunning()) {
@@ -95,8 +99,9 @@ class CoreRootService : Service(), ServiceControl {
                 stopService()
                 return@launch
             }
-            if (!requestedGuid.isNullOrBlank()) {
-                CoreServiceManager.adoptSelectedGuid(this@CoreRootService, requestedGuid)
+            if (!CoreServiceManager.adoptSelectedGuid(this@CoreRootService, requestedGuid)) {
+                stopService()
+                return@launch
             }
 
             // In-process core first (this also posts the foreground notification), then install the
@@ -127,6 +132,7 @@ class CoreRootService : Service(), ServiceControl {
         // listener. Synchronous on purpose — leaving rules behind breaks the network.
         RootProxyManager.stop(this)
         CoreServiceManager.stopCoreLoop()
+        CoreServiceManager.detachService(this)
         super.onDestroy()
     }
 

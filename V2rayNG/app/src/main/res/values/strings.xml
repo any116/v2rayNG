@@ -466,6 +466,7 @@
 
     <string name="tasker_default_profile">Default</string>
     <string name="toast_tasker_select_profile">Select a profile first</string>
+    <string name="tasker_profile_unavailable">The profile selected in Tasker is no longer available</string>
     <string name="form_searchable_label">%1$s (searchable)</string>
     <string name="form_dropdown_load_failed">Unable to load entries</string>
     <string name="form_dropdown_load_more_failed">Unable to load more entries</string>

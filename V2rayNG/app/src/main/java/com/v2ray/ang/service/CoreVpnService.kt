@@ -37,6 +37,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicBoolean
@@ -54,6 +56,7 @@ class CoreVpnService : VpnService(), ServiceControl {
     private var isRunning = false
     private var tun2SocksService: Tun2SocksControl? = null
     private val isStartingLock = AtomicBoolean(false)
+    private val vpnSetupLock = Any()
 
     /** Owns the whole startup sequence; injected io is available from onCreate onwards. */
     private val serviceScope by lazy { CoroutineScope(SupervisorJob() + io) }
@@ -82,7 +85,10 @@ class CoreVpnService : VpnService(), ServiceControl {
         CoreServiceManager.stopCoreLoop()
         super.onDestroy()
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service destroyed")
-        if (isRunning) {
+        synchronized(vpnSetupLock) {
+            isRunning = false
+            tun2SocksService?.stopTun2Socks()
+            tun2SocksService = null
             try {
                 if (::mInterface.isInitialized) mInterface.close()
             } catch (e: Exception) {
@@ -91,12 +97,17 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
         unlockStart()
         NotificationManager.cancelNotification()
+        CoreServiceManager.detachService(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Must precede any database access: the 10s startForeground window is already running when
         // the daemon process is the one that opens the database first (boot autostart).
         NotificationManager.ensureForeground()
+        if (LauncherManager.isObsoleteShortcutStart(intent)) {
+            if (startJob?.isActive != true && !CoreServiceManager.isRunning()) stopSelf(startId)
+            return START_NOT_STICKY
+        }
 
         val isSystemVpnStart = intent == null || intent.action == SERVICE_INTERFACE
         if (isSystemVpnStart) {
@@ -149,9 +160,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             return false
         }
 
-        if (!requestedGuid.isNullOrBlank()) {
-            CoreServiceManager.adoptSelectedGuid(this, requestedGuid)
-        }
+        if (!CoreServiceManager.adoptSelectedGuid(this, requestedGuid)) return false
 
         val bypassLan = SettingsManager.routingRulesetsBypassLan()
         if (!setupVpnService(bypassLan, socksPort)) {
@@ -163,6 +172,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             stopAllService()
             return false
         }
+        currentCoroutineContext().ensureActive()
         RootLanSharing.startClientSharing(this, socksPort, serviceScope)
         return true
     }
@@ -176,6 +186,7 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun stopService() {
+        startJob?.cancel()
         stopAllService(true)
     }
 
@@ -189,17 +200,21 @@ class CoreVpnService : VpnService(), ServiceControl {
         super.attachBaseContext(AppLocaleManager.localizedContext(base))
     }
 
-    private fun setupVpnService(bypassLan: Boolean, socksPort: Int): Boolean {
-        if (prepare(this) != null) {
-            LogUtil.e(AppConfig.TAG, "StartCore-VPN: Permission not granted")
-            return false
+    private suspend fun setupVpnService(bypassLan: Boolean, socksPort: Int): Boolean {
+        val startupContext = currentCoroutineContext()
+        return synchronized(vpnSetupLock) {
+            startupContext.ensureActive()
+            if (prepare(this) != null) {
+                LogUtil.e(AppConfig.TAG, "StartCore-VPN: Permission not granted")
+                return@synchronized false
+            }
+            if (!configureVpnService(bypassLan, socksPort)) {
+                LogUtil.e(AppConfig.TAG, "StartCore-VPN: Configuration failed")
+                return@synchronized false
+            }
+            runTun2socks(socksPort)
+            true
         }
-        if (configureVpnService(bypassLan, socksPort) != true) {
-            LogUtil.e(AppConfig.TAG, "StartCore-VPN: Configuration failed")
-            return false
-        }
-        runTun2socks(socksPort)
-        return true
     }
 
     private fun configureVpnService(bypassLan: Boolean, socksPort: Int): Boolean {
@@ -318,10 +333,11 @@ class CoreVpnService : VpnService(), ServiceControl {
 
     private fun stopAllService(isForced: Boolean = true) {
         unlockStart()
-        isRunning = false
-
-        tun2SocksService?.stopTun2Socks()
-        tun2SocksService = null
+        synchronized(vpnSetupLock) {
+            isRunning = false
+            tun2SocksService?.stopTun2Socks()
+            tun2SocksService = null
+        }
 
         RootLanSharing.stopClientSharing(this)
         CoreServiceManager.stopCoreLoop()

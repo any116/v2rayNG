@@ -4,6 +4,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.ui.ExternalEntry
 import com.v2ray.ang.ui.base.BaseEvent
@@ -22,7 +23,7 @@ fun ShortcutScreen(
 ) {
     val context = LocalContext.current
 
-    BaseEventEffect(events = viewModel.events, onEvent = { event ->
+    BaseEventEffect(events = viewModel.events, minActiveState = Lifecycle.State.RESUMED, onEvent = { event ->
         when {
             onEvent(event) -> true
 

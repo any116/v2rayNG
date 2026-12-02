@@ -21,6 +21,7 @@ import com.v2ray.ang.data.mergeOrNull
 import com.v2ray.ang.data.toMetadataItem
 import com.v2ray.ang.data.toPayloadItem
 import com.v2ray.ang.dto.ProfileImportRecord
+import com.v2ray.ang.dto.TaskerProfile
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -404,6 +405,15 @@ interface ProfileDao {
     @Query("SELECT guid FROM profiles ORDER BY groupSortOrder, sortOrder, guid")
     suspend fun allGuidsInOrder(): List<String>
 
+    @Query(
+        """
+        SELECT p.guid, p.remarks FROM profiles AS p
+        INNER JOIN profile_payload AS payload ON payload.guid = p.guid
+        WHERE payload.payloadVersion = :payloadVersion
+        """ + LIST_ORDER
+    )
+    suspend fun taskerProfiles(payloadVersion: Int): List<TaskerProfile>
+
     /** Guids of the currently visible set, in list order. Backs export / batch test / scoped delete. */
     suspend fun guidsInScope(subscriptionId: String, query: String): List<String> =
         if (subscriptionId.isEmpty()) guidsInAllScope(query) else guidsInGroupScope(subscriptionId, query)
@@ -512,6 +522,13 @@ interface ProfileDao {
 
     suspend fun writeSelectedGuid(guid: String?) {
         if (guid.isNullOrBlank()) clearSelectedGuid() else putSelectedGuid(guid)
+    }
+
+    @Transaction
+    suspend fun selectTaskerProfile(guid: String): Boolean {
+        if (findByGuid(guid) == null) return false
+        putSelectedGuid(guid)
+        return true
     }
 
     // ---- Ordering: sparse sortOrder with midpoint insertion ----

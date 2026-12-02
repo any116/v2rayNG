@@ -50,6 +50,10 @@ class CoreProxyOnlyService : Service(), ServiceControl {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Before any database access, same reason as the VPN service.
         NotificationManager.ensureForeground()
+        if (LauncherManager.isObsoleteShortcutStart(intent)) {
+            if (startJob?.isActive != true && !CoreServiceManager.isRunning()) stopSelf(startId)
+            return START_NOT_STICKY
+        }
         LogUtil.i(AppConfig.TAG, "StartCore-Proxy: Service command received")
 
         if (startJob?.isActive == true || CoreServiceManager.isRunning()) {
@@ -73,8 +77,9 @@ class CoreProxyOnlyService : Service(), ServiceControl {
                 stopSelf()
                 return@launch
             }
-            if (!requestedGuid.isNullOrBlank()) {
-                CoreServiceManager.adoptSelectedGuid(this@CoreProxyOnlyService, requestedGuid)
+            if (!CoreServiceManager.adoptSelectedGuid(this@CoreProxyOnlyService, requestedGuid)) {
+                stopSelf()
+                return@launch
             }
             if (!CoreServiceManager.startCoreLoop(null, requestToken, socksPort)) {
                 LogUtil.e(AppConfig.TAG, "StartCore-Proxy: Failed to start core loop")
@@ -86,8 +91,9 @@ class CoreProxyOnlyService : Service(), ServiceControl {
     }
 
     override fun onDestroy() {
-        CoreServiceManager.stopCoreLoop()
         serviceScope.cancel()
+        CoreServiceManager.stopCoreLoop()
+        CoreServiceManager.detachService(this)
         super.onDestroy()
     }
 

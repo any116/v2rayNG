@@ -25,14 +25,17 @@ data class ShortcutUiState(
     val command: ShortcutCommand = ShortcutCommand.SWITCH
 ) : BaseUiState
 
-/** Headless service entries have no user actions; the command is supplied at creation. */
-sealed interface ShortcutAction : BaseAction
+sealed interface ShortcutAction : BaseAction {
+    data class VpnPermissionResult(val granted: Boolean) : ShortcutAction
+    data class PlatformCompleted(val moveToBack: Boolean) : ShortcutAction
+    data object PlatformFailed : ShortcutAction
+}
 
 /**
  * Platform-level events.
  */
 sealed interface ShortcutEvent : BaseEvent.Platform {
-    data object MoveToBack : ShortcutEvent
-    data object StartService : ShortcutEvent
+    data object FinishToBack : ShortcutEvent
+    data class StartService(val generation: Long, val checkVpnPermission: Boolean) : ShortcutEvent
     data object StopService : ShortcutEvent
 }

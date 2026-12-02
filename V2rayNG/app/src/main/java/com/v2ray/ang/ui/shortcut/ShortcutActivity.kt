@@ -1,18 +1,21 @@
 package com.v2ray.ang.ui.shortcut
 
+import android.net.VpnService
+import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.ui.ExternalEntry
 import com.v2ray.ang.ui.base.BaseActivity
 import com.v2ray.ang.ui.base.BaseEvent
-import android.os.Bundle
-import com.v2ray.ang.ui.ExternalEntry
+import com.v2ray.ang.util.LogUtil
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.withCreationCallback
 
 /**
  * Toggles the core: stops it when running, starts it otherwise.
- * This entry runs headless and moves to the back immediately.
  */
 @AndroidEntryPoint
 class ScSwitchActivity : ScServiceActivity(ShortcutCommand.SWITCH)
@@ -46,31 +49,53 @@ abstract class ScServiceActivity(private val command: ShortcutCommand) : BaseAct
         }
     )
 
+    private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        viewModel.onAction(ShortcutAction.VpnPermissionResult(result.resultCode == RESULT_OK))
+    }
+
     // The headless composition still consumes service/finish events; composesContent must remain true.
     @Composable
     override fun ScreenContent() = ShortcutScreen(viewModel, ::handleEvent)
 
     /** @return true when the event has been consumed. */
     private fun handleEvent(event: BaseEvent): Boolean = when (event) {
-        ShortcutEvent.MoveToBack -> {
+        ShortcutEvent.FinishToBack -> {
             moveTaskToBack(true)
+            finish()
             true
         }
 
-        ShortcutEvent.StartService -> {
-            // The ViewModel finishes this activity right after dispatching the event, so the
-            // start cannot run on lifecycleScope; and a cold :daemon must not pick the run mode
-            // from an uninitialised snapshot. startServiceWhenReadyAsync owns both concerns.
-            LauncherManager.startServiceWhenReadyAsync(applicationContext)
-            true
+        is ShortcutEvent.StartService -> completePlatformAction {
+            if (!LauncherManager.isShortcutStartCurrent(event.generation)) {
+                return@completePlatformAction ShortcutAction.PlatformCompleted(moveToBack = false)
+            }
+            val request = if (event.checkVpnPermission) VpnService.prepare(this) else null
+            if (request == null) {
+                val accepted = LauncherManager.startServiceFromShortcut(this, event.generation)
+                ShortcutAction.PlatformCompleted(moveToBack = accepted)
+            } else {
+                vpnPermission.launch(request)
+                null
+            }
         }
 
-        ShortcutEvent.StopService -> {
-            LauncherManager.stopService(this)
-            true
+        ShortcutEvent.StopService -> completePlatformAction {
+            LauncherManager.stopServiceFromShortcut()
+            ShortcutAction.PlatformCompleted(moveToBack = true)
         }
 
         else -> false
+    }
+
+    private inline fun completePlatformAction(action: () -> ShortcutAction?): Boolean {
+        val result = try {
+            action()
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Service shortcut failed", e)
+            ShortcutAction.PlatformFailed
+        }
+        result?.let(viewModel::onAction)
+        return true
     }
 }
 

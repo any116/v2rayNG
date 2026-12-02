@@ -454,6 +454,7 @@
 
     <string name="tasker_default_profile">Default</string>
     <string name="toast_tasker_select_profile">請選擇一個配置</string>
+    <string name="tasker_profile_unavailable">Tasker 中選擇的節點已無法使用</string>
     <string name="form_searchable_label">%1$s（可搜尋）</string>
     <string name="msg_no_result">沒有符合的項目</string>
     <string name="toast_sub_chain_same_profile">前置代理與落地代理不能使用同一個設定檔</string>
