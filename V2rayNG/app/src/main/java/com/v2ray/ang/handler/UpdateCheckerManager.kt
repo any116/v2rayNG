@@ -51,9 +51,7 @@ object UpdateCheckerManager {
                 ?: throw IllegalStateException("No pre-release found")
         } else {
             JsonUtil.fromJsonSafe(response, GitHubRelease::class.java)
-        }
-        if (latestRelease == null) {
-            return@withContext CheckUpdateResult(hasUpdate = false)
+                ?: throw IllegalStateException("Invalid release response")
         }
 
         val latestVersion = latestRelease.tagName.removePrefix("v")

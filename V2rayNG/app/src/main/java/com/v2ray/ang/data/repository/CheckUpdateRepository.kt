@@ -3,12 +3,12 @@ package com.v2ray.ang.data.repository
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.core.CoreNativeManager
-import com.v2ray.ang.data.Prefs
 import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.CheckUpdateResult
 import com.v2ray.ang.handler.UpdateCheckerManager
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Deferred
 import javax.inject.Inject
 
 open class CheckUpdateRepository @Inject constructor(
@@ -17,18 +17,10 @@ open class CheckUpdateRepository @Inject constructor(
 ) : BaseRepository(io) {
 
     open fun isCheckPreRelease(): Boolean =
-        Prefs.bool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)
+        settings.boolIncludingQueuedWrites(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE)
 
-    /**
-     * Persists the flag and reads it back, the caller reflects what is actually stored rather
-     * than what the UI event claimed.
-     *
-     * @return the persisted value
-     */
-    open suspend fun setCheckPreRelease(enabled: Boolean): Boolean = withIO {
-        settings.putBool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, enabled)
-        Prefs.bool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, false)
-    }
+    open fun setCheckPreRelease(enabled: Boolean): Deferred<Unit> =
+        settings.enqueueBoolWrite(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, enabled)
 
     open fun appVersionText(): String = "$VERSION_PREFIX${BuildConfig.VERSION_NAME}"
 

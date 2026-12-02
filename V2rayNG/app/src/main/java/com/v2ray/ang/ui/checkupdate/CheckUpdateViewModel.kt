@@ -7,8 +7,7 @@ import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
 import javax.inject.Inject
 
 @HiltViewModel
@@ -17,7 +16,8 @@ class CheckUpdateViewModel @Inject constructor(
 ) : BaseViewModel<CheckUpdateUiState, CheckUpdateAction>(CheckUpdateUiState()) {
 
     private var checkJob: Job? = null
-    private var preReleaseJob: Job? = null
+    private var checkingPreRelease: Boolean? = null
+    private var preReleaseObserver: Job? = null
 
     init {
         val preRelease = repo.isCheckPreRelease()
@@ -42,18 +42,30 @@ class CheckUpdateViewModel @Inject constructor(
 
     override fun onCleared() {
         checkJob?.cancel()
-        preReleaseJob?.cancel()
+        preReleaseObserver?.cancel()
         super.onCleared()
     }
 
     private fun togglePreRelease(enabled: Boolean) {
-        setState { copy(checkPreRelease = enabled) }
-        val previous = preReleaseJob
-        preReleaseJob = launch(onError = { toastError() }) {
-            previous?.join()
-            val persisted = withContext(NonCancellable) { repo.setCheckPreRelease(enabled) }
-            setState { copy(checkPreRelease = persisted) }
+        preReleaseObserver?.cancel()
+        val write = repo.setCheckPreRelease(enabled)
+        applyPreRelease(enabled)
+        preReleaseObserver = launch(onError = {
+            applyPreRelease(repo.isCheckPreRelease())
+            toastError()
+        }) {
+            try {
+                write.await()
+            } finally {
+                ensureActive()
+            }
         }
+    }
+
+    private fun applyPreRelease(enabled: Boolean) {
+        if (state.checkPreRelease == enabled) return
+        setState { copy(checkPreRelease = enabled) }
+        if (checkJob?.isActive == true) check(enabled)
     }
 
     private fun download(url: String) {
@@ -61,10 +73,16 @@ class CheckUpdateViewModel @Inject constructor(
     }
 
     private fun check(includePreRelease: Boolean) {
-        if (checkJob?.isActive == true) return
+        if (checkJob?.isActive == true && checkingPreRelease == includePreRelease) return
+        checkJob?.cancel()
+        checkingPreRelease = includePreRelease
         checkJob = launch(loading = true) {
             toast(R.string.update_checking_for_update)
-            val result = repo.checkForUpdate(includePreRelease)
+            val result = try {
+                repo.checkForUpdate(includePreRelease)
+            } finally {
+                ensureActive()
+            }
             val url = result.downloadUrl
             val error = result.error
             when {
@@ -78,6 +96,7 @@ class CheckUpdateViewModel @Inject constructor(
                     )
                 )
                 !error.isNullOrEmpty() -> toastError(error)
+                result.hasUpdate -> toastError()
                 else -> toastSuccess(R.string.update_already_latest_version)
             }
         }

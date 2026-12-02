@@ -9,8 +9,11 @@ import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +66,9 @@ class SettingsStore @Inject constructor(
      * that writeAsync already poked into the snapshot.
      */
     private val pendingWrites: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val queuedBoolWrites = mutableMapOf<String, QueuedBoolWrite>()
+
+    private class QueuedBoolWrite(val value: Boolean, val job: Deferred<Unit>)
 
     /** Completed by the first refresh(), success or failure; awaitReady() suspends on it. */
     private val readySignal = CompletableDeferred<Unit>()
@@ -131,6 +137,10 @@ class SettingsStore @Inject constructor(
     fun bool(key: String, default: Boolean = false): Boolean =
         read(key)?.toBooleanStrictOrNull() ?: default
 
+    internal fun boolIncludingQueuedWrites(key: String): Boolean = synchronized(snapshotLock) {
+        queuedBoolWrites[key]?.value ?: bool(key)
+    }
+
     fun string(key: String, default: String? = null): String? = read(key) ?: default
 
     fun int(key: String, default: Int = 0): Int = read(key)?.toIntOrNull() ?: default
@@ -165,6 +175,25 @@ class SettingsStore @Inject constructor(
     private suspend fun put(key: String, value: String?, kind: String) = withContext(io) {
         if (value == null) dao.delete(key) else dao.upsert(SettingsEntry(key, value, kind))
         poke(key, value)
+    }
+
+    internal fun enqueueBoolWrite(key: String, value: Boolean): Deferred<Unit> = synchronized(snapshotLock) {
+        val previous = queuedBoolWrites[key]?.job
+        val job = writeScope.async(start = CoroutineStart.LAZY) {
+            try {
+                previous?.join()
+                putBool(key, value)
+            } finally {
+                synchronized<Unit>(snapshotLock) {
+                    if (queuedBoolWrites[key]?.job === coroutineContext[Job]) {
+                        queuedBoolWrites.remove(key)
+                    }
+                }
+            }
+        }
+        queuedBoolWrites[key] = QueuedBoolWrite(value, job)
+        job.start()
+        job
     }
 
     // ---- Fire and forget writes ----
