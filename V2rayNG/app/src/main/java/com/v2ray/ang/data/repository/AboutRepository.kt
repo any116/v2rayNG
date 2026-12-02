@@ -1,6 +1,7 @@
 package com.v2ray.ang.data.repository
 
 import android.app.Application
+import com.mikepenz.aboutlibraries.Libs
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.core.CoreNativeManager
@@ -27,7 +28,7 @@ data class TranslatorGroup(
 
 /**
  * Data layer of the about screen: build metadata, the native core version, the static link table
- * and the bundled translators file.
+ * and the bundled translator credits and license metadata.
  */
 open class AboutRepository @Inject constructor(
     private val app: Application,
@@ -53,6 +54,14 @@ open class AboutRepository @Inject constructor(
     open fun tgChannelUrl(): String = AppConfig.TG_CHANNEL_URL
 
     open fun privacyPolicyUrl(): String = AppConfig.APP_PRIVACY_POLICY
+
+    /** Loads the bundled catalog off the UI thread. An empty result can indicate a parse failure. */
+    open suspend fun loadLicenses(): Libs = withIO {
+        val json = app.assets.open(AppConfig.ABOUT_LIBRARIES_ASSET).bufferedReader().use { it.readText() }
+        Libs.Builder().withJson(json).build().also {
+            check(it.libraries.isNotEmpty()) { "Bundled license catalog is empty or invalid" }
+        }
+    }
 
     /**
      * Reads and projects `translators.json`.

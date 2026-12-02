@@ -95,7 +95,7 @@ fun AboutScreen(viewModel: AboutViewModel) {
                 groups = state.translators,
                 onAction = onAction
             )
-            AboutPage.OSS_LICENSE -> AboutLicenseContent()
+            AboutPage.OSS_LICENSE -> AboutLicenseContent(licenses = state.licenses, onAction = onAction)
         }
     }
 }

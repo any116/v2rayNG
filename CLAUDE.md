@@ -77,8 +77,8 @@ bash compile-hevtun.sh   # 构建 hev-socks5-tunnel（需要 NDK_HOME）→ libs
 | Lifecycle | `2.11.1` | 含 `lifecycle-runtime-compose` |
 
 开源许可数据固定在 `V2rayNG/app/src/main/assets/aboutlibraries.json`，由
-`context.assets` 读取；不接入 AboutLibraries Gradle 插件或构建期生成任务。
-当前快照取自 `2.3.6` 发布的 fdroid APK（提交 `ed0228bb`），保留 174 个库条目的完整元数据。
+`AboutRepository` 在 IO 调度器上读取；不接入 AboutLibraries Gradle 插件或构建期生成任务。
+初始快照取自 `2.3.6` 发布的 fdroid APK（提交 `ed0228bb`），后续随发布依赖维护。
 增删或升级发布依赖时需同步维护此 JSON 的库版本与许可信息。
 
 ### 根证书资产来源

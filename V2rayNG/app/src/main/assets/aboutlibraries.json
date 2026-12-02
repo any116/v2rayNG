@@ -1717,6 +1717,28 @@
       ]
     },
     {
+      "uniqueId": "androidx.lifecycle:lifecycle-viewmodel-compose",
+      "artifactVersion": "2.11.1",
+      "name": "Lifecycle ViewModel Compose",
+      "description": "Compose integration with Lifecycle ViewModel",
+      "website": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.11.1",
+      "developers": [
+        {
+          "name": "The Android Open Source Project"
+        }
+      ],
+      "organization": {
+        "name": "The Android Open Source Project"
+      },
+      "scm": {
+        "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+        "url": "https://cs.android.com/androidx/platform/frameworks/support"
+      },
+      "licenses": [
+        "Apache-2.0"
+      ]
+    },
+    {
       "uniqueId": "androidx.lifecycle:lifecycle-viewmodel-ktx",
       "artifactVersion": "2.11.1",
       "name": "Lifecycle ViewModel Kotlin Extensions",
@@ -1774,6 +1796,72 @@
       "scm": {
         "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
         "url": "http://source.android.com"
+      },
+      "licenses": [
+        "Apache-2.0"
+      ]
+    },
+    {
+      "uniqueId": "androidx.navigation:navigation-common",
+      "artifactVersion": "2.10.2",
+      "name": "Navigation Common",
+      "description": "Android Navigation-Common",
+      "website": "https://developer.android.com/jetpack/androidx/releases/navigation#2.10.2",
+      "developers": [
+        {
+          "name": "The Android Open Source Project"
+        }
+      ],
+      "organization": {
+        "name": "The Android Open Source Project"
+      },
+      "scm": {
+        "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+        "url": "https://cs.android.com/androidx/platform/frameworks/support"
+      },
+      "licenses": [
+        "Apache-2.0"
+      ]
+    },
+    {
+      "uniqueId": "androidx.navigation:navigation-compose",
+      "artifactVersion": "2.10.2",
+      "name": "Compose Navigation",
+      "description": "Compose integration with Navigation",
+      "website": "https://developer.android.com/jetpack/androidx/releases/navigation#2.10.2",
+      "developers": [
+        {
+          "name": "The Android Open Source Project"
+        }
+      ],
+      "organization": {
+        "name": "The Android Open Source Project"
+      },
+      "scm": {
+        "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+        "url": "https://cs.android.com/androidx/platform/frameworks/support"
+      },
+      "licenses": [
+        "Apache-2.0"
+      ]
+    },
+    {
+      "uniqueId": "androidx.navigation:navigation-runtime",
+      "artifactVersion": "2.10.2",
+      "name": "Navigation Runtime",
+      "description": "Android Navigation-Runtime",
+      "website": "https://developer.android.com/jetpack/androidx/releases/navigation#2.10.2",
+      "developers": [
+        {
+          "name": "The Android Open Source Project"
+        }
+      ],
+      "organization": {
+        "name": "The Android Open Source Project"
+      },
+      "scm": {
+        "connection": "scm:git:https://android.googlesource.com/platform/frameworks/support",
+        "url": "https://cs.android.com/androidx/platform/frameworks/support"
       },
       "licenses": [
         "Apache-2.0"

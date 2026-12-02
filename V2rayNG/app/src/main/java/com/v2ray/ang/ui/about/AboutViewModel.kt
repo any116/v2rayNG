@@ -38,6 +38,7 @@ class AboutViewModel @Inject constructor(
     override fun onAction(action: AboutAction) {
         when (action) {
             AboutAction.Back -> back()
+            AboutAction.RetryLicenses -> loadLicenses()
             is AboutAction.EntryClicked -> openEntry(action.entry)
             is AboutAction.LinkClicked -> openUrl(action.url)
         }
@@ -59,11 +60,28 @@ class AboutViewModel @Inject constructor(
     private fun openEntry(entry: AboutEntry) {
         when (entry) {
             AboutEntry.SOURCE_CODE -> openUrl(repo.sourceCodeUrl())
-            AboutEntry.OSS_LICENSE -> setState { copy(page = AboutPage.OSS_LICENSE) }
+            AboutEntry.OSS_LICENSE -> {
+                setState { copy(page = AboutPage.OSS_LICENSE) }
+                loadLicenses()
+            }
             AboutEntry.TRANSLATORS -> setState { copy(page = AboutPage.TRANSLATORS) }
             AboutEntry.FEEDBACK -> openUrl(repo.issuesUrl())
             AboutEntry.TG_CHANNEL -> openUrl(repo.tgChannelUrl())
             AboutEntry.PRIVACY_POLICY -> openUrl(repo.privacyPolicyUrl())
+        }
+    }
+
+    private fun loadLicenses() {
+        if (state.page != AboutPage.OSS_LICENSE) return
+        when (state.licenses) {
+            AboutLicenses.Loading, is AboutLicenses.Ready -> return
+            AboutLicenses.NotLoaded, AboutLicenses.Failed -> Unit
+        }
+
+        setState { copy(licenses = AboutLicenses.Loading) }
+        launch(onError = { setState { copy(licenses = AboutLicenses.Failed) } }) {
+            val libraries = repo.loadLicenses()
+            setState { copy(licenses = AboutLicenses.Ready(libraries)) }
         }
     }
 

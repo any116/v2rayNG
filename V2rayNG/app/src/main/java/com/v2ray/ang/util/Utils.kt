@@ -240,14 +240,15 @@ object Utils {
      *
      * @param context The context to use.
      * @param uriString The URI string to open.
+     * @return Whether Android accepted the request to open the URI.
      */
-    fun openUri(context: Context, uriString: String) {
-        try {
-            val uri = uriString.toUri()
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to open URI", e)
-        }
+    fun openUri(context: Context, uriString: String): Boolean = try {
+        val uri = uriString.toUri()
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        true
+    } catch (e: Exception) {
+        LogUtil.e(AppConfig.TAG, "Failed to open URI", e)
+        false
     }
 
     /**

@@ -102,6 +102,7 @@
     <string name="toast_require_file_manager">Please install a file manager.</string>
     <string name="toast_none_data_clipboard">There is no data in the clipboard</string>
     <string name="toast_invalid_url">Invalid URL</string>
+    <string name="toast_open_link_failed">Unable to open the link.</string>
     <string name="toast_insecure_url_protocol">Do not use an insecure HTTP subscription URL</string>
     <string name="toast_malformed_json">Invalid configuration.</string>
     <string name="server_lab_request_host6">Host (SNI) (optional)</string>
@@ -309,6 +310,7 @@
     <string name="title_about">About</string>
     <string name="title_source_code">Source code</string>
     <string name="title_oss_license">Open-source licenses</string>
+    <string name="about_licenses_load_failed">Unable to load open-source licenses.</string>
     <string name="title_translators">Translators</string>
     <string name="title_tg_channel">Telegram channel</string>
 

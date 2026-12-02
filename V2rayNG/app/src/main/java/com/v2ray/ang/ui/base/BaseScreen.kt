@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.base
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -97,7 +98,10 @@ fun <S : BaseUiState, A : BaseAction> BaseScreen(
                 onEvent(event) -> true
                 event is BaseEvent.Navigate -> when (val route = event.route) {
                     is AppRoute.OpenUrl -> {
-                        Utils.openUri(context, route.url)
+                        if (!Utils.openUri(context, route.url)) {
+                            // A link may originate in a modal sheet above the app's snackbar host.
+                            Toast.makeText(context, R.string.toast_open_link_failed, Toast.LENGTH_SHORT).show()
+                        }
                         true
                     }
                     else -> {
