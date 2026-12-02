@@ -39,7 +39,7 @@ import com.v2ray.ang.ui.components.AppTheme
 import com.v2ray.ang.ui.components.AppTopBar
 import com.v2ray.ang.ui.components.ItemDivider
 import com.v2ray.ang.ui.components.NavigationBarsBottomPadding
-import com.v2ray.ang.ui.components.ObserveQuery
+import com.v2ray.ang.ui.components.observeSearchQuery
 import com.v2ray.ang.ui.components.rememberSearchFieldController
 import com.v2ray.ang.ui.components.verticalScrollbar
 
@@ -49,6 +49,7 @@ private const val RowContentType = "app_row"
 @Composable
 fun AppPickerScreen(viewModel: AppPickerViewModel) {
     val onAction = remember(viewModel) { viewModel::onAction }
+    val unidentifiedAppName = stringResource(R.string.app_picker_unknown_app)
     val search = rememberSearchFieldController(
         initialQuery = "",
         initialActive = false
@@ -67,7 +68,11 @@ fun AppPickerScreen(viewModel: AppPickerViewModel) {
     LaunchedEffect(search, onAction) {
         onAction(if (search.isActive) AppPickerAction.SearchOpen else AppPickerAction.SearchClose)
     }
-    search.ObserveQuery { onAction(AppPickerAction.QueryChanged(it)) }
+    LaunchedEffect(search, onAction, unidentifiedAppName) {
+        observeSearchQuery(search.input, { search.isActive }) { query ->
+            onAction(AppPickerAction.QueryChanged(AppPickerFilter.fromInput(query, unidentifiedAppName)))
+        }
+    }
 
     // Narrow slices: every consumer reads exactly one field, through derivedStateOf on its own
     // side, so ticking a row cannot invalidate the top bar or the list container.
@@ -86,7 +91,9 @@ fun AppPickerScreen(viewModel: AppPickerViewModel) {
                 titleResProvider = holders.titleResProvider,
                 isLoadingProvider = holders.loadingProvider,
                 searchActiveProvider = holders.searchActiveProvider,
+                bulkSelectionFilterProvider = holders.bulkSelectionFilterProvider,
                 searchInput = search.input,
+                unidentifiedAppName = unidentifiedAppName,
                 onBack = onBack,
                 onSearchOpen = openSearch,
                 onSearchClose = closeSearch,
@@ -108,7 +115,9 @@ private fun AppPickerTopBar(
     titleResProvider: () -> Int,
     isLoadingProvider: () -> Boolean,
     searchActiveProvider: () -> Boolean,
+    bulkSelectionFilterProvider: () -> AppPickerFilter?,
     searchInput: TextFieldState,
+    unidentifiedAppName: String,
     onBack: () -> Unit,
     onSearchOpen: () -> Unit,
     onSearchClose: () -> Unit,
@@ -120,6 +129,12 @@ private fun AppPickerTopBar(
     val titleRes by remember(titleResProvider) { derivedStateOf(titleResProvider) }
     val isLoading by remember(isLoadingProvider) { derivedStateOf(isLoadingProvider) }
     val searchActive by remember(searchActiveProvider) { derivedStateOf(searchActiveProvider) }
+
+    fun currentFilter(): AppPickerFilter = if (searchActive) {
+        AppPickerFilter.fromInput(searchInput.text.toString(), unidentifiedAppName)
+    } else {
+        AppPickerFilter.Unfiltered
+    }
 
     AppTopBar(
         title = stringResource(titleRes),
@@ -162,8 +177,9 @@ private fun AppPickerTopBar(
                         labelRes = { it.labelRes },
                         onSelected = { menu ->
                             showMenu = false
-                            onAction(menu.action)
-                        }
+                            onAction(menu.action(currentFilter()))
+                        },
+                        enabled = { bulkSelectionFilterProvider() == currentFilter() }
                     )
                 }
             }
@@ -264,7 +280,9 @@ private fun AppPickerTopBarSearchPreview() = AppTheme {
         titleResProvider = { AppPickerUiState.DEFAULT_TITLE_RES },
         isLoadingProvider = { false },
         searchActiveProvider = { true },
+        bulkSelectionFilterProvider = { null },
         searchInput = rememberTextFieldState(initialText = "v2ray"),
+        unidentifiedAppName = stringResource(R.string.app_picker_unknown_app),
         onBack = {},
         onSearchOpen = {},
         onSearchClose = {},

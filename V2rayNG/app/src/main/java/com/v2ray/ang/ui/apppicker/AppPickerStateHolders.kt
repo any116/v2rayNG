@@ -16,7 +16,8 @@ internal class AppPickerStateHolders(
     private val searchActive: () -> Boolean,
     private val apps: State<List<AppRow>>,
     private val selected: State<Set<String>>,
-    private val emptyResult: State<Boolean>
+    private val emptyResult: State<Boolean>,
+    private val bulkSelectionFilter: State<AppPickerFilter?>
 ) {
     val titleResProvider: () -> Int = { titleRes.value }
     val loadingProvider: () -> Boolean = { isLoading.value }
@@ -24,6 +25,7 @@ internal class AppPickerStateHolders(
     val appsProvider: () -> List<AppRow> = { apps.value }
     val selectedProvider: () -> Set<String> = { selected.value }
     val emptyResultProvider: () -> Boolean = { emptyResult.value }
+    val bulkSelectionFilterProvider: () -> AppPickerFilter? = { bulkSelectionFilter.value }
 }
 
 @Composable
@@ -45,7 +47,11 @@ internal fun rememberAppPickerStateHolders(
         viewModel.uiState.map { it.isEmptyResult }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.uiState.value.isEmptyResult)
 
-    return remember(viewModel, loading, title, apps, selected, emptyResult, searchActive) {
-        AppPickerStateHolders(title, loading, searchActive, apps, selected, emptyResult)
+    val bulkSelectionFilter = remember(viewModel) {
+        viewModel.uiState.map { it.bulkSelectionFilter }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.uiState.value.bulkSelectionFilter)
+
+    return remember(viewModel, loading, title, apps, selected, emptyResult, bulkSelectionFilter, searchActive) {
+        AppPickerStateHolders(title, loading, searchActive, apps, selected, emptyResult, bulkSelectionFilter)
     }
 }

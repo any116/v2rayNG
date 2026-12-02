@@ -82,13 +82,17 @@ open class AppListRepository @Inject constructor(
     }
 
     // ---------- Filtering ----------
-    open fun filter(apps: List<AppInfo>, query: String): List<AppInfo> {
+    open fun filter(apps: List<AppInfo>, query: String, unidentifiedAppName: String? = null): List<AppInfo> {
         if (query.isBlank()) return apps
-        return apps.filter { it.matches(query) }
+        return apps.filter { app ->
+            val name = if (app.packageName == AppConfig.UNIDENTIFIED_PACKAGE) {
+                unidentifiedAppName ?: app.appName
+            } else {
+                app.appName
+            }
+            name.contains(query, ignoreCase = true) || app.packageName.contains(query, ignoreCase = true)
+        }
     }
-
-    private fun AppInfo.matches(query: String): Boolean =
-        appName.contains(query, ignoreCase = true) || packageName.contains(query, ignoreCase = true)
 
     // ---------- Selection arithmetic (pure, no I/O) ----------
     open fun selectAll(current: Set<String>, packageNames: Collection<String>): Set<String> =

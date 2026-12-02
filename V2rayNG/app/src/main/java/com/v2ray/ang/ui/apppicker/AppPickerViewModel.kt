@@ -6,27 +6,30 @@ import androidx.savedstate.SavedState
 import androidx.savedstate.read
 import androidx.savedstate.savedState
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.data.repository.AppListRepository
+import com.v2ray.ang.di.DefaultDispatcher
 import com.v2ray.ang.dto.AppInfo
 import com.v2ray.ang.extension.delay
-import com.v2ray.ang.data.repository.AppListRepository
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
 class AppPickerViewModel @Inject constructor(
     private val repo: AppListRepository,
-    private val handle: SavedStateHandle
+    private val handle: SavedStateHandle,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher
 ) : BaseViewModel<AppPickerUiState, AppPickerAction>(initialState(handle)) {
 
     /** Unfiltered list; the state only ever exposes the filtered view of it. */
-    private var allApps: List<AppInfo> = emptyList()
+    private var allApps: List<AppInfo>? = null
 
     /**
      * Taken from the route before [restoreSavedState] runs, hence the entry state to diff the
@@ -53,19 +56,18 @@ class AppPickerViewModel @Inject constructor(
 
             AppPickerAction.SearchOpen -> setState { copy(searchActive = true) }
             AppPickerAction.SearchClose -> closeSearch()
-            is AppPickerAction.QueryChanged -> changeQuery(action.value)
+            is AppPickerAction.QueryChanged -> requestFilter(action.filter, searchActive = true)
 
-            AppPickerAction.SelectAll -> mutateSelection(repo::selectAll)
-            AppPickerAction.InvertSelection -> mutateSelection(repo::invert)
+            is AppPickerAction.SelectAll -> mutateSelection(action.filter, repo::selectAll)
+            is AppPickerAction.InvertSelection -> mutateSelection(action.filter, repo::invert)
         }
     }
 
     // ===== loading =====
 
-    private fun load() = launch(loading = true, context = Dispatchers.Default) {
-        val snapshot = state.selected
-        allApps = repo.loadApps(selectedSnapshot = snapshot)
-        republish()
+    private fun load() = launch(loading = true) {
+        allApps = repo.loadApps(selectedSnapshot = state.selected)
+        refreshRows(debounce = false)?.join()
     }
 
     private fun restoreSavedState() {
@@ -76,27 +78,29 @@ class AppPickerViewModel @Inject constructor(
 
     // ===== search =====
 
-    private fun changeQuery(query: String) {
-        if (query == state.query) return
-        applyQuery(query, searchActive = true, debounce = query.isNotEmpty())
-    }
-
-    private fun applyQuery(query: String, searchActive: Boolean, debounce: Boolean) {
-        setState { copy(query = query, searchActive = searchActive) }
-        queryJob?.cancel()
-        queryJob = launch(context = Dispatchers.Default) {
-            if (debounce) delay(SEARCH_DEBOUNCE_MS)
-            val filtered = repo.filter(allApps, query)
-            currentCoroutineContext().ensureActive()
-            publishRows(filtered)
+    private fun requestFilter(filter: AppPickerFilter, searchActive: Boolean) {
+        if (filter == state.filter) {
+            setState { copy(searchActive = searchActive) }
+            return
         }
+        setState { copy(filter = filter, appliedFilter = null, searchActive = searchActive) }
+        refreshRows(debounce = filter.query.isNotEmpty())
     }
 
-    private fun closeSearch() = applyQuery("", searchActive = false, debounce = false)
+    private fun closeSearch() = requestFilter(AppPickerFilter.Unfiltered, searchActive = false)
 
-    private fun republish() {
+    private fun refreshRows(debounce: Boolean): Job? {
         queryJob?.cancel()
-        publishRows(repo.filter(allApps, state.query))
+        val apps = allApps ?: return null
+        val filter = state.filter
+        return launch {
+            if (debounce) delay(SEARCH_DEBOUNCE_MS)
+            val rows = withContext(defaultDispatcher) {
+                repo.filter(apps, filter.query, filter.unidentifiedAppName).map { it.toRow() }
+            }
+            currentCoroutineContext().ensureActive()
+            setState { copy(apps = rows, appliedFilter = filter) }
+        }.also { queryJob = it }
     }
 
     // ===== selection =====
@@ -107,10 +111,14 @@ class AppPickerViewModel @Inject constructor(
         setState { copy(selected = next) }
     }
 
-    private fun mutateSelection(operation: (Set<String>, Collection<String>) -> Set<String>) {
-        val visible = state.apps.map { it.packageName }
-        if (visible.isEmpty()) return
-        val next = operation(state.selected, visible)
+    private fun mutateSelection(
+        filter: AppPickerFilter,
+        operation: (Set<String>, Collection<String>) -> Set<String>
+    ) {
+        val snapshot = state
+        if (snapshot.bulkSelectionFilter != filter) return
+        val visible = snapshot.apps.map { it.packageName }
+        val next = operation(snapshot.selected, visible)
         setState { copy(selected = next) }
     }
 
@@ -129,11 +137,6 @@ class AppPickerViewModel @Inject constructor(
 
     // ===== reduction helpers =====
 
-    private fun publishRows(apps: List<AppInfo>) {
-        val rows = apps.map { it.toRow() }
-        setState { copy(apps = rows) }
-    }
-
     private fun AppInfo.toRow() = AppRow(
         packageName = packageName,
         appName = appName,
@@ -143,7 +146,7 @@ class AppPickerViewModel @Inject constructor(
     override fun onCleared() {
         queryJob?.cancel()
         queryJob = null
-        allApps = emptyList()
+        allApps = null
         super.onCleared()
     }
 

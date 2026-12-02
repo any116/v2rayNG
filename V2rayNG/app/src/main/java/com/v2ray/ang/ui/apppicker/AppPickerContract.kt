@@ -17,16 +17,29 @@ data class AppRow(
 )
 
 @Immutable
+data class AppPickerFilter(val query: String, val unidentifiedAppName: String) {
+    companion object {
+        val Unfiltered = AppPickerFilter("", "")
+
+        fun fromInput(query: String, unidentifiedAppName: String): AppPickerFilter =
+            if (query.isEmpty()) Unfiltered else AppPickerFilter(query, unidentifiedAppName)
+    }
+}
+
+@Immutable
 data class AppPickerUiState(
     @StringRes val titleRes: Int = DEFAULT_TITLE_RES,
     val apps: List<AppRow> = emptyList(),
     val selected: Set<String> = emptySet(),
-    /** Filter requested by the UI; never used to resynchronize its editing buffer. */
-    val query: String = "",
+    val filter: AppPickerFilter = AppPickerFilter.Unfiltered,
+    val appliedFilter: AppPickerFilter? = null,
     val searchActive: Boolean = false
 ) : BaseUiState {
 
-    val isEmptyResult: Boolean get() = apps.isEmpty() && query.isNotBlank()
+    val bulkSelectionFilter: AppPickerFilter?
+        get() = appliedFilter?.takeIf { it == filter && apps.isNotEmpty() }
+    val isEmptyResult: Boolean
+        get() = appliedFilter == filter && apps.isEmpty() && filter.query.isNotBlank()
 
     companion object {
 
@@ -42,10 +55,10 @@ data class AppPickerUiState(
  */
 internal enum class AppPickerMenu(
     @StringRes val labelRes: Int,
-    val action: AppPickerAction
+    val action: (AppPickerFilter) -> AppPickerAction
 ) {
-    SelectAll(R.string.menu_item_select_all, AppPickerAction.SelectAll),
-    InvertSelection(R.string.menu_item_invert_selection, AppPickerAction.InvertSelection)
+    SelectAll(R.string.menu_item_select_all, { AppPickerAction.SelectAll(it) }),
+    InvertSelection(R.string.menu_item_invert_selection, { AppPickerAction.InvertSelection(it) })
 }
 
 /** The complete set of user intents of the app picker. */
@@ -67,11 +80,11 @@ sealed interface AppPickerAction : BaseAction {
     data object SearchClose : AppPickerAction
 
     /** One-way text snapshots from the UI; nonempty queries are debounced by the ViewModel. */
-    data class QueryChanged(val value: String) : AppPickerAction
+    data class QueryChanged(val filter: AppPickerFilter) : AppPickerAction
 
     /** Overflow menu: check every currently visible app. */
-    data object SelectAll : AppPickerAction
+    data class SelectAll(val filter: AppPickerFilter) : AppPickerAction
 
     /** Overflow menu: flip every currently visible app. */
-    data object InvertSelection : AppPickerAction
+    data class InvertSelection(val filter: AppPickerFilter) : AppPickerAction
 }
