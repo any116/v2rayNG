@@ -1,6 +1,7 @@
 package com.v2ray.ang.data.repository
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.v2ray.ang.AppConfig
@@ -15,6 +16,7 @@ import com.v2ray.ang.extension.toTrafficString
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.UserAssetInput
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -60,7 +63,13 @@ open class UserAssetRepository @Inject constructor(
     @IoDispatcher io: CoroutineDispatcher
 ) : BaseRepository(io) {
 
-    private val extDir: File get() = File(Utils.userAssetPath(app))
+    private val extDir: File get() = app.getDir(AppConfig.DIR_ASSETS, Context.MODE_PRIVATE)
+
+    private fun assetTarget(name: String): File? {
+        if (!UserAssetInput.isFileName(name)) return null
+        val file = File(extDir.canonicalFile, name)
+        return file.takeIf { it.canonicalFile == it }
+    }
 
     private val builtInGeoFiles = listOf(
         AppConfig.GEOSITE_DAT,
@@ -110,25 +119,23 @@ open class UserAssetRepository @Inject constructor(
                 AssetUrlItem(
                     guid = "$BUILT_IN_PREFIX$name",
                     remarks = name,
-                    url = String.format(AppConfig.GITHUB_DOWNLOAD_URL, source).concatUrl(name),
+                    url = if (name == AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT) {
+                        AppConfig.GEOIP_ONLY_CN_PRIVATE_URL
+                    } else {
+                        String.format(AppConfig.GITHUB_DOWNLOAD_URL, source).concatUrl(name)
+                    },
                     locked = true
                 )
             }
-        val files = extDir.listFiles()?.associateBy { it.name }.orEmpty()
+        val files = extDir.canonicalFile.listFiles()?.associateBy { it.name }.orEmpty()
 
         return (builtIn + saved).map { item ->
-            // geoip-only-cn-private.dat always comes from its own repository.
-            val url = if (item.remarks == AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT) {
-                AppConfig.GEOIP_ONLY_CN_PRIVATE_URL
-            } else {
-                item.url
-            }
             AssetFile(
                 guid = item.guid,
                 remarks = item.remarks,
-                url = url,
+                url = item.url,
                 locked = item.locked == true,
-                properties = formatProperties(files[item.remarks])
+                properties = formatProperties(files[item.remarks]?.takeIf { it == it.canonicalFile && it.isFile })
             )
         }
     }
@@ -143,32 +150,28 @@ open class UserAssetRepository @Inject constructor(
     // ---- write ----
 
     /** Copies the picked document into the asset directory and registers it. */
-    open suspend fun importFile(uri: Uri): AssetImportResult = withIO {
-        val name = cursorName(uri) ?: uri.toString()
-        if (assetDao.findByRemarks(name) != null) return@withIO AssetImportResult.DUPLICATE
+    open suspend fun importFile(uri: Uri): AssetImportResult = runIO(AssetImportResult.FAILURE) {
+        val name = cursorName(uri) ?: uri.lastPathSegment ?: return@runIO AssetImportResult.FAILURE
+        val target = assetTarget(name) ?: return@runIO AssetImportResult.FAILURE
+        if (assetDao.findByRemarks(name) != null) return@runIO AssetImportResult.DUPLICATE
 
-        val assetId = Utils.getUuid()
-        val result = runCatching {
+        withStagedFile(target) { staged ->
+            val input = app.contentResolver.openInputStream(uri) ?: return@runIO AssetImportResult.FAILURE
+            input.use { source -> staged.outputStream().use { output -> source.copyTo(output) } }
+            currentCoroutineContext().ensureActive()
             withContext(NonCancellable) {
-                assetDao.upsert(
-                    AssetUrlItem(
-                        guid = assetId,
-                        remarks = name,
-                        url = AssetFile.URL_LOCAL_FILE
-                    )
-                )
-                app.contentResolver.openInputStream(uri).use { input ->
-                    File(extDir, name).outputStream().use { output -> input?.copyTo(output) }
+                val item = AssetUrlItem(guid = Utils.getUuid(), remarks = name, url = AssetFile.URL_LOCAL_FILE)
+                assetDao.upsert(item)
+                try {
+                    install(staged, target)
+                } catch (e: Exception) {
+                    assetDao.delete(item.guid)
+                    throw e
                 }
+                refresh()
             }
-            AssetImportResult.SUCCESS
-        }.getOrElse { e ->
-            LogUtil.e(AppConfig.TAG, "Failed to import asset file", e)
-            withContext(NonCancellable) { assetDao.delete(assetId) }
-            AssetImportResult.FAILURE
         }
-        refresh()
-        result
+        AssetImportResult.SUCCESS
     }
 
     /**
@@ -179,7 +182,7 @@ open class UserAssetRepository @Inject constructor(
     open suspend fun removeAssetWithFile(guid: String, remarks: String) {
         withIO {
             withContext(NonCancellable) {
-                extDir.listFiles()?.firstOrNull { it.name == remarks }?.delete()
+                assetTarget(remarks)?.takeIf { it.isFile }?.delete()
                 assetDao.delete(guid)
                 SettingsManager.initAssets(app, app.assets)
             }
@@ -203,14 +206,16 @@ open class UserAssetRepository @Inject constructor(
      *
      * @return the number of successfully downloaded files.
      */
-    open suspend fun downloadAll(onProgress: suspend (done: Int, total: Int) -> Unit): Int = withIO {
-        val items = composeAssets(assetDao.all(), geoSource())
+    open suspend fun downloadAll(
+        source: String = geoSource(),
+        onProgress: suspend (done: Int, total: Int) -> Unit
+    ): Int = withIO {
+        val items = composeAssets(assetDao.all(), source).filterNot { it.isLocalFile }
         val request = downloadRequest()
         var success = 0
         try {
             items.forEachIndexed { index, assetFile ->
                 currentCoroutineContext().ensureActive()
-                onProgress(index + 1, items.size)
                 val ports = if (request.httpPort == 0) listOf(0) else listOf(request.httpPort, 0)
                 if (ports.any { port -> download(assetFile, request.copy(httpPort = port)) }) {
                     withContext(NonCancellable) {
@@ -218,6 +223,7 @@ open class UserAssetRepository @Inject constructor(
                     }
                     success++
                 }
+                onProgress(index + 1, items.size)
             }
         } finally {
             // Files changed on disk even when the job was cancelled half way.
@@ -239,34 +245,32 @@ open class UserAssetRepository @Inject constructor(
     protected open fun downloadToFile(request: UrlContentRequest, temp: File): Boolean =
         HttpUtil.downloadToFile(request, temp)
 
-    private fun download(assetFile: AssetFile, request: UrlContentRequest): Boolean = try {
-        val temp = File(extDir, "${assetFile.remarks}_temp")
-        val target = File(extDir, assetFile.remarks)
-        when {
-            !downloadToFile(request.copy(url = assetFile.url), temp) -> {
-                discardAssetFile(temp)
-                false
+    private fun download(assetFile: AssetFile, request: UrlContentRequest): Boolean {
+        return try {
+            val target = assetTarget(assetFile.remarks) ?: return false
+            if (UserAssetInput.url(assetFile.url) == null) return false
+            withStagedFile(target) { staged ->
+                if (!downloadToFile(request.copy(url = assetFile.url), staged)) return false
+                install(staged, target)
+                true
             }
-            replaceAssetFile(temp, target) -> true
-            else -> {
-                LogUtil.e(AppConfig.TAG, "Failed to replace geo file: ${assetFile.remarks}")
-                false
-            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to download geo file: ${assetFile.remarks}", e)
+            false
         }
-    } catch (e: Exception) {
-        LogUtil.e(AppConfig.TAG, "Failed to download geo file: ${assetFile.remarks}", e)
-        false
     }
 
-    /** Best-effort scratch cleanup that cannot mask the download result. */
-    private fun discardAssetFile(file: File): Boolean = runCatching { file.delete() }.getOrDefault(false)
+    private inline fun <T> withStagedFile(target: File, block: (File) -> T): T {
+        val staged = File.createTempFile(".asset-", ".tmp", target.parentFile)
+        return try {
+            block(staged)
+        } finally {
+            runCatching { staged.delete() }
+        }
+    }
 
-    /** A failed rename must not count as an update; discard its temporary file if possible. */
-    private fun replaceAssetFile(temp: File, target: File): Boolean {
-        if (temp.renameTo(target)) return true
-
-        discardAssetFile(temp)
-        return false
+    private fun install(staged: File, target: File) {
+        if (!staged.renameTo(target)) throw IOException("Failed to replace ${target.name}")
     }
 
     // ---- editor support ----
@@ -279,17 +283,19 @@ open class UserAssetRepository @Inject constructor(
 
     /** Saves the asset; the stale file is dropped only when the remark actually changed. */
     open suspend fun saveAsset(assetId: String, remarks: String, url: String): String = withIO {
+        requireNotNull(assetTarget(remarks))
+        requireNotNull(UserAssetInput.url(url))
         val existing = assetDao.find(assetId)
         val id = existing?.guid ?: Utils.getUuid()
         withContext(NonCancellable) {
-            if (existing != null && existing.remarks != remarks) {
-                runCatching { extDir.resolve(existing.remarks).takeIf { it.exists() }?.delete() }
-                    .onFailure { LogUtil.e(AppConfig.TAG, "Failed to delete stale asset file", it) }
-            }
             assetDao.upsert(
                 existing?.copy(remarks = remarks, url = url)
                     ?: AssetUrlItem(guid = id, remarks = remarks, url = url)
             )
+            if (existing != null && existing.remarks != remarks) {
+                runCatching { assetTarget(existing.remarks)?.takeIf { it.isFile }?.delete() }
+                    .onFailure { LogUtil.e(AppConfig.TAG, "Failed to delete stale asset file", it) }
+            }
         }
         refresh()
         id

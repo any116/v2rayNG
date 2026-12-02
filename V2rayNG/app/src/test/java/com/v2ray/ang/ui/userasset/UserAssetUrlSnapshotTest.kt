@@ -149,11 +149,25 @@ class UserAssetUrlSnapshotTest {
     @Test
     fun qrCodeSeedsBothFieldsForANewAsset() = runTest(dispatcher) {
         val vm = viewModel(SavedStateHandle(mapOf(
-            AppRoute.EXTRA_ASSET_QRCODE to "https://example.com/geo.dat"
+            AppRoute.EXTRA_ASSET_QRCODE to "https://example.com/geo.dat?version=2#current"
         )))
         runCurrent()
-        assertEquals(AssetForm("geo.dat", "https://example.com/geo.dat"), vm.uiState.value.initialForm)
+        assertEquals(AssetForm("geo.dat", "https://example.com/geo.dat?version=2#current"), vm.uiState.value.initialForm)
         verify(repo, never()).loadAsset(any())
+    }
+
+    @Test
+    fun saveRejectsPathsAndUrlsWithoutAScheme() = runTest(dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        val form = AssetForm("rules/geo.dat", "example.com")
+        vm.onAction(UserAssetUrlAction.Save(form))
+        runCurrent()
+
+        assertEquals(AssetFieldError(R.string.msg_invalid_asset_filename, form.remarks),
+            vm.uiState.value.fieldErrors[AssetField.REMARKS])
+        assertEquals(AssetFieldError(R.string.toast_invalid_url, form.url), vm.uiState.value.fieldErrors[AssetField.URL])
+        verify(repo, never()).saveAsset(any(), any(), any())
     }
 
     @Test
@@ -185,6 +199,6 @@ class UserAssetUrlSnapshotTest {
 
     private fun viewModel(
         handle: SavedStateHandle = SavedStateHandle(mapOf(AppRoute.EXTRA_ASSET_ID to "asset"))
-    ): UserAssetUrlViewModel = UserAssetUrlViewModel(handle, repo) { it.startsWith("https://") }
+    ): UserAssetUrlViewModel = UserAssetUrlViewModel(handle, repo)
         .also { store.put("asset", it) }
 }

@@ -1,7 +1,9 @@
 package com.v2ray.ang.data.repository
 
 import android.app.Application
+import android.content.ContentResolver
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -29,6 +31,8 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UserAssetRepositoryTest {
@@ -41,6 +45,7 @@ class UserAssetRepositoryTest {
     private val assetDao = mock<AssetDao>()
     private val settings = mock<SettingsStore>()
     private lateinit var logs: MockedStatic<Log>
+    private val scratchFiles = mutableListOf<File>()
     private val assets = listOf(
         AppConfig.GEOSITE_DAT,
         AppConfig.GEOIP_DAT,
@@ -78,9 +83,9 @@ class UserAssetRepositoryTest {
             val target = File(extDir, asset.remarks)
             assertTrue(target.isFile)
             assertEquals("new", target.readText())
-            assertFalse(File(extDir, "${asset.remarks}_temp").exists())
             verify(assetDao).touch(eq(asset.guid), any())
         }
+        assertFalse(scratchFiles.any { it.exists() })
         verifyNoMoreInteractions(assetDao)
     }
 
@@ -89,8 +94,8 @@ class UserAssetRepositoryTest {
         whenever(assetDao.all()).thenReturn(assets)
         assets.forEach { File(extDir, it.remarks).writeText("old") }
         val attempts = mutableListOf<String>()
-        val repo = repository { _, temp ->
-            attempts += temp.name
+        val repo = repository { request, temp ->
+            attempts += request.url.orEmpty()
             temp.writeText("new")
             // Simulate the downloaded file disappearing before renameTo, forcing a real rename failure.
             assertTrue(temp.delete())
@@ -100,39 +105,39 @@ class UserAssetRepositoryTest {
         val success = repo.downloadAll { _, _ -> }
 
         assertEquals(0, success)
-        assertEquals(assets.map { "${it.remarks}_temp" }, attempts)
+        assertEquals(assets.map { it.url }, attempts)
         assets.forEach { asset ->
             val target = File(extDir, asset.remarks)
             assertTrue(target.isFile)
             assertEquals("old", target.readText())
-            assertFalse(File(extDir, "${asset.remarks}_temp").exists())
         }
         verify(assetDao).all()
         verify(assetDao, never()).touch(any(), any())
+        assertFalse(scratchFiles.any { it.exists() })
         verifyNoMoreInteractions(assetDao)
     }
 
     @Test
-    fun failedTransfersWithoutTemporaryFilesAreNotCountedOrTouched() = runTest(dispatcher) {
+    fun failedTransfersLeaveNoTemporaryFilesAndAreNotCountedOrTouched() = runTest(dispatcher) {
         whenever(assetDao.all()).thenReturn(assets)
         assets.forEach { File(extDir, it.remarks).writeText("old") }
         val attempts = mutableListOf<String>()
-        val repo = repository { _, temp ->
-            attempts += temp.name
-            assertFalse(temp.exists())
+        val repo = repository { request, temp ->
+            attempts += request.url.orEmpty()
+            assertEquals(0L, temp.length())
             false
         }
 
         val success = repo.downloadAll { _, _ -> }
 
         assertEquals(0, success)
-        assertEquals(assets.map { "${it.remarks}_temp" }, attempts)
+        assertEquals(assets.map { it.url }, attempts)
         assets.forEach { asset ->
             assertEquals("old", File(extDir, asset.remarks).readText())
-            assertFalse(File(extDir, "${asset.remarks}_temp").exists())
         }
         verify(assetDao).all()
         verify(assetDao, never()).touch(any(), any())
+        assertFalse(scratchFiles.any { it.exists() })
         verifyNoMoreInteractions(assetDao)
     }
 
@@ -144,8 +149,8 @@ class UserAssetRepositoryTest {
             File(target, "keep").writeText("old")
         }
         val attempts = mutableListOf<String>()
-        val repo = repository { _, temp ->
-            attempts += temp.name
+        val repo = repository { request, temp ->
+            attempts += request.url.orEmpty()
             temp.writeText("new")
             true
         }
@@ -154,14 +159,14 @@ class UserAssetRepositoryTest {
         val success = repo.downloadAll { done, total -> progress += done to total }
 
         assertEquals(0, success)
-        assertEquals(assets.map { "${it.remarks}_temp" }, attempts)
+        assertEquals(assets.map { it.url }, attempts)
         assertEquals((1..assets.size).map { it to assets.size }, progress)
         assets.forEach { asset ->
             assertEquals("old", File(File(extDir, asset.remarks), "keep").readText())
-            assertFalse(File(extDir, "${asset.remarks}_temp").exists())
         }
         verify(assetDao).all()
         verify(assetDao, never()).touch(any(), any())
+        assertFalse(scratchFiles.any { it.exists() })
         verifyNoMoreInteractions(assetDao)
     }
 
@@ -172,9 +177,9 @@ class UserAssetRepositoryTest {
         File(blocked, "keep").writeText("old")
         val unchanged = File(extDir, assets[2].remarks).apply { writeText("old") }
         val attempts = mutableListOf<String>()
-        val repo = repository { _, temp ->
-            attempts += temp.name
-            val transferSucceeded = temp.name != "${assets[2].remarks}_temp"
+        val repo = repository { request, temp ->
+            attempts += request.url.orEmpty()
+            val transferSucceeded = request.url != assets[2].url
             temp.writeText(if (transferSucceeded) "new" else "partial")
             transferSucceeded
         }
@@ -182,15 +187,15 @@ class UserAssetRepositoryTest {
         val success = repo.downloadAll { _, _ -> }
 
         assertEquals(1, success)
-        assertEquals(assets.map { "${it.remarks}_temp" }, attempts)
+        assertEquals(assets.map { it.url }, attempts)
         assertEquals("old", File(blocked, "keep").readText())
         assertEquals("new", File(extDir, assets[1].remarks).readText())
         assertEquals("old", unchanged.readText())
-        assets.forEach { assertFalse(File(extDir, "${it.remarks}_temp").exists()) }
         verify(assetDao).all()
         verify(assetDao).touch(eq(assets[1].guid), any())
         verify(assetDao, never()).touch(eq(assets[0].guid), any())
         verify(assetDao, never()).touch(eq(assets[2].guid), any())
+        assertFalse(scratchFiles.any { it.exists() })
         verifyNoMoreInteractions(assetDao)
     }
 
@@ -200,11 +205,11 @@ class UserAssetRepositoryTest {
         val proxyPort = 1080
         val attempts = mutableListOf<Pair<String, Int>>()
         val repo = repository(httpPort = proxyPort) { request, temp ->
-            attempts += temp.name to request.httpPort
+            attempts += request.url.orEmpty() to request.httpPort
             assertEquals("test-user", request.proxyUsername)
             assertEquals("test-password", request.proxyPassword)
             val direct = request.httpPort == 0
-            if (direct) assertFalse(temp.exists())
+            if (direct) assertEquals(0L, temp.length())
             temp.writeText(if (direct) "new" else "partial")
             direct
         }
@@ -213,16 +218,55 @@ class UserAssetRepositoryTest {
 
         assertEquals(assets.size, success)
         assertEquals(
-            assets.flatMap { listOf("${it.remarks}_temp" to proxyPort, "${it.remarks}_temp" to 0) },
+            assets.flatMap { listOf(it.url to proxyPort, it.url to 0) },
             attempts
         )
         verify(assetDao).all()
         assets.forEach { asset ->
             assertEquals("new", File(extDir, asset.remarks).readText())
-            assertFalse(File(extDir, "${asset.remarks}_temp").exists())
             verify(assetDao).touch(eq(asset.guid), any())
         }
+        assertFalse(scratchFiles.any { it.exists() })
         verifyNoMoreInteractions(assetDao)
+    }
+
+    @Test
+    fun importedSpecialGeoFileIsNotReplacedByBulkDownload() = runTest(dispatcher) {
+        val local = assets.last().copy(url = AssetFile.URL_LOCAL_FILE)
+        whenever(assetDao.all()).thenReturn(assets.dropLast(1) + local)
+        val target = File(extDir, local.remarks).apply { writeText("local") }
+        val requests = mutableListOf<String?>()
+        val repo = repository { request, temp ->
+            requests += request.url
+            temp.writeText("downloaded")
+            true
+        }
+
+        assertEquals(2, repo.downloadAll { _, _ -> })
+        assertEquals(assets.dropLast(1).map { it.url }, requests)
+        assertEquals("local", target.readText())
+        verify(assetDao, never()).touch(eq(local.guid), any())
+    }
+
+    @Test
+    fun unreadableOrInterruptedImportKeepsPreviousFileAndDoesNotRegisterAnAsset() = runTest(dispatcher) {
+        val target = File(extDir, "geo.dat").apply { writeText("original") }
+        val uri = mock<Uri>()
+        val resolver = mock<ContentResolver>()
+        whenever(app.contentResolver).thenReturn(resolver)
+        whenever(uri.lastPathSegment).thenReturn(target.name)
+        val interrupted = object : InputStream() {
+            override fun read(): Int = throw IOException("interrupted")
+        }
+        whenever(resolver.openInputStream(uri)).thenReturn(null, interrupted)
+        val repo = repository { _, _ -> false }
+
+        repeat(2) {
+            assertEquals(AssetImportResult.FAILURE, repo.importFile(uri))
+            assertEquals("original", target.readText())
+            assertEquals(listOf(target), extDir.listFiles()?.toList())
+        }
+        verify(assetDao, never()).upsert(any())
     }
 
     private fun repository(
@@ -236,6 +280,10 @@ class UserAssetRepositoryTest {
             proxyPassword = "test-password"
         )
 
-        protected override fun downloadToFile(request: UrlContentRequest, temp: File): Boolean = transfer(request, temp)
+        protected override fun downloadToFile(request: UrlContentRequest, temp: File): Boolean {
+            assertTrue(temp !in scratchFiles)
+            scratchFiles += temp
+            return transfer(request, temp)
+        }
     }
 }

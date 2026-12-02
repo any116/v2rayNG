@@ -8,8 +8,9 @@ import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseText
 import com.v2ray.ang.ui.base.BaseViewModel
-import com.v2ray.ang.util.Utils
+import com.v2ray.ang.util.UserAssetInput
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,9 @@ class UserAssetViewModel @Inject constructor(
 
     /** Back can be pressed again before the destination actually pops. */
     private var finishing = false
+
+    private var sourceWrite: Job? = null
+    private var sourceRevision = 0L
 
     private val _downloadProgress = MutableStateFlow<AssetDownloadProgress?>(null)
 
@@ -87,8 +91,16 @@ class UserAssetViewModel @Inject constructor(
     private fun selectGeoSource(value: String) {
         if (value == state.geoSource) return
         setState { copy(geoSource = value) }
-        changed = true
-        launch(loading = true) { repo.setGeoSource(value) }
+        val revision = ++sourceRevision
+        val previous = sourceWrite
+        sourceWrite = launch(loading = true, onError = {
+            if (sourceRevision == revision) setState { copy(geoSource = repo.geoSource()) }
+            toastError()
+        }) {
+            previous?.join()
+            repo.setGeoSource(value)
+            changed = true
+        }
     }
 
     // ===== Import =====
@@ -106,11 +118,11 @@ class UserAssetViewModel @Inject constructor(
     }
 
     private fun importFromQrCode(text: String?) {
-        if (!Utils.isValidUrl(text)) {
+        if (UserAssetInput.url(text) == null) {
             toastError(R.string.toast_invalid_url)
             return
         }
-        navigate(AppRoute.UserAssetUrl(qrCodeUrl = text.orEmpty()))
+        navigate(AppRoute.UserAssetUrl(qrCodeUrl = text.orEmpty().trim()))
     }
 
     // ===== Delete =====
@@ -139,21 +151,24 @@ class UserAssetViewModel @Inject constructor(
 
     // ===== Download =====
 
-    private fun download() = launch(loading = true) {
-        toastInfo(R.string.msg_downloading_content)
-        val success = try {
-            repo.downloadAll { done, total ->
-                _downloadProgress.value = AssetDownloadProgress(done, total)
+    private fun download() {
+        if (!_downloadProgress.compareAndSet(null, AssetDownloadProgress(0, 0))) return
+        val source = state.geoSource
+        launch(loading = true) {
+            try {
+                toastInfo(R.string.msg_downloading_content)
+                val success = repo.downloadAll(source) { done, total ->
+                    _downloadProgress.value = AssetDownloadProgress(done, total)
+                }
+                if (success > 0) {
+                    changed = true
+                    toast(BaseText.of(R.string.title_update_asset_count, success))
+                } else {
+                    toastError()
+                }
+            } finally {
+                _downloadProgress.value = null
             }
-        } finally {
-            // Must clear on failure and on cancellation too, or the bar stays stuck at the last tick.
-            _downloadProgress.value = null
-        }
-        if (success > 0) {
-            changed = true
-            toast(BaseText.of(R.string.title_update_asset_count, success))
-        } else {
-            toastError()
         }
     }
 
@@ -162,8 +177,9 @@ class UserAssetViewModel @Inject constructor(
     private fun finish() {
         if (finishing) return
         finishing = true
-        finishWith(
-            if (changed) BaseResult.Changed(refreshList = true) else BaseResult.Cancelled
-        )
+        launch {
+            sourceWrite?.join()
+            finishWith(if (changed) BaseResult.Changed(refreshList = true) else BaseResult.Cancelled)
+        }
     }
 }

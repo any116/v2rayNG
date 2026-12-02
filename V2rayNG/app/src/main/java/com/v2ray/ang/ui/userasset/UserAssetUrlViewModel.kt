@@ -7,27 +7,21 @@ import com.v2ray.ang.data.repository.UserAssetRepository
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseEditViewModel
 import com.v2ray.ang.ui.base.BaseResult
-import com.v2ray.ang.util.Utils
+import com.v2ray.ang.util.UserAssetInput
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
-class UserAssetUrlViewModel internal constructor(
+class UserAssetUrlViewModel @Inject constructor(
     private val handle: SavedStateHandle,
-    private val repo: UserAssetRepository,
-    private val isValidUrl: (String) -> Boolean
+    private val repo: UserAssetRepository
 ) : BaseEditViewModel<UserAssetUrlUiState, UserAssetUrlAction>(
     UserAssetUrlUiState(assetId = handle.toRoute<AppRoute.UserAssetUrl>().assetId)
 ) {
-
-    /** Keeps Android URL validation at the production boundary and snapshot tests on the JVM. */
-    @Inject
-    constructor(handle: SavedStateHandle, repo: UserAssetRepository) : this(handle, repo, Utils::isValidUrl)
 
     /**
      * Read-only slice. The edited id is fixed at construction, so the top bar must not depend on
@@ -52,7 +46,7 @@ class UserAssetUrlViewModel internal constructor(
         val qrCodeUrl = handle.toRoute<AppRoute.UserAssetUrl>().qrCodeUrl
         val seed = when {
             item != null -> AssetForm(item.remarks, item.url)
-            qrCodeUrl.isNotEmpty() -> AssetForm(File(qrCodeUrl).name, qrCodeUrl)
+            qrCodeUrl.isNotEmpty() -> AssetForm(UserAssetInput.suggestedFileName(qrCodeUrl), qrCodeUrl)
             else -> AssetForm()
         }
         setState {
@@ -81,10 +75,14 @@ class UserAssetUrlViewModel internal constructor(
         val remarks = form.remarks.trim()
         val url = form.url.trim()
 
-        val remarksError = if (remarks.isEmpty()) R.string.sub_setting_remarks else null
+        val remarksError = when {
+            remarks.isEmpty() -> R.string.sub_setting_remarks
+            !UserAssetInput.isFileName(remarks) -> R.string.msg_invalid_asset_filename
+            else -> null
+        }
         val urlError = when {
             url.isEmpty() -> R.string.title_url
-            !isValidUrl(url) -> R.string.toast_invalid_url
+            UserAssetInput.url(url) == null -> R.string.toast_invalid_url
             else -> null
         }
         if (remarksError != null || urlError != null) {

@@ -160,7 +160,10 @@ private fun UserAssetTopBar(
                     )
                 }
             }
-            IconButton(onClick = { onAction(UserAssetAction.DownloadClicked) }) {
+            IconButton(
+                onClick = { onAction(UserAssetAction.DownloadClicked) },
+                enabled = progress == null
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_cloud_download_24dp),
                     contentDescription = stringResource(R.string.acc_download_file)
