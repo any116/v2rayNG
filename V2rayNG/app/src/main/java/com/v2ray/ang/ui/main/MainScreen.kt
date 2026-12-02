@@ -37,6 +37,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.ui.base.BaseScreen
+import com.v2ray.ang.ui.base.LocalPlatformActions
 import com.v2ray.ang.ui.components.LocalPredictiveBackProgress
 import com.v2ray.ang.ui.components.ObserveQuery
 import com.v2ray.ang.ui.components.rememberSearchFieldController
@@ -66,6 +67,9 @@ fun MainScreen(
         drawerState.onDestinationResumed()
     }
     val dispatch = remember(viewModel) { viewModel::onAction }
+    val pickFile = LocalPlatformActions.current.rememberFilePicker { uri ->
+        if (uri != null) dispatch(MainAction.ConfigFileSelected(uri))
+    }
     val search = rememberSearchFieldController(
         initialQuery = "",
         initialActive = false
@@ -142,6 +146,10 @@ fun MainScreen(
                     }
                     is MainEvent.ScrollAnchorResolved -> {
                         scrollStates.resolveAnchorIndex(event.requestId, event.index)
+                        true
+                    }
+                    MainEvent.PickConfigFile -> {
+                        pickFile("*/*")
                         true
                     }
                     is MainEvent -> onPlatformEvent(event)

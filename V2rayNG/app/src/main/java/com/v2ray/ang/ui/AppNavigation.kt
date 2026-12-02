@@ -384,7 +384,8 @@ fun AppNavHost(
 
         composable<AppRoute.Scanner> { entry ->
             val viewModel = hiltViewModel<ScannerViewModel>()
-            val platformEventHandler: (ScannerEvent) -> Boolean = remember(viewModel, platform) {
+            val pickFile = platform.rememberFilePicker { uri -> viewModel.onAction(ScannerAction.ImageSelected(uri)) }
+            val platformEventHandler: (ScannerEvent) -> Boolean = remember(viewModel, platform, pickFile) {
                 { event ->
                     when (event) {
                         ScannerEvent.RequestCameraPermission -> {
@@ -394,9 +395,7 @@ fun AppNavHost(
                             true
                         }
                         ScannerEvent.PickImage -> {
-                            platform.pickFile("image/*") { uri ->
-                                viewModel.onAction(ScannerAction.ImageSelected(uri))
-                            }
+                            pickFile("image/*")
                             true
                         }
                     }

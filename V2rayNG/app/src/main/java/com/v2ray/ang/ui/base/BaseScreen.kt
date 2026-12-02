@@ -4,12 +4,15 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -20,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -30,6 +34,7 @@ import com.v2ray.ang.ui.components.ToastType
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 /** Walks ContextWrapper chain to find the hosting Activity. */
 fun Context.findActivity(): Activity? =
@@ -67,6 +72,26 @@ fun <S : BaseUiState, A : BaseAction> BaseScreen(
 
     val resultHandler by rememberUpdatedState(onResult)
     val lifecycleOwner = LocalLifecycleOwner.current
+    val editor = viewModel as? BaseEditViewModel<*, *>
+
+    if (editor != null) {
+        val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+        if (dispatcher != null) {
+            DisposableEffect(dispatcher, lifecycleOwner, editor) {
+                val callback = object : OnBackPressedCallback(editor.isMutating.value) {
+                    override fun handleOnBackPressed() = Unit
+                }
+                dispatcher.addCallback(lifecycleOwner, callback)
+                val job = lifecycleOwner.lifecycleScope.launch {
+                    editor.isMutating.collect { callback.isEnabled = it }
+                }
+                onDispose {
+                    job.cancel()
+                    callback.remove()
+                }
+            }
+        }
+    }
 
     if (navigator != null) {
         LaunchedEffect(navigator, lifecycleOwner) {
@@ -85,12 +110,16 @@ fun <S : BaseUiState, A : BaseAction> BaseScreen(
     BaseEventEffect(
         events = viewModel.events,
         onFinish = { result ->
-            if (navigator == null) false else {
-                if (!navigator.finish(result)) {
-                    LogUtil.e(AppConfig.TAG, "The navigation host did not handle finish; ignoring request")
+            try {
+                if (navigator == null) false else {
+                    if (!navigator.finish(result)) {
+                        LogUtil.e(AppConfig.TAG, "The navigation host did not handle finish; ignoring request")
+                    }
+                    // A failed graph pop must not fall through to finishing the host Activity.
+                    true
                 }
-                // A failed graph pop must not fall through to finishing the host Activity.
-                true
+            } finally {
+                if (result.isOk) editor?.onMutationFinishHandled()
             }
         },
         onEvent = { event ->

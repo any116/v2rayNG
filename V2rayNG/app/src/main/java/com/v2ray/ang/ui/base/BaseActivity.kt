@@ -19,6 +19,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.PredictiveBackManager
 import com.v2ray.ang.ui.components.AppTheme
@@ -30,7 +31,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 abstract class BaseActivity : ComponentActivity() {
 
-    private var predictiveBackEnabled = true
+    private var predictiveBackEnabled by mutableStateOf(true)
     private var legacyBackCallback: Any? = null
 
     /** Headless entries can preserve transparent system bars without legacy edge-to-edge scrims. */
@@ -47,12 +48,7 @@ abstract class BaseActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (configureSystemBars) enableEdgeToEdge()
-        predictiveBackEnabled = PredictiveBackManager.isEnabled()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !predictiveBackEnabled) {
-            // This callback is only the explicit opt-out bridge. It is never registered on the
-            // predictive path, so it cannot compete with PredictiveBackHandler.
-            legacyBackCallback = Api33Impl.register(this)
-        }
+        applyPredictiveBackPreference()
         if (!composesContent) return
         setContent {
             CompositionLocalProvider(
@@ -74,6 +70,22 @@ abstract class BaseActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private fun applyPredictiveBackPreference() {
+        val enabled = PredictiveBackManager.isEnabled()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // This callback is only the explicit opt-out bridge. It is never registered on the
+            // predictive path, so it cannot compete with PredictiveBackHandler.
+            val callback = legacyBackCallback
+            if (!enabled && callback == null) {
+                legacyBackCallback = Api33Impl.register(this)
+            } else if (enabled && callback != null) {
+                Api33Impl.unregister(this, callback)
+                legacyBackCallback = null
+            }
+        }
+        predictiveBackEnabled = enabled
+    }
+
     @Composable
     protected abstract fun ScreenContent()
 
@@ -90,6 +102,16 @@ abstract class BaseActivity : ComponentActivity() {
         }
         val predictiveBackState = LocalPredictiveBackProgress.current
         val currentPredictiveBackState by rememberUpdatedState(predictiveBackState)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            LaunchedEffect(Unit) {
+                StorageBootstrap.state.first { it === StorageBootstrap.State.Ready }
+                if (PredictiveBackManager.isEnabled() != predictiveBackEnabled) {
+                    snapshotFlow { currentPredictiveBackState?.isInProgress != true }.first { it }
+                    applyPredictiveBackPreference()
+                }
+            }
+        }
 
         LaunchedEffect(Unit) {
             AppLocaleManager.prepareActivity(this@BaseActivity)

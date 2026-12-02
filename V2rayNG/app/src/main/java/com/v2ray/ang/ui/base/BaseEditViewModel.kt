@@ -22,7 +22,7 @@ abstract class BaseEditViewModel<S : BaseUiState, A : BaseAction>(
     private var mutationJob: Job? = null
     private val _isMutating = MutableStateFlow(false)
 
-    /** True while a save or delete command is being validated or written. */
+    /** True while a save or delete is running or its successful finish is awaiting delivery. */
     val isMutating: StateFlow<Boolean> = _isMutating.asStateFlow()
 
     /** Delete the edited entity. Returns `null` by default (screen has no delete action). */
@@ -33,19 +33,28 @@ abstract class BaseEditViewModel<S : BaseUiState, A : BaseAction>(
     protected fun delete() = mutate { doDelete() }
 
     private fun mutate(block: suspend () -> BaseResult?) {
-        if (mutationJob?.isActive == true) return
+        if (_isMutating.value) return
         _isMutating.value = true
         mutationJob = launch {
+            var awaitingFinish = false
             try {
-                block()?.let(::finishWith)
+                val result = block() ?: return@launch
+                awaitingFinish = result.isOk
+                finishWith(result)
             } finally {
-                _isMutating.value = false
                 mutationJob = null
+                if (!awaitingFinish) _isMutating.value = false
             }
         }
     }
 
-    protected fun cancel() = finishWith(BaseResult.Cancelled)
+    protected fun cancel() {
+        if (!_isMutating.value) finishWith(BaseResult.Cancelled)
+    }
+
+    internal fun onMutationFinishHandled() {
+        _isMutating.value = false
+    }
 
     override fun onCleared() {
         mutationJob?.cancel()

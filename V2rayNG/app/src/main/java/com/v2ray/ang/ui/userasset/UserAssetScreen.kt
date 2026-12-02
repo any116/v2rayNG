@@ -63,12 +63,14 @@ private const val CONTENT_TYPE_ASSET = "asset"
 fun UserAssetScreen(viewModel: UserAssetViewModel) {
     val onAction = remember(viewModel) { viewModel::onAction }
     val onBack = remember(onAction) { { onAction(UserAssetAction.Back) } }
-    val platform = LocalPlatformActions.current
-    val onEvent = remember(platform, onAction) {
+    val pickFile = LocalPlatformActions.current.rememberFilePicker { uri ->
+        onAction(UserAssetAction.FileSelected(uri))
+    }
+    val onEvent = remember(pickFile) {
         { event: BaseEvent ->
             when (event) {
                 UserAssetEvent.PickFile -> {
-                    platform.pickFile { uri -> onAction(UserAssetAction.FileSelected(uri)) }
+                    pickFile("*/*")
                     true
                 }
 

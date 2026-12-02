@@ -205,13 +205,10 @@ class MainActivity : BaseHelperActivity() {
             }
             true
         }
-        MainEvent.PickConfigFile -> {
-            pickFile { uri -> uri?.let { viewModel.onAction(MainAction.ConfigFileSelected(it)) } }
-            true
-        }
         MainEvent.ReportFullyDrawn -> {
             reportFullyDrawn(); true
         }
+        MainEvent.PickConfigFile -> false
         is MainEvent.ShowQrCode -> false
         is MainEvent.LocateProfile -> false
         is MainEvent.ScrollToTop -> false
