@@ -8,15 +8,14 @@ import com.v2ray.ang.util.JsonUtil
 
 object CustomOutboundFmt : FmtBase() {
     fun parse(str: String): Pair<ProfileItem, String> {
+        val outbound = requireNotNull(JsonUtil.fromJson(str, V2rayConfig.OutboundBean::class.java))
         val config = ProfileItem.create(EConfigType.CUSTOM_OUTBOUND)
-        val outbound = JsonUtil.fromJson(str, V2rayConfig.OutboundBean::class.java)
 
-        config.remarks = outbound?.tag ?: System.currentTimeMillis().toString()
-        config.server = outbound?.getServerAddress()
-        config.serverPort = outbound?.getServerPort()?.toString()
+        config.remarks = outbound.tag.orEmpty().ifEmpty { System.currentTimeMillis().toString() }
+        config.server = outbound.getServerAddress()
+        config.serverPort = outbound.getServerPort()?.toString()
 
-        outbound?.tag = AppConfig.TAG_PROXY
-        val rawOutbound = outbound?.let { JsonUtil.toJsonPretty(it) } ?: ""
-        return config to rawOutbound
+        outbound.tag = AppConfig.TAG_PROXY
+        return config to requireNotNull(JsonUtil.toJsonPretty(outbound))
     }
 }

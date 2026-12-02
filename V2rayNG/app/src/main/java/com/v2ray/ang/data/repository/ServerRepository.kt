@@ -146,7 +146,7 @@ open class ServerRepository @Inject constructor(
         AngConfigManager.generateDescription(profile)
     }
 
-    open suspend fun parseCustomConfig(content: String): ProfileItem? = withIO {
+    open suspend fun parseCustomConfig(content: String): ProfileItem = withIO {
         CustomFmt.parse(content)
     }
 

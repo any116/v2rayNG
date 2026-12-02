@@ -10,15 +10,14 @@ object CustomFmt : FmtBase() {
      * Parses a JSON string into a ProfileItem object.
      *
      * @param str the JSON string to parse
-     * @return the parsed ProfileItem object, or null if parsing fails
+     * @return the parsed ProfileItem object
      */
     fun parse(str: String): ProfileItem {
+        val fullConfig = requireNotNull(JsonUtil.fromJson(str, V2rayConfig::class.java))
+        val outbound = fullConfig.getProxyOutbound()
         val config = ProfileItem.create(EConfigType.CUSTOM)
 
-        val fullConfig = JsonUtil.fromJson(str, V2rayConfig::class.java)
-        val outbound = fullConfig?.getProxyOutbound()
-
-        config.remarks = fullConfig?.remarks ?: System.currentTimeMillis().toString()
+        config.remarks = fullConfig.remarks ?: System.currentTimeMillis().toString()
         config.server = outbound?.getServerAddress()
         config.serverPort = outbound?.getServerPort()?.toString()
 

@@ -194,6 +194,36 @@ class ServerEditSnapshotTest {
     }
 
     @Test
+    fun proxyChainRejectsMembersThatCannotRoundTripThroughTheStoredList() = runTest(dispatcher) {
+        val repo = FakeRepository(dispatcher).apply {
+            loadBlock = { ServerEditData(profile = profile(EConfigType.PROXYCHAIN)) }
+        }
+        val vm = viewModel(repo, EConfigType.PROXYCHAIN)
+        runCurrent()
+
+        val form = validForm.copy(chainMembers = listOf(ChainMember(remarks = "one,two"), ChainMember(remarks = "three")))
+        vm.onAction(ServerAction.Save(form, ""))
+        runCurrent()
+
+        assertTrue(repo.saved.isEmpty())
+    }
+
+    @Test
+    fun selectedProfileCannotBeDeletedWhileTheServiceIsStopped() = runTest(dispatcher) {
+        val repo = FakeRepository(dispatcher).apply {
+            loadBlock = { ServerEditData(profile = profile(), isSelected = true) }
+        }
+        val vm = viewModel(repo)
+        runCurrent()
+
+        val loaded = vm.uiState.value
+        assertTrue(loaded.isLoaded)
+        assertFalse(loaded.isRunning)
+        assertFalse(loaded.header.canDelete)
+        assertTrue(loaded.copy(isSelected = false).header.canDelete)
+    }
+
+    @Test
     fun certificateRequestUsesSnapshotAndItsFieldResultPreservesNewerEdits() = runTest(dispatcher) {
         val result = CompletableDeferred<String?>()
         val repo = FakeRepository(dispatcher).apply { certificateBlock = { result.await() } }
@@ -206,7 +236,7 @@ class ServerEditSnapshotTest {
             vm.events.collect { event ->
                 if (event is ServerEvent.CertificateFetched) {
                     events += event
-                    editor.applyCertificate(event.pinnedCA256)
+                    editor.applyCertificate(event)
                 }
             }
         }
@@ -217,7 +247,6 @@ class ServerEditSnapshotTest {
         assertTrue(vm.uiState.value.isFetchingCert)
         assertEquals(snapshot.form.address, repo.certificateRequests.single().server)
         assertEquals(AppConfig.TLS, repo.certificateRequests.single().security)
-        editor[ServerField.ADDRESS].setTextAndPlaceCursorAtEnd("address edited during request")
         editor[ServerField.PASSWORD].setTextAndPlaceCursorAtEnd("new password")
         editor.allowInsecure = true
         editor.addChainMember()
@@ -225,7 +254,10 @@ class ServerEditSnapshotTest {
         result.complete("sha256-result")
         runCurrent()
 
-        assertEquals(listOf(ServerEvent.CertificateFetched("sha256-result")), events)
+        assertEquals(
+            listOf(ServerEvent.CertificateFetched("sha256-result", ServerCertificateInputs.from(snapshot.form))),
+            events
+        )
         assertEquals(beforeResponse.form.copy(pinnedCA256 = "sha256-result"), editor.snapshot().form)
         assertEquals(initial, vm.uiState.value.initialForm)
         assertFalse(vm.uiState.value.isFetchingCert)
@@ -326,10 +358,11 @@ class ServerEditSnapshotTest {
     private companion object {
         val validForm = ServerForm(remarks = "snapshot", address = "snapshot.example.com", password = "password")
 
-        fun profile(type: EConfigType = EConfigType.VMESS): ProfileItem = ProfileItem.create(type).apply {
-            guid = "guid"
-            remarks = "database remarks"
+        fun profile(type: EConfigType = EConfigType.VMESS): ProfileItem = ProfileItem(
+            guid = "guid",
+            configType = type,
+            remarks = "database remarks",
             server = "database.example.com"
-        }
+        )
     }
 }

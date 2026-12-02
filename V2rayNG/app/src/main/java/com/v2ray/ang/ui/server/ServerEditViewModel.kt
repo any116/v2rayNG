@@ -148,6 +148,7 @@ class ServerEditViewModel @Inject constructor(
             copy(
                 configType = configType,
                 isRunning = isRunning && data.isSelected,
+                isSelected = data.isSelected,
                 initialForm = form,
                 isLoaded = true,
                 options = options,
@@ -163,6 +164,7 @@ class ServerEditViewModel @Inject constructor(
             ServerAction.DeleteClicked -> platform(ServerEvent.ConfirmDeleteProfile)
             ServerAction.ConfirmDeleteProfile -> delete()
             is ServerAction.FetchCertificate -> fetchCertificate(action.form)
+            ServerAction.CertificateApplied -> toastSuccess(R.string.toast_fetch_cert_sha256_success)
         }
     }
 
@@ -193,14 +195,14 @@ class ServerEditViewModel @Inject constructor(
                     return@launch
                 }
                 setState { copy(fieldErrors = fieldErrors - ServerField.ADDRESS - ServerField.PORT) }
+                val inputs = ServerCertificateInputs.from(snapshot)
                 val sha256 = repository.fetchCertSha256(
                     snapshot.toProfileItem(initialProfile, state.configType)
                 )
                 if (sha256.isNullOrBlank()) {
                     toastError(R.string.toast_fetch_cert_sha256_failed)
                 } else {
-                    platform(ServerEvent.CertificateFetched(sha256))
-                    toastSuccess(R.string.toast_fetch_cert_sha256_success)
+                    platform(ServerEvent.CertificateFetched(sha256, inputs))
                 }
             } finally {
                 setState { copy(isFetchingCert = false) }
@@ -276,9 +278,9 @@ class ServerEditViewModel @Inject constructor(
 
         val profile = initialProfile.copy().takeIf { state.isEdit }
             ?: ProfileItem.create(state.configType)
-        profile.remarks = form.remarks.ifEmpty { parsed?.remarks.orEmpty() }
-        profile.server = parsed?.server
-        profile.serverPort = parsed?.serverPort
+        profile.remarks = form.remarks
+        profile.server = parsed.server
+        profile.serverPort = parsed.serverPort
         profile.description = repository.generateDescription(profile)
         applySubscriptionId(profile)
 
@@ -334,6 +336,7 @@ class ServerEditViewModel @Inject constructor(
             return fail(BaseText.of(R.string.server_proxy_chain_members_insufficient))
         }
         val invalid = members.filter { remarks ->
+            if (',' in remarks) return@filter true
             val profile = repository.findProfileByRemarks(remarks)
             profile == null || profile.configType.isComplexType()
         }

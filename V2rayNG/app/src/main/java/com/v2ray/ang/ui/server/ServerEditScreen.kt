@@ -88,7 +88,7 @@ fun ServerEditScreen(viewModel: ServerEditViewModel) {
                     true
                 }
                 is ServerEvent.CertificateFetched -> {
-                    editor.applyCertificate(event.pinnedCA256)
+                    if (editor.applyCertificate(event)) onAction(ServerAction.CertificateApplied)
                     true
                 }
                 else -> false

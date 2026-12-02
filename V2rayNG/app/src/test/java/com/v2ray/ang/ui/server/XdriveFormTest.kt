@@ -54,14 +54,20 @@ class XdriveFormTest {
     }
 
     @Test
-    fun xdriveRequiresVlessEncryptionAndNoFlow() {
-        val errors = ServerValidator.validateForm(
-            EConfigType.VLESS,
-            validTemplateForm().copy(encryption = "none", flow = "xtls-rprx-vision")
-        )
+    fun xdriveRequiresVlessEncryption() {
+        val errors = ServerValidator.validateForm(EConfigType.VLESS, validTemplateForm().copy(encryption = "none"))
 
         assertEquals(R.string.server_lab_xdrive_encryption_error, errors[ServerField.ENCRYPTION])
-        assertEquals(R.string.server_lab_xdrive_flow_error, errors[ServerField.FLOW])
+    }
+
+    @Test
+    fun switchingToXdriveIgnoresTheHiddenFlow() {
+        val form = validTemplateForm().copy(flow = "xtls-rprx-vision")
+        val saved = form.toProfileItem(ProfileItem.create(EConfigType.VLESS), EConfigType.VLESS)
+
+        assertTrue(ServerValidator.validateForm(EConfigType.VLESS, form).isEmpty())
+        assertEquals(null, saved.flow)
+        assertEquals(null, ServerValidator.validateProfile(EConfigType.VLESS, saved))
     }
 
     @Test

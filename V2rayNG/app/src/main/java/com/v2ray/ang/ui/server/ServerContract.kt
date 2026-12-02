@@ -356,9 +356,39 @@ data class ServerFieldError(val message: Int, val submittedValue: String)
 internal fun ServerForm.validationErrors(errors: Map<ServerField, Int>): Map<ServerField, ServerFieldError> =
     errors.mapValues { (field, message) -> ServerFieldError(message, field.get(this)) }
 
+@Immutable
+data class ServerCertificateInputs internal constructor(
+    private val fieldValues: Map<ServerField, String>,
+    private val masqueWarpEnabled: Boolean
+) {
+    internal fun matches(text: (ServerField) -> String, masqueWarpEnabled: Boolean): Boolean =
+        this.masqueWarpEnabled == masqueWarpEnabled && fieldValues.all { (field, value) -> text(field) == value }
+
+    companion object {
+        private val fields = listOf(
+            ServerField.ADDRESS,
+            ServerField.PORT,
+            ServerField.PORT_HOPPING,
+            ServerField.NETWORK,
+            ServerField.HEADER_TYPE,
+            ServerField.HOST,
+            ServerField.AUTHORITY,
+            ServerField.STREAM_SECURITY,
+            ServerField.SNI,
+            ServerField.ALPN,
+            ServerField.ECH_CONFIG_LIST,
+            ServerField.VERIFY_PEER_CERT,
+            ServerField.PINNED_CA256
+        )
+
+        internal fun from(form: ServerForm): ServerCertificateInputs =
+            ServerCertificateInputs(fields.associateWith { it.get(form) }, form.masqueWarpEnabled)
+    }
+}
+
 sealed interface ServerEvent : BaseEvent.Platform {
     data object ConfirmDeleteProfile : ServerEvent
-    data class CertificateFetched(val pinnedCA256: String) : ServerEvent
+    data class CertificateFetched(val pinnedCA256: String, val inputs: ServerCertificateInputs) : ServerEvent
 }
 
 @Immutable
@@ -373,6 +403,7 @@ data class ServerUiState(
     val configType: EConfigType = EConfigType.VMESS,
     val guid: String = "",
     val isRunning: Boolean = false,
+    val isSelected: Boolean = false,
     val initialForm: ServerForm? = null,
     val isLoaded: Boolean = false,
     val options: ServerOptions = ServerOptions(),
@@ -383,7 +414,7 @@ data class ServerUiState(
 
     val isEdit: Boolean get() = guid.isNotEmpty()
 
-    val canDelete: Boolean get() = isLoaded && isEdit && !isRunning
+    val canDelete: Boolean get() = isLoaded && isEdit && !isSelected
 
     val header: ServerHeader
         get() = ServerHeader(configType, canDelete, isLoaded)
@@ -395,4 +426,5 @@ sealed interface ServerAction : BaseAction {
     data object DeleteClicked : ServerAction
     data object ConfirmDeleteProfile : ServerAction
     data class FetchCertificate(val form: ServerForm) : ServerAction
+    data object CertificateApplied : ServerAction
 }

@@ -40,7 +40,7 @@ internal object ServerValidator {
         if (form.address.isBlank()) {
             errors[ServerField.ADDRESS] = R.string.server_lab_address
         }
-        if (configType != EConfigType.HYSTERIA2 && (form.port.toIntOrNull() ?: 0) <= 0) {
+        if ((form.port.toIntOrNull() ?: 0) !in 1..65535) {
             errors[ServerField.PORT] = R.string.server_lab_port
         }
         if (form.password.isBlank()) {
@@ -116,13 +116,10 @@ internal object ServerValidator {
             if (form.service != XDRIVE_SERVICE_TEMPLATE && form.remoteFolder.isBlank()) {
                 errors[ServerField.REMOTE_FOLDER] = R.string.server_lab_xdrive_remote_folder
             }
-            if (configType == EConfigType.VLESS) {
-                if (form.encryption.isBlank() || form.encryption.equals("none", ignoreCase = true)) {
-                    errors[ServerField.ENCRYPTION] = R.string.server_lab_xdrive_encryption_error
-                }
-                if (form.flow.isNotBlank()) {
-                    errors[ServerField.FLOW] = R.string.server_lab_xdrive_flow_error
-                }
+            if (configType == EConfigType.VLESS &&
+                (form.encryption.isBlank() || form.encryption.equals("none", ignoreCase = true))
+            ) {
+                errors[ServerField.ENCRYPTION] = R.string.server_lab_xdrive_encryption_error
             }
             val usesSecrets = XdriveConfigValidator.usesSecrets(form.service)
             val secrets = if (usesSecrets) XdriveConfigValidator.parseSecrets(form.secrets) else null

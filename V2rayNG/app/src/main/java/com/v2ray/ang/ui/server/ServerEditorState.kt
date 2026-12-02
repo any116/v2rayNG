@@ -109,8 +109,10 @@ internal class ServerEditorState private constructor(
     }
 
     /** A certificate response is an explicit single-field edit, never an old-form replacement. */
-    fun applyCertificate(pinnedCA256: String) {
-        if (isInitialized) this[ServerField.PINNED_CA256].setTextAndPlaceCursorAtEnd(pinnedCA256)
+    fun applyCertificate(event: ServerEvent.CertificateFetched): Boolean {
+        if (!isInitialized || !event.inputs.matches(::text, masqueWarpEnabled)) return false
+        this[ServerField.PINNED_CA256].setTextAndPlaceCursorAtEnd(event.pinnedCA256)
+        return true
     }
 
     companion object {

@@ -233,24 +233,46 @@ class ServerEditorStateTest {
     fun certificateResultOnlyUpdatesPinnedFieldAfterRequestSnapshot() {
         val editor = initializedEditor()
         val request = editor.snapshot().form
-        editor[ServerField.ADDRESS].edit {
-            replace(0, length, "edited during request")
-            selection = TextRange(15, 2)
+        val event = ServerEvent.CertificateFetched("certificate result", ServerCertificateInputs.from(request))
+        val passwordField = editor[ServerField.PASSWORD]
+        passwordField.edit {
+            replace(0, length, "new password")
+            selection = TextRange(10, 2)
         }
-        editor[ServerField.PASSWORD].setTextAndPlaceCursorAtEnd("new password")
         editor.rawContent.setTextAndPlaceCursorAtEnd("new raw")
         editor.allowInsecure = true
         editor.addChainMember()
         val before = editor.snapshot()
-        val addressField = editor[ServerField.ADDRESS]
 
-        editor.applyCertificate("certificate result")
+        assertTrue(editor.applyCertificate(event))
 
         assertEquals(before.form.copy(pinnedCA256 = "certificate result"), editor.snapshot().form)
         assertEquals(before.rawContent, editor.snapshot().rawContent)
-        assertSame(addressField, editor[ServerField.ADDRESS])
-        assertEquals(TextRange(15, 2), addressField.selection)
+        assertSame(passwordField, editor[ServerField.PASSWORD])
+        assertEquals(TextRange(10, 2), passwordField.selection)
         assertEquals("", request.pinnedCA256)
+    }
+
+    @Test
+    fun certificateResultIsIgnoredAfterChangesToItsInputsOrPinnedField() {
+        val edits = mapOf(
+            ServerField.ADDRESS to "new.example.com",
+            ServerField.PORT to "8443",
+            ServerField.SNI to "new-sni.example.com",
+            ServerField.HOST to "new-host.example.com",
+            ServerField.ALPN to "h2,h3",
+            ServerField.STREAM_SECURITY to "reality",
+            ServerField.PINNED_CA256 to "manually entered fingerprint"
+        )
+        for ((field, newText) in edits) {
+            val editor = initializedEditor()
+            val inputs = ServerCertificateInputs.from(editor.snapshot().form)
+            editor[field].setTextAndPlaceCursorAtEnd(newText)
+            val before = editor.snapshot()
+
+            assertFalse(editor.applyCertificate(ServerEvent.CertificateFetched("certificate result", inputs)), field.name)
+            assertEquals(before, editor.snapshot(), field.name)
+        }
     }
 
     @Test
