@@ -4,6 +4,7 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import androidx.paging.testing.asSnapshot
+import com.v2ray.ang.dto.LogcatEntry
 import com.v2ray.ang.dto.LogcatRecord
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,7 +35,7 @@ class LogcatPagingSourceTest {
         val source = LogcatPagingSource(records) { latest }
         val loaded = page(source.load(PagingSource.LoadParams.Refresh(40, 40, true)))
         val state = PagingState(listOf(loaded), 54, PagingConfig(40, initialLoadSize = 40), 40)
-        latest = listOf(LogcatRecord(101, "new")) + records
+        latest = listOf(record(101, "new")) + records
 
         assertEquals(35, source.getRefreshKey(state))
         assertTrue(source.jumpingSupported)
@@ -74,7 +75,10 @@ class LogcatPagingSourceTest {
     }
 
     private fun records(count: Int): List<LogcatRecord> =
-        List(count) { LogcatRecord(it.toLong(), "log $it") }
+        List(count) { record(it.toLong(), "log $it") }
+
+    private fun record(id: Long, raw: String): LogcatRecord =
+        LogcatRecord(id, LogcatEntry(raw, 1_800_000_000_000L, raw.length))
 
     private fun page(result: PagingSource.LoadResult<Int, LogcatRecord>):
         PagingSource.LoadResult.Page<Int, LogcatRecord> =

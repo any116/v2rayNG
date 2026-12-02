@@ -1,6 +1,8 @@
 package com.v2ray.ang.data.repository
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.ZoneId
@@ -18,7 +20,7 @@ class LogcatBufferTest {
         buffer.add(line(now - 100, "boundary"))
         buffer.add(line(now - 99, "new"))
 
-        assertEquals(listOf(line(now - 99, "new")), buffer.snapshot(now, clearedAt))
+        assertEquals(listOf(line(now - 99, "new")), buffer.rawSnapshot(now, clearedAt))
     }
 
     @Test
@@ -35,10 +37,34 @@ class LogcatBufferTest {
 
     @Test
     fun malformedWatermarksDoNotDisableRetention() {
-        listOf(null, "", "-1", "not a date", "02-30 12:00:00.000", (now + 2).toString(),
-            "999999999999999999999").forEach {
+        listOf(null, "", "-1", "not a date", "02-30 12:00:00.000", "999999999999999999999").forEach {
             assertEquals(0L, logcatClearedAt(it, now))
         }
+    }
+
+    @Test
+    fun clockRollbackDoesNotMakeClearedLogsReadableOrCopyable() {
+        val previousClear = now + 5_000
+        val stored = previousClear.toString()
+        val clearedAt = logcatClearedAt(stored, now)
+        val old = line(now - 1, "cleared before rollback")
+        val boundary = line(previousClear, "clear boundary")
+        val new = line(previousClear + 1, "after clock recovered")
+        val buffer = LogcatBuffer()
+        listOf(old, boundary, new).forEach(buffer::add)
+
+        assertEquals(previousClear, clearedAt)
+        assertTrue(buffer.rawSnapshot(now, clearedAt).isEmpty())
+        assertFalse(logcatLineInWindow(old, now, clearedAt))
+        assertEquals(listOf(new), buffer.rawSnapshot(previousClear + 1, clearedAt))
+    }
+
+    @Test
+    fun aFarFutureWatermarkDoesNotOverflowTheRetentionWindow() {
+        val buffer = LogcatBuffer()
+        buffer.add(line(now, "must remain excluded"))
+
+        assertTrue(buffer.rawSnapshot(now, Long.MAX_VALUE).isEmpty())
     }
 
     @Test
@@ -46,8 +72,8 @@ class LogcatBufferTest {
         val buffer = LogcatBuffer()
         buffer.add(line(now, "error"))
 
-        assertEquals(listOf(line(now, "error")), buffer.snapshot(now, 0))
-        assertTrue(buffer.snapshot(now + LOGCAT_RETENTION_MS, 0).isEmpty())
+        assertEquals(listOf(line(now, "error")), buffer.rawSnapshot(now, 0))
+        assertTrue(buffer.rawSnapshot(now + LOGCAT_RETENTION_MS, 0).isEmpty())
     }
 
     @Test
@@ -59,7 +85,7 @@ class LogcatBufferTest {
         buffer.add(line(now + 1, "future"))
         buffer.add(line(now - 1, "stack frame"))
 
-        assertEquals(listOf(line(now - 1, "stack frame")), buffer.snapshot(now, 0))
+        assertEquals(listOf(line(now - 1, "stack frame")), buffer.rawSnapshot(now, 0))
     }
 
     @Test
@@ -68,7 +94,7 @@ class LogcatBufferTest {
         buffer.add(line(now - 1, "older"))
         repeat(2) { buffer.add(line(now, "same error")) }
 
-        assertEquals(List(2) { line(now, "same error") }, buffer.snapshot(now, 0))
+        assertEquals(List(2) { line(now, "same error") }, buffer.rawSnapshot(now, 0))
     }
 
     @Test
@@ -79,7 +105,7 @@ class LogcatBufferTest {
         buffer.add(first)
         buffer.add(second)
 
-        assertEquals(listOf(second), buffer.snapshot(now, 0))
+        assertEquals(listOf(second), buffer.rawSnapshot(now, 0))
     }
 
     @Test
@@ -89,7 +115,7 @@ class LogcatBufferTest {
         buffer.add(small)
         buffer.add(line(now, "x".repeat(1000)))
 
-        assertEquals(listOf(small), buffer.snapshot(now, 0))
+        assertEquals(listOf(small), buffer.rawSnapshot(now, 0))
     }
 
     @Test
@@ -99,12 +125,21 @@ class LogcatBufferTest {
     }
 
     @Test
-    fun retainDoesNotReverseAnExistingSnapshot() {
-        val lines = listOf(line(now, "new"), line(now - 1, "older"))
+    fun retainingBoundedRecordsReusesAnUnchangedSnapshotAndPreservesDuplicateIds() {
+        val buffer = LogcatBuffer()
+        buffer.add(line(now - 1, "older"))
+        repeat(2) { buffer.add(line(now, "same error")) }
+        val records = LogcatRecordIds().identify(buffer.snapshot(now, 0), emptyList())
 
-        assertEquals(lines, retainLogcatLines(lines, now, 0))
-        assertTrue(retainLogcatLines(lines, now, now).isEmpty())
+        assertSame(records, retainLogcatRecords(records, now, 0))
+        assertEquals(records.take(2), retainLogcatRecords(records, now, now - 1))
+        assertTrue(retainLogcatRecords(records, now, now).isEmpty())
+        assertTrue(retainLogcatRecords(records, now - 2, 0).isEmpty())
+        assertTrue(retainLogcatRecords(records, now + LOGCAT_RETENTION_MS, 0).isEmpty())
     }
+
+    private fun LogcatBuffer.rawSnapshot(now: Long, clearedAt: Long): List<String> =
+        snapshot(now, clearedAt).map { it.raw }
 
     private fun line(at: Long, message: String): String =
         "${at / 1000}.${(at % 1000).toString().padStart(3, '0')} E/GoLog   ( 1234): $message"

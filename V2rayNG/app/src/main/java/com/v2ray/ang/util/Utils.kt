@@ -66,13 +66,18 @@ object Utils {
      * @param content The text to set to the clipboard.
      */
     fun setClipboard(context: Context, content: String) {
-        try {
-            val cmb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clipData = ClipData.newPlainText(null, content)
-            cmb.setPrimaryClip(clipData)
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to set clipboard content", e)
-        }
+        trySetClipboard(context, content)
+    }
+
+    /** Allows callers that provide copy feedback to distinguish a failed platform write. */
+    internal fun trySetClipboard(context: Context, content: String): Boolean = try {
+        val cmb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clipData = ClipData.newPlainText(null, content)
+        cmb.setPrimaryClip(clipData)
+        true
+    } catch (e: Exception) {
+        LogUtil.e(AppConfig.TAG, "Failed to set clipboard content", e)
+        false
     }
 
     /**

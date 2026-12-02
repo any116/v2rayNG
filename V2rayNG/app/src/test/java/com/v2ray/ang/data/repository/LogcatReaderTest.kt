@@ -83,7 +83,7 @@ class LogcatReaderTest {
 
         readLogcatLines(reader, buffer) {}
 
-        assertEquals(listOf(raw), buffer.snapshot(1_800_000_000_000L, 0))
+        assertEquals(listOf(raw), buffer.snapshot(1_800_000_000_000L, 0).map { it.raw })
     }
 
     @Test
@@ -93,6 +93,6 @@ class LogcatReaderTest {
 
         readLogcatLines(StringReader(raw), buffer) {}
 
-        assertEquals(listOf(raw), buffer.snapshot(1_800_000_000_000L, 0))
+        assertEquals(listOf(raw), buffer.snapshot(1_800_000_000_000L, 0).map { it.raw })
     }
 }

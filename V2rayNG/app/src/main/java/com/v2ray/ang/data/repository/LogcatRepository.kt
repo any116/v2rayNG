@@ -5,6 +5,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.di.IoDispatcher
+import com.v2ray.ang.dto.LogcatEntry
 import com.v2ray.ang.dto.LogcatRecord
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,6 +18,8 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
+enum class LogcatCopyResult { Copied, Empty, Failed }
+
 @Singleton
 open class LogcatRepository @Inject constructor(
     private val app: Application,
@@ -28,13 +31,17 @@ open class LogcatRepository @Inject constructor(
     private val recordIds = LogcatRecordIds()
     private val exports by lazy { LogcatExports(app.cacheDir) }
 
+    // A late SettingsStore refresh must not replace a watermark that this process already committed.
+    @Volatile
+    private var lastPersistedClearAt = 0L
+
     open fun createPager(): LogcatPager = LogcatPager()
 
     /** Match a fresh logd snapshot to prior records without IO or retained log history. */
-    open fun identify(raw: List<String>, previous: List<LogcatRecord>): List<LogcatRecord> =
-        recordIds.identify(raw, previous)
+    open fun identify(entries: List<LogcatEntry>, previous: List<LogcatRecord>): List<LogcatRecord> =
+        recordIds.identify(entries, previous)
 
-    open suspend fun read(): List<String> = withIO {
+    open suspend fun read(): List<LogcatEntry> = withIO {
         StorageBootstrap.awaitReady()
         bufferLock.withLock {
             exports.prune(System.currentTimeMillis())
@@ -53,38 +60,53 @@ open class LogcatRepository @Inject constructor(
         StorageBootstrap.awaitReady()
         bufferLock.withLock {
             withContext(NonCancellable) {
-                settings.putLong(AppConfig.CACHE_LOGCAT_CLEARED_AT, System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                val watermark = maxOf(now, baseline(now))
+                settings.putLong(AppConfig.CACHE_LOGCAT_CLEARED_AT, watermark)
+                lastPersistedClearAt = watermark
                 exports.clear()
             }
             true
         }
     }
 
-    open fun retain(lines: List<String>): List<String> {
+    /** A long press supplies raw text rather than a buffered record. */
+    open suspend fun copyLine(raw: String): LogcatCopyResult = copyValidText {
         val now = System.currentTimeMillis()
-        return retainLogcatLines(lines, now, baseline(now))
+        raw.takeIf { logcatLineInWindow(it, now, baseline(now)) }
     }
 
-    /** Revalidate expiry and capacity without changing surviving identities or collapsing duplicates. */
+    /** Copy the complete filtered snapshot, including pages not loaded by the UI. */
+    open suspend fun copyRecords(records: List<LogcatRecord>): LogcatCopyResult = copyValidText {
+        val retained = retainRecords(records)
+        if (retained.isEmpty()) null else retained.joinToString("\n") { it.raw }
+    }
+
+    /** Revalidate expiry and the clear watermark of records from an already bounded read. */
     open fun retainRecords(records: List<LogcatRecord>): List<LogcatRecord> {
-        val remaining = retain(records.map { it.raw }).groupingBy { it }.eachCount().toMutableMap()
-        return records.filter { record ->
-            val count = remaining[record.raw] ?: 0
-            if (count > 0) remaining[record.raw] = count - 1
-            count > 0
-        }
+        val now = System.currentTimeMillis()
+        return retainLogcatRecords(records, now, baseline(now))
     }
 
-    open suspend fun writeShareFile(lines: List<String>): String? = runIO(null) {
+    open suspend fun writeShareFile(records: List<LogcatRecord>): String? = runIO(null) {
         bufferLock.withLock {
-            val retained = retain(lines)
+            val retained = retainRecords(records)
             if (retained.isEmpty()) return@withLock null
-            exports.write(retained, System.currentTimeMillis()).absolutePath
+            exports.write(retained.map { it.raw }, System.currentTimeMillis()).absolutePath
         }
     }
 
-    open suspend fun copyToClipboard(text: String) = withIO { Utils.setClipboard(app, text) }
+    /** Keep validation and the clipboard side effect on the same side of any clear. */
+    private suspend fun copyValidText(text: () -> String?): LogcatCopyResult = withIO {
+        StorageBootstrap.awaitReady()
+        bufferLock.withLock {
+            val content = text() ?: return@withLock LogcatCopyResult.Empty
+            if (Utils.trySetClipboard(app, content)) LogcatCopyResult.Copied else LogcatCopyResult.Failed
+        }
+    }
 
-    private fun baseline(now: Long): Long =
+    private fun baseline(now: Long): Long = maxOf(
+        lastPersistedClearAt,
         logcatClearedAt(settings.string(AppConfig.CACHE_LOGCAT_CLEARED_AT), now)
+    )
 }

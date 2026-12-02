@@ -4,15 +4,26 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModelStore
 import androidx.paging.PagingDataEvent
 import androidx.paging.PagingDataPresenter
+import com.v2ray.ang.R
 import com.v2ray.ang.data.repository.LOGCAT_RETENTION_MS
+import com.v2ray.ang.data.repository.LogcatBuffer
+import com.v2ray.ang.data.repository.LogcatCopyResult
 import com.v2ray.ang.data.repository.LogcatRepository
-import com.v2ray.ang.data.repository.retainLogcatLines
+import com.v2ray.ang.data.repository.logcatLineInWindow
+import com.v2ray.ang.data.repository.retainLogcatRecords
+import com.v2ray.ang.dto.LogcatEntry
+import com.v2ray.ang.dto.LogcatRecord
+import com.v2ray.ang.ui.base.BaseEvent
+import com.v2ray.ang.ui.base.BaseMessage
+import com.v2ray.ang.ui.base.BaseText
+import com.v2ray.ang.ui.components.ToastType
 import com.v2ray.ang.ui.components.closeSearchField
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -164,6 +175,74 @@ class LogcatViewModelTest {
     }
 
     @Test
+    fun unchangedRefreshDoesNotInterruptPendingSearch() = runTest(dispatcher) {
+        val repo = FakeRepository(dispatcher)
+        val vm = viewModel(repo)
+        val rows = collectRows(vm)
+        vm.onAction(LogcatAction.Started)
+        runCurrent()
+
+        vm.onAction(LogcatAction.QueryChanged("ERROR"))
+        advanceTimeBy(200)
+        vm.onAction(LogcatAction.Refresh)
+        runCurrent()
+        assertEquals(2, repo.readCount)
+        assertEquals(2, rows.size)
+
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(listOf("error"), rows.snapshot().items.map { it.content })
+    }
+
+    @Test
+    fun changedRefreshUsesOnlyTheLastAppliedQueryUntilTheNewQueryDebounces() = runTest(dispatcher) {
+        val repo = FakeRepository(dispatcher)
+        val vm = viewModel(repo)
+        val rows = collectRows(vm)
+        vm.onAction(LogcatAction.Started)
+        runCurrent()
+        vm.onAction(LogcatAction.QueryChanged("connected"))
+        runCurrent()
+        advanceTimeBy(300)
+        runCurrent()
+        assertEquals(listOf("connected"), rows.snapshot().items.map { it.content })
+
+        vm.onAction(LogcatAction.QueryChanged("error"))
+        runCurrent()
+        advanceTimeBy(200)
+        repo.logs = listOf("1800000000.000 I/GoLog   ( 1234): connected again") + repo.logs
+        vm.onAction(LogcatAction.Refresh)
+        runCurrent()
+        assertEquals(listOf("connected again", "connected"), rows.snapshot().items.map { it.content })
+
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(listOf("error"), rows.snapshot().items.map { it.content })
+    }
+
+    @Test
+    fun expiringRowsDoesNotPublishAnUnsettledSearch() = runTest(dispatcher) {
+        val repo = FakeRepository(dispatcher)
+        val vm = viewModel(repo)
+        val rows = collectRows(vm)
+        vm.onAction(LogcatAction.Started)
+        runCurrent()
+        advanceTimeBy(9_800)
+        vm.onAction(LogcatAction.QueryChanged("connected"))
+        runCurrent()
+        repo.now += LOGCAT_RETENTION_MS - 1
+        repo.readBlock = { awaitCancellation() }
+
+        advanceTimeBy(200)
+        runCurrent()
+        assertEquals(listOf("error"), rows.snapshot().items.map { it.content })
+
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(0, rows.size)
+    }
+
+    @Test
     fun closingDuringDebounceClearsInputAndOldSearchNeverReplacesTheUnfilteredPage() = runTest(dispatcher) {
         val repo = FakeRepository(dispatcher)
         val vm = viewModel(repo)
@@ -225,6 +304,24 @@ class LogcatViewModelTest {
 
         assertTrue(repo.copied.isEmpty())
         assertEquals(0, repo.shareCount)
+    }
+
+    @Test
+    fun clipboardWriteFailuresNeverReportSuccess() = runTest(dispatcher) {
+        val repo = FakeRepository(dispatcher).apply { clipboardSucceeds = false }
+        val vm = viewModel(repo)
+        val rows = collectRows(vm)
+        vm.onAction(LogcatAction.Started)
+        runCurrent()
+
+        vm.onAction(LogcatAction.CopyAll)
+        vm.onAction(LogcatAction.LineLongPressed(rows.snapshot().items.first().raw))
+        runCurrent()
+
+        val error = BaseEvent.Message(BaseMessage(BaseText.Res(R.string.toast_failure), ToastType.ERROR))
+        assertEquals(error, vm.events.first())
+        assertEquals(error, vm.events.first())
+        assertTrue(repo.copied.isEmpty())
     }
 
     @Test
@@ -297,32 +394,47 @@ class LogcatViewModelTest {
         )
         var readBlock: suspend () -> List<String> = { logs }
         var clearSucceeds = true
+        var clipboardSucceeds = true
         var readCount = 0
         var clearCount = 0
         var shareCount = 0
         val copied = mutableListOf<String>()
         val shared = mutableListOf<List<String>>()
 
-        override suspend fun read(): List<String> {
+        override suspend fun read(): List<LogcatEntry> {
             readCount++
-            return retain(readBlock())
+            val buffer = LogcatBuffer()
+            readBlock().asReversed().forEach(buffer::add)
+            return buffer.snapshot(now, clearedAt)
         }
 
         override suspend fun clear(): Boolean {
             clearCount++
-            if (clearSucceeds) clearedAt = now
+            if (clearSucceeds) clearedAt = maxOf(clearedAt, now)
             return clearSucceeds
         }
 
-        override fun retain(lines: List<String>): List<String> = retainLogcatLines(lines, now, clearedAt)
+        override fun retainRecords(records: List<LogcatRecord>): List<LogcatRecord> =
+            retainLogcatRecords(records, now, clearedAt)
 
-        override suspend fun copyToClipboard(text: String) {
-            copied += text
+        override suspend fun copyLine(raw: String): LogcatCopyResult =
+            if (logcatLineInWindow(raw, now, clearedAt)) copyText(raw) else LogcatCopyResult.Empty
+
+        override suspend fun copyRecords(records: List<LogcatRecord>): LogcatCopyResult {
+            val retained = retainRecords(records)
+            if (retained.isEmpty()) return LogcatCopyResult.Empty
+            return copyText(retained.joinToString("\n") { it.raw })
         }
 
-        override suspend fun writeShareFile(lines: List<String>): String? {
+        private fun copyText(text: String): LogcatCopyResult {
+            if (!clipboardSucceeds) return LogcatCopyResult.Failed
+            copied += text
+            return LogcatCopyResult.Copied
+        }
+
+        override suspend fun writeShareFile(records: List<LogcatRecord>): String? {
             shareCount++
-            shared += lines
+            shared += records.map { it.raw }
             return "shared.txt"
         }
     }
