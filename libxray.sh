@@ -37,7 +37,13 @@ gomobile init
 #[ -n "$v" ] && go get google.golang.org/grpc@$v || echo "错误：获取分支版本失败" >&2
 #[ -n "$rpc_ver" ] && go get google.golang.org/genproto/googleapis/rpc@"$rpc_ver" || echo "错误：获取rpc_ver版本失败" >&2
 
-go get golang.org/x/mobile@latest
+reality_version=$(awk '$1 == "github.com/xtls/reality" { print $2; exit }' ../xray-core/go.mod)
+if [ -z "$reality_version" ]; then
+    echo "github.com/xtls/reality version not found in Xray-core go.mod" >&2
+    exit 1
+fi
+
+go get golang.org/x/mobile@latest "github.com/xtls/reality@$reality_version"
 go mod tidy -v
 
 tar --exclude=.git -czf ../xraylite_android.tar.gz * .[!.]* .??*

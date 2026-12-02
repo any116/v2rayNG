@@ -1,16 +1,14 @@
 diff --git a/libv2ray_main.go b/libv2ray_main.go
-index 83b876f..0aa1c28 100644
+index 601b783..0fccd0d 100644
 --- a/libv2ray_main.go
 +++ b/libv2ray_main.go
-@@ -1,6 +1,7 @@
+@@ -1,4 +1,5 @@
  package libv2ray
  
  import (
 +	"context"
  	"fmt"
- 	"io"
- 	"log"
-@@ -38,6 +39,8 @@ type CoreController struct {
+@@ -34,6 +35,8 @@ type CoreController struct {
  	coreMutex       sync.Mutex
  	coreInstance    *core.Instance
  	IsRunning       bool
@@ -19,34 +17,31 @@ index 83b876f..0aa1c28 100644
  }
  
  // CoreCallbackHandler defines interface for receiving callbacks and notifications from the core service
-@@ -118,7 +121,15 @@ func (x *CoreController) StartLoop(configContent string, tunFd int32) (err error
+@@ -107,7 +110,12 @@ func (x *CoreController) StartLoop(configContent string, tunFd int32) (err error
  		return nil
  	}
  
 -	return x.doStartLoop(configContent)
-+	ctx, cancel := context.WithCancel(context.Background())
-+	x.ctx, x.cancel = ctx, cancel
-+	if err := x.doStartLoop(configContent); err != nil {
-+		cancel()
++	x.ctx, x.cancel = context.WithCancel(context.Background())
++	err = x.doStartLoop(configContent)
++	if err != nil && x.cancel != nil {
 +		x.doShutdown()
-+		x.ctx, x.cancel = nil, nil
-+		return err
 +	}
-+	return nil
++	return err
  }
  
  // StopLoop safely stops the core processing loop and releases resources
-@@ -128,6 +139,9 @@ func (x *CoreController) StopLoop() error {
- 	defer x.coreMutex.Unlock()
+@@ -138,6 +146,9 @@ func ReconcileBrowserDialer(dialerAddr string) {
  
- 	if x.IsRunning {
-+		if x.cancel != nil {
-+			x.cancel()
-+		}
- 		x.doShutdown()
- 		x.CallbackHandler.Shutdown()
- 		x.CallbackHandler.OnEmitStatus(0, "Core stopped")
-@@ -157,6 +171,8 @@ func (x *CoreController) doShutdown() {
+ // doShutdown shuts down the Xray instance and cleans up resources
+ func (x *CoreController) doShutdown() {
++	if x.cancel != nil {
++		x.cancel()
++	}
+ 	if x.coreInstance != nil {
+ 		if err := x.coreInstance.Close(); err != nil {
+ 			log.Printf("core shutdown error: %v", err)
+@@ -146,6 +157,8 @@ func (x *CoreController) doShutdown() {
  	}
  	x.IsRunning = false
  	x.statsManager = nil
@@ -55,7 +50,7 @@ index 83b876f..0aa1c28 100644
  }
  
  // doStartLoop sets up and starts the Xray core
-@@ -167,7 +183,7 @@ func (x *CoreController) doStartLoop(configContent string) error {
+@@ -156,7 +169,7 @@ func (x *CoreController) doStartLoop(configContent string) error {
  		return fmt.Errorf("config error: %w", err)
  	}
  
