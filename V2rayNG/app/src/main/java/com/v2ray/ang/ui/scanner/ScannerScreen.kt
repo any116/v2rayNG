@@ -57,7 +57,8 @@ fun ScannerScreen(
         }
     ) { state, _ ->
         ScannerCameraArea(
-            scanning = state.scanning,
+            mode = state.mode,
+            cameraSession = state.cameraSession,
             torchEnabled = state.torchEnabled,
             onAction = onAction
         )
@@ -67,12 +68,12 @@ fun ScannerScreen(
 /** The only three facts the top bar reads; everything else must not wake it up. */
 @Immutable
 private data class ScannerBarState(
-    val scanning: Boolean = false,
+    val mode: ScannerMode = ScannerMode.Idle,
     val hasTorch: Boolean = false,
     val torchEnabled: Boolean = false
 )
 
-private fun ScannerUiState.toBarState() = ScannerBarState(scanning, hasTorch, torchEnabled)
+private fun ScannerUiState.toBarState() = ScannerBarState(mode, hasTorch, torchEnabled)
 
 @Composable
 private fun rememberScannerBarState(viewModel: ScannerViewModel): State<ScannerBarState> {
@@ -89,30 +90,34 @@ private fun ScannerTopBar(
     onAction: (ScannerAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scanning = bar.mode == ScannerMode.Camera
+    val canChooseSource = scanning || bar.mode == ScannerMode.Idle
     AppTopBar(
         title = stringResource(R.string.menu_item_import_config_qrcode),
         onBackClick = { onAction(ScannerAction.Back) },
         modifier = modifier,
+        isLoading = bar.mode == ScannerMode.DecodingImage,
         actions = {
             IconButton(
+                enabled = canChooseSource,
                 onClick = {
                     onAction(
-                        if (bar.scanning) ScannerAction.StopScanClicked
+                        if (scanning) ScannerAction.StopScanClicked
                         else ScannerAction.StartScanClicked
                     )
                 }
             ) {
                 Icon(
                     painter = painterResource(
-                        if (bar.scanning) R.drawable.ic_stop_24dp else R.drawable.ic_scan_24dp
+                        if (scanning) R.drawable.ic_stop_24dp else R.drawable.ic_scan_24dp
                     ),
                     contentDescription = stringResource(
-                        if (bar.scanning) R.string.acc_stop_scanner
+                        if (scanning) R.string.acc_stop_scanner
                         else R.string.acc_start_scanner
                     )
                 )
             }
-            if (bar.scanning && bar.hasTorch) {
+            if (scanning && bar.hasTorch) {
                 IconButton(onClick = { onAction(ScannerAction.ToggleTorch) }) {
                     Icon(
                         painter = painterResource(
@@ -126,7 +131,7 @@ private fun ScannerTopBar(
                     )
                 }
             }
-            IconButton(onClick = { onAction(ScannerAction.PickImageClicked) }) {
+            IconButton(enabled = canChooseSource, onClick = { onAction(ScannerAction.PickImageClicked) }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_image_24dp),
                     contentDescription = stringResource(R.string.acc_select_image)
@@ -138,22 +143,20 @@ private fun ScannerTopBar(
 
 @Composable
 private fun ScannerCameraArea(
-    scanning: Boolean,
+    mode: ScannerMode,
+    cameraSession: Long,
     torchEnabled: Boolean,
     onAction: (ScannerAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        if (scanning) {
-            ScannerCameraPreview(
-                torchEnabled = torchEnabled,
-                onDecoded = { text -> onAction(ScannerAction.Decoded(text)) },
-                onCameraReady = { hasTorch -> onAction(ScannerAction.CameraReady(hasTorch)) },
-                onCameraFailed = { onAction(ScannerAction.CameraFailed) }
+        when (mode) {
+            ScannerMode.Camera -> ScannerCameraPreview(cameraSession, torchEnabled, onAction)
+            ScannerMode.Idle, ScannerMode.RequestingPermission -> ScannerIdlePlaceholder(
+                onStartClick = { onAction(ScannerAction.StartScanClicked) },
+                enabled = mode == ScannerMode.Idle
             )
-            ScannerOverlay()
-        } else {
-            ScannerIdlePlaceholder(onStartClick = { onAction(ScannerAction.StartScanClicked) })
+            ScannerMode.PickingImage, ScannerMode.DecodingImage, ScannerMode.Finished -> Unit
         }
     }
 }
@@ -161,13 +164,15 @@ private fun ScannerCameraArea(
 @Composable
 private fun ScannerIdlePlaceholder(
     onStartClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .clickable(
+                enabled = enabled,
                 onClickLabel = stringResource(R.string.acc_start_scanner),
                 role = Role.Button,
                 onClick = onStartClick
@@ -213,11 +218,11 @@ private fun ScannerTopBarPreview() = AppTheme {
     Column {
         ScannerTopBar(bar = ScannerBarState(), onAction = {})
         ScannerTopBar(
-            bar = ScannerBarState(scanning = true, hasTorch = true),
+            bar = ScannerBarState(mode = ScannerMode.Camera, hasTorch = true),
             onAction = {}
         )
         ScannerTopBar(
-            bar = ScannerBarState(scanning = true, hasTorch = true, torchEnabled = true),
+            bar = ScannerBarState(mode = ScannerMode.Camera, hasTorch = true, torchEnabled = true),
             onAction = {}
         )
     }

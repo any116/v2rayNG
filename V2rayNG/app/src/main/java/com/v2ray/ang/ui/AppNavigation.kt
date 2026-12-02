@@ -68,6 +68,7 @@ import com.v2ray.ang.ui.routing.RoutingSettingScreen
 import com.v2ray.ang.ui.routing.RoutingSettingViewModel
 import com.v2ray.ang.ui.scanner.ScannerAction
 import com.v2ray.ang.ui.scanner.ScannerEvent
+import com.v2ray.ang.ui.scanner.ScannerMode
 import com.v2ray.ang.ui.scanner.ScannerScreen
 import com.v2ray.ang.ui.scanner.ScannerViewModel
 import com.v2ray.ang.ui.server.ServerEditScreen
@@ -384,18 +385,19 @@ fun AppNavHost(
 
         composable<AppRoute.Scanner> { entry ->
             val viewModel = hiltViewModel<ScannerViewModel>()
+            val requestCameraPermission = platform.rememberPermissionRequester(PermissionType.CAMERA) { granted ->
+                viewModel.onAction(ScannerAction.CameraPermissionResult(granted))
+            }
             val pickFile = platform.rememberFilePicker { uri -> viewModel.onAction(ScannerAction.ImageSelected(uri)) }
-            val platformEventHandler: (ScannerEvent) -> Boolean = remember(viewModel, platform, pickFile) {
+            val platformEventHandler: (ScannerEvent) -> Boolean = remember(viewModel, requestCameraPermission, pickFile) {
                 { event ->
                     when (event) {
                         ScannerEvent.RequestCameraPermission -> {
-                            platform.requestPermission(PermissionType.CAMERA) {
-                                viewModel.onAction(ScannerAction.CameraPermissionGranted)
-                            }
+                            if (viewModel.uiState.value.mode == ScannerMode.RequestingPermission) requestCameraPermission()
                             true
                         }
                         ScannerEvent.PickImage -> {
-                            pickFile("image/*")
+                            if (viewModel.uiState.value.mode == ScannerMode.PickingImage) pickFile("image/*")
                             true
                         }
                     }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.v2ray.ang.enums.PermissionType
 import com.v2ray.ang.helper.PermissionHelper
+import com.v2ray.ang.helper.rememberPermissionRequest
 import com.v2ray.ang.helper.rememberFileChooser
 
 /**
@@ -16,12 +17,19 @@ interface PlatformActions {
     fun requestPermission(type: PermissionType, onGranted: () -> Unit)
 
     @Composable
+    fun rememberPermissionRequester(type: PermissionType, onResult: (Boolean) -> Unit): () -> Unit
+
+    @Composable
     fun rememberFilePicker(onResult: (Uri?) -> Unit): (String) -> Unit
 }
 
 /** No-op fallback used by hosts that do not implement [PlatformActions] (and by previews). */
 internal object NoPlatformActions : PlatformActions {
     override fun requestPermission(type: PermissionType, onGranted: () -> Unit) = Unit
+
+    @Composable
+    override fun rememberPermissionRequester(type: PermissionType, onResult: (Boolean) -> Unit): () -> Unit =
+        { onResult(false) }
 
     @Composable
     override fun rememberFilePicker(onResult: (Uri?) -> Unit): (String) -> Unit = { onResult(null) }
@@ -42,6 +50,10 @@ abstract class BaseHelperActivity : BaseActivity(), PlatformActions {
 
     override fun requestPermission(type: PermissionType, onGranted: () -> Unit) =
         permissionHelper.request(type, onGranted)
+
+    @Composable
+    override fun rememberPermissionRequester(type: PermissionType, onResult: (Boolean) -> Unit): () -> Unit =
+        rememberPermissionRequest(type, onResult)
 
     @Composable
     override fun rememberFilePicker(onResult: (Uri?) -> Unit): (String) -> Unit = rememberFileChooser(onResult)

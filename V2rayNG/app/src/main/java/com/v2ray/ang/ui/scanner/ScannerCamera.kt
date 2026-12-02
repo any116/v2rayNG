@@ -1,13 +1,17 @@
 package com.v2ray.ang.ui.scanner
 
 import android.content.res.Configuration
+import android.util.Rational
+import android.view.Surface
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.imageAnalysis
-import androidx.camera.core.preview
+import androidx.camera.core.Preview as CameraPreview
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.ViewPort
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -15,6 +19,7 @@ import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -37,10 +42,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -49,7 +60,6 @@ import com.v2ray.ang.ui.components.LocalAppColors
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 import android.util.Size as TargetSize
 
 private val ScanBoxSize = 250.dp
@@ -68,14 +78,14 @@ private const val AnalysisHeight = 720
  * the viewfinder to EMBEDDED would turn the hole black - keep the two in sync.
  */
 @Composable
-internal fun ScannerOverlay(modifier: Modifier = Modifier) {
+private fun ScannerOverlay(scanBoxSize: Dp, modifier: Modifier = Modifier) {
     val scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = CameraScrimAlpha)
     val cornerColor = MaterialTheme.colorScheme.tertiary
     val hintColor = LocalAppColors.current.onCameraPreview
 
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val boxSizePx = ScanBoxSize.toPx()
+            val boxSizePx = scanBoxSize.toPx()
             val left = (size.width - boxSizePx) / 2f
             val top = (size.height - boxSizePx) / 2f
             drawRect(color = scrimColor)
@@ -88,7 +98,7 @@ internal fun ScannerOverlay(modifier: Modifier = Modifier) {
         }
         Box(
             modifier = Modifier
-                .size(ScanBoxSize)
+                .size(scanBoxSize)
                 .align(Alignment.Center)
         ) {
             listOf(
@@ -119,118 +129,134 @@ internal fun ScannerOverlay(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = ScanBoxSize / 2 + OverlayHintOffset)
+                .offset(y = scanBoxSize / 2 + OverlayHintOffset)
         )
     }
 }
 
-/**
- * CameraX preview plus QR analysis. Every platform handle (CameraControl, CameraInfo, ImageProxy)
- * stays inside this file: the screen only states the *intent* ([torchEnabled]) and receives facts.
- *
- * @param torchEnabled projected onto the bound camera; safe to set before the camera exists.
- * @param onDecoded invoked once per binding, on the analysis thread.
- * @param onCameraReady reports whether the bound camera actually has a flash unit.
- * @param onCameraFailed the camera could not be bound; the screen must leave the scanning state.
- */
 @Composable
 internal fun ScannerCameraPreview(
+    session: Long,
     torchEnabled: Boolean,
-    onDecoded: (String) -> Unit,
-    onCameraReady: (Boolean) -> Unit,
-    onCameraFailed: () -> Unit,
+    onAction: (ScannerAction) -> Unit,
     modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val viewport = IntSize(constraints.maxWidth, constraints.maxHeight)
+        if (viewport.width > 0 && viewport.height > 0) {
+            val scanBoxSize = minOf(ScanBoxSize, maxWidth, maxHeight)
+            ScannerCameraBinding(session, torchEnabled, viewport, scanBoxSize, onAction)
+            ScannerOverlay(scanBoxSize)
+        }
+    }
+}
+
+@Composable
+private fun ScannerCameraBinding(
+    session: Long,
+    torchEnabled: Boolean,
+    viewport: IntSize,
+    scanBoxSize: Dp,
+    onAction: (ScannerAction) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-
-    // The binding outlives a recomposition, so the callbacks must be read through the latest
-    // value instead of the one captured when DisposableEffect first ran.
-    val decodedHandler by rememberUpdatedState(onDecoded)
-    val readyHandler by rememberUpdatedState(onCameraReady)
-    val failedHandler by rememberUpdatedState(onCameraFailed)
-
-    // Intentionally not snapshot state: publishing the control must not invalidate this
-    // composable, it is only ever consumed by the torch effect below.
+    val rotation = LocalView.current.display?.rotation ?: Surface.ROTATION_0
+    val scanBoxPx = with(LocalDensity.current) { scanBoxSize.toPx() }
+    val dispatch by rememberUpdatedState(onAction)
     val cameraControl = remember { MutableStateFlow<CameraControl?>(null) }
     var surfaceRequest by remember { mutableStateOf<SurfaceRequest?>(null) }
 
-    // Restarts on every torch flip and re-applies as soon as a control is published, which also
-    // covers rebinding the camera while the torch is already on.
     LaunchedEffect(cameraControl, torchEnabled) {
         cameraControl.collect { control -> control?.enableTorch(torchEnabled) }
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(context, lifecycleOwner, session, viewport, rotation, scanBoxPx) {
+        val mainExecutor = ContextCompat.getMainExecutor(context)
         val analysisExecutor = Executors.newSingleThreadExecutor()
-        // One decoder per binding: MultiFormatReader is not thread safe and the scratch buffer is
-        // confined to the single analysis thread.
         val decoder = QrFrameDecoder()
-        val foundResult = AtomicBoolean(false)
+        val widthFraction = scanBoxPx / viewport.width
+        val heightFraction = scanBoxPx / viewport.height
+        var foundResult = false
         var cameraProvider: ProcessCameraProvider? = null
+        var cameraState: LiveData<CameraState>? = null
         var disposed = false
+        val stateObserver = Observer<CameraState> { state ->
+            val error = state?.error
+            if (!disposed && error != null && error.type == CameraState.ErrorType.CRITICAL) {
+                LogUtil.e(AppConfig.TAG, "CameraX error ${error.code}")
+                dispatch(ScannerAction.CameraFailed(session))
+            }
+        }
 
-        val imageAnalysis = imageAnalysis {
-            resolutionSelector = ResolutionSelector.Builder()
-                .setResolutionStrategy(
-                    ResolutionStrategy(
-                        TargetSize(AnalysisWidth, AnalysisHeight),
-                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+        val imageAnalysis = ImageAnalysis.Builder()
+            .setTargetRotation(rotation)
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            TargetSize(AnalysisWidth, AnalysisHeight),
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                        )
                     )
-                )
-                .build()
-            backpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
-        }.apply {
-            setAnalyzer(analysisExecutor) { imageProxy ->
-                val text = try {
-                    if (foundResult.get()) null else decoder.decode(imageProxy)
-                } finally {
-                    imageProxy.close()
-                }
-                if (!text.isNullOrEmpty() && foundResult.compareAndSet(false, true)) {
-                    // Safe off the main thread: it ends in MutableStateFlow.update /
-                    // Channel.trySend, both of which are thread safe.
-                    decodedHandler(text)
+                    .build()
+            )
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+        imageAnalysis.setAnalyzer(analysisExecutor) { image ->
+            val text = try {
+                if (foundResult) null else decoder.decode(image, widthFraction, heightFraction)
+            } finally {
+                image.close()
+            }
+            if (!text.isNullOrEmpty()) {
+                foundResult = true
+                mainExecutor.execute {
+                    if (!disposed) dispatch(ScannerAction.Decoded(session, text))
                 }
             }
         }
 
-        val preview = preview {}.apply {
-            setSurfaceProvider { request -> surfaceRequest = request }
+        val preview = CameraPreview.Builder().setTargetRotation(rotation).build().apply {
+            setSurfaceProvider(mainExecutor) { request ->
+                if (disposed) request.willNotProvideSurface() else surfaceRequest = request
+            }
         }
+        val useCases = UseCaseGroup.Builder()
+            .setViewPort(
+                ViewPort.Builder(Rational(viewport.width, viewport.height), rotation)
+                    .setScaleType(ViewPort.FILL_CENTER)
+                    .build()
+            )
+            .addUseCase(preview)
+            .addUseCase(imageAnalysis)
+            .build()
 
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener(
             {
-                // The future may complete after the preview left the composition; binding then
-                // would leak the camera and call a dead callback.
                 if (disposed) return@addListener
                 try {
                     val provider = providerFuture.get()
                     cameraProvider = provider
-                    // Clears use cases a previous, abruptly destroyed binding may have left over.
-                    provider.unbindAll()
-                    val camera = provider.bindToLifecycle(
-                        lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview,
-                        imageAnalysis
-                    )
+                    val camera = provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, useCases)
                     cameraControl.value = camera.cameraControl
-                    readyHandler(camera.cameraInfo.hasFlashUnit())
+                    dispatch(ScannerAction.CameraReady(session, camera.cameraInfo.hasFlashUnit()))
+                    cameraState = camera.cameraInfo.cameraState.also { it.observe(lifecycleOwner, stateObserver) }
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "CameraX bind failed", e)
-                    failedHandler()
+                    dispatch(ScannerAction.CameraFailed(session))
                 }
             },
-            ContextCompat.getMainExecutor(context)
+            mainExecutor
         )
 
         onDispose {
             disposed = true
+            cameraState?.removeObserver(stateObserver)
             imageAnalysis.clearAnalyzer()
             runCatching { cameraProvider?.unbind(preview, imageAnalysis) }
-            analysisExecutor.shutdownNow()
+            analysisExecutor.shutdown()
             cameraControl.value = null
             surfaceRequest = null
         }
@@ -240,7 +266,7 @@ internal fun ScannerCameraPreview(
         CameraXViewfinder(
             surfaceRequest = request,
             implementationMode = ImplementationMode.EXTERNAL,
-            modifier = modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize()
         )
     }
 }
@@ -251,5 +277,5 @@ internal fun ScannerCameraPreview(
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ScannerOverlayPreview() = AppTheme {
-    ScannerOverlay()
+    ScannerOverlay(ScanBoxSize)
 }
