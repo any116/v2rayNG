@@ -24,10 +24,13 @@ data class PerAppProxyUiState(
     val bypassMode: Boolean = false,
     /** Requested filter, independent of the UI-owned text and selection. */
     val query: String = "",
-    val searchActive: Boolean = false
+    val searchActive: Boolean = false,
+    val appliedQuery: String? = null,
+    val isClosing: Boolean = false
 ) : BaseUiState {
 
-    val isEmptyResult: Boolean get() = apps.isEmpty() && query.isNotBlank()
+    val canMutateVisible: Boolean get() = !isClosing && appliedQuery == query && apps.isNotEmpty()
+    val isEmptyResult: Boolean get() = appliedQuery == query && query.isNotBlank() && apps.isEmpty()
 }
 
 /**
@@ -41,7 +44,9 @@ internal enum class PerAppProxyMenu(
     InvertSelection(R.string.menu_item_invert_selection, PerAppProxyAction.InvertSelection),
     SelectProxyApps(R.string.menu_item_select_proxy_app, PerAppProxyAction.SelectRecommended),
     ImportSelection(R.string.menu_item_import_proxy_app, PerAppProxyAction.ImportSelection),
-    ExportSelection(R.string.menu_item_export_proxy_app, PerAppProxyAction.ExportSelection)
+    ExportSelection(R.string.menu_item_export_proxy_app, PerAppProxyAction.ExportSelection);
+
+    val usesVisibleRows: Boolean get() = this == SelectAll || this == InvertSelection
 }
 
 /** The complete set of user intents of the per-app proxy screen. */

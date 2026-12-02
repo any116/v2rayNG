@@ -52,7 +52,7 @@ object Utils {
     fun getClipboard(context: Context): String {
         return try {
             val cmb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cmb.primaryClip?.getItemAt(0)?.text.toString()
+            cmb.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get clipboard content", e)
             ""

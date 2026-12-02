@@ -197,7 +197,8 @@ fun AppListItem(
     packageName: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val context = LocalContext.current
     val model = remember(packageName, context) {
@@ -212,6 +213,7 @@ fun AppListItem(
             .fillMaxWidth()
             .toggleable(
                 value = checked,
+                enabled = enabled,
                 onValueChange = onCheckedChange,
                 role = Role.Checkbox
             )
@@ -245,6 +247,7 @@ fun AppListItem(
         Checkbox(
             checked = checked,
             onCheckedChange = null,
+            enabled = enabled,
             colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.secondary)
         )
     }

@@ -26,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -75,6 +76,14 @@ private const val HeaderSwitchScale = 0.65f
 
 private const val RowContentType = "per_app_proxy_row"
 private const val HeaderSwitchMaxLines = 2
+
+@Immutable
+private data class PerAppProxyMenuState(val visibleQuery: String?, val isClosing: Boolean)
+
+private fun PerAppProxyUiState.menuState() = PerAppProxyMenuState(
+    appliedQuery.takeIf { canMutateVisible },
+    isClosing
+)
 
 @Composable
 fun PerAppProxyScreen(viewModel: PerAppProxyViewModel) {
@@ -127,37 +136,42 @@ fun PerAppProxyScreen(viewModel: PerAppProxyViewModel) {
     val emptyResultProvider = remember(emptyResultHolder) { { emptyResultHolder.value } }
 
     AppBackHandler(onBack = {
-        val popsDestination = !search.isActive
         onBack()
-        popsDestination
+        false
     })
 
     BaseScreen(
         viewModel = viewModel,
         topBar = {
+            val menuState by remember(viewModel) {
+                viewModel.uiState.map { it.menuState() }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = viewModel.uiState.value.menuState())
             PerAppProxyTopBar(
                 isLoadingProvider = loadingProvider,
                 searchActiveProvider = searchActiveProvider,
                 searchInput = search.input,
+                menuState = menuState,
                 onSearchOpen = openSearch,
                 onSearchClose = closeSearch,
                 onAction = onAction
             )
         }
-    ) { _, action ->
+    ) { state, action ->
         Column(modifier = Modifier.fillMaxSize()) {
             PerAppProxyHeader(
                 enabledProvider = enabledProvider,
                 bypassProvider = bypassProvider,
                 onAction = action,
-                onInfoClick = dialogs.showInfo
+                onInfoClick = dialogs.showInfo,
+                isClosing = state.isClosing
             )
             AppDivider()
             PerAppProxyList(
                 appsProvider = appsProvider,
                 selectedProvider = selectedProvider,
                 emptyResultProvider = emptyResultProvider,
-                onAction = action
+                onAction = action,
+                isClosing = state.isClosing
             )
         }
         PerAppProxyDialogs(dialog = dialogs.current, onDismiss = dialogs.dismiss)
@@ -169,6 +183,7 @@ private fun PerAppProxyTopBar(
     isLoadingProvider: () -> Boolean,
     searchActiveProvider: () -> Boolean,
     searchInput: TextFieldState,
+    menuState: PerAppProxyMenuState,
     onSearchOpen: () -> Unit,
     onSearchClose: () -> Unit,
     onAction: (PerAppProxyAction) -> Unit,
@@ -196,7 +211,7 @@ private fun PerAppProxyTopBar(
         onSearchClose = onSearchClose,
         actions = {
             if (!searchActive) {
-                IconButton(onClick = onSearchOpen) {
+                IconButton(onClick = onSearchOpen, enabled = !menuState.isClosing) {
                     Icon(
                         painter = painterResource(R.drawable.ic_search_24dp),
                         contentDescription = stringResource(R.string.acc_search)
@@ -204,14 +219,14 @@ private fun PerAppProxyTopBar(
                 }
             }
             Box {
-                IconButton(onClick = { showMenu = true }) {
+                IconButton(onClick = { showMenu = true }, enabled = !menuState.isClosing) {
                     Icon(
                         painter = painterResource(R.drawable.ic_more_vert_24dp),
                         contentDescription = stringResource(R.string.acc_more)
                     )
                 }
                 DropdownMenu(
-                    expanded = showMenu,
+                    expanded = showMenu && !menuState.isClosing,
                     onDismissRequest = { showMenu = false },
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
@@ -220,8 +235,10 @@ private fun PerAppProxyTopBar(
                         labelRes = { it.labelRes },
                         onSelected = { menu ->
                             showMenu = false
-                            onAction(menu.action)
-                        }
+                            val liveQuery = if (searchActive) searchInput.text.toString() else ""
+                            if (!menu.usesVisibleRows || menuState.visibleQuery == liveQuery) onAction(menu.action)
+                        },
+                        enabled = { !it.usesVisibleRows || menuState.visibleQuery != null }
                     )
                 }
             }
@@ -235,7 +252,8 @@ private fun PerAppProxyHeader(
     bypassProvider: () -> Boolean,
     onAction: (PerAppProxyAction) -> Unit,
     onInfoClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isClosing: Boolean = false
 ) {
     val enabled by remember(enabledProvider) { derivedStateOf(enabledProvider) }
     val bypassMode by remember(bypassProvider) { derivedStateOf(bypassProvider) }
@@ -263,16 +281,18 @@ private fun PerAppProxyHeader(
                 label = stringResource(R.string.per_app_proxy_settings_enable),
                 checked = enabled,
                 onCheckedChange = onEnabledChange,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = !isClosing
             )
             Spacer(modifier = Modifier.width(HeaderSwitchGap))
             HeaderSwitch(
                 label = stringResource(R.string.switch_bypass_apps_mode),
                 checked = bypassMode,
                 onCheckedChange = onBypassChange,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                enabled = !isClosing
             )
-            IconButton(onClick = onInfoClick) {
+            IconButton(onClick = onInfoClick, enabled = !isClosing) {
                 Icon(
                     painter = painterResource(R.drawable.ic_about_24dp),
                     contentDescription = stringResource(R.string.acc_per_app_proxy_information),
@@ -288,12 +308,13 @@ private fun HeaderSwitch(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Row(
         modifier = modifier
             .heightIn(min = MinTouchTarget)
-            .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch)
+            .toggleable(value = checked, enabled = enabled, onValueChange = onCheckedChange, role = Role.Switch)
             .padding(vertical = SwitchRowVerticalPad),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -309,6 +330,7 @@ private fun HeaderSwitch(
         Switch(
             checked = checked,
             onCheckedChange = null,
+            enabled = enabled,
             modifier = Modifier.scale(HeaderSwitchScale),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
@@ -324,7 +346,8 @@ private fun PerAppProxyList(
     selectedProvider: () -> Set<String>,
     emptyResultProvider: () -> Boolean,
     onAction: (PerAppProxyAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isClosing: Boolean = false
 ) {
     val listState = rememberLazyListState()
     val onToggle = remember(onAction) {
@@ -365,7 +388,8 @@ private fun PerAppProxyList(
             PerAppProxyRow(
                 appRow = appRow,
                 selectedProvider = selectedProvider,
-                onToggle = onToggle
+                onToggle = onToggle,
+                enabled = !isClosing
             )
             ItemDivider()
         }
@@ -377,7 +401,8 @@ private fun PerAppProxyRow(
     appRow: ProxyAppRow,
     selectedProvider: () -> Set<String>,
     onToggle: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val packageName = appRow.packageName
     val checked by remember(packageName, selectedProvider) {
@@ -392,7 +417,8 @@ private fun PerAppProxyRow(
         packageName = packageName,
         checked = checked,
         onCheckedChange = onCheckedChange,
-        modifier = modifier
+        modifier = modifier,
+        enabled = enabled
     )
 }
 
@@ -406,6 +432,7 @@ private fun PerAppProxyTopBarSearchPreview() = AppTheme {
         isLoadingProvider = { false },
         searchActiveProvider = { true },
         searchInput = rememberTextFieldState(initialText = "v2ray"),
+        menuState = PerAppProxyMenuState(visibleQuery = "v2ray", isClosing = false),
         onSearchOpen = {},
         onSearchClose = {},
         onAction = {}

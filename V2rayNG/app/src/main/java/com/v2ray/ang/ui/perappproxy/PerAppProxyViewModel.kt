@@ -1,9 +1,10 @@
 package com.v2ray.ang.ui.perappproxy
 
 import com.v2ray.ang.R
+import com.v2ray.ang.data.repository.PerAppProxyPreferences
+import com.v2ray.ang.data.repository.PerAppProxyRepository
 import com.v2ray.ang.dto.AppInfo
 import com.v2ray.ang.extension.delay
-import com.v2ray.ang.data.repository.PerAppProxyRepository
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,26 +17,30 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 private const val SEARCH_DEBOUNCE_MS = 300L
+
 @HiltViewModel
 class PerAppProxyViewModel @Inject constructor(
     private val repo: PerAppProxyRepository
 ) : BaseViewModel<PerAppProxyUiState, PerAppProxyAction>(initialState(repo)) {
 
-    private var allApps: List<AppInfo> = emptyList()
+    private var allApps: List<AppInfo>? = null
     private var queryJob: Job? = null
+    private var selectionJob: Job? = null
     private var persistJob: Job? = null
-    private var changed = false
+    private val initialPreferences = state.preferences()
+    private var savedPreferences = initialPreferences
 
     init {
         load()
     }
 
     override fun onAction(action: PerAppProxyAction) {
+        if (state.isClosing) return
         when (action) {
             PerAppProxyAction.Back -> finish()
-            is PerAppProxyAction.ToggleApp -> publishSelection(toggled(action.packageName))
-            is PerAppProxyAction.PerAppProxyChanged -> applyPerAppProxyEnabled(action.enabled)
-            is PerAppProxyAction.BypassModeChanged -> applyBypassMode(action.enabled)
+            is PerAppProxyAction.ToggleApp -> editPreferences { copy(selected = toggled(action.packageName)) }
+            is PerAppProxyAction.PerAppProxyChanged -> editPreferences { copy(perAppProxyEnabled = action.enabled) }
+            is PerAppProxyAction.BypassModeChanged -> editPreferences { copy(bypassMode = action.enabled) }
             PerAppProxyAction.SearchOpen -> setState { copy(searchActive = true) }
             PerAppProxyAction.SearchClose -> applyQuery("", searchActive = false, debounce = false)
             is PerAppProxyAction.QueryChanged -> changeQuery(action.value)
@@ -48,10 +53,8 @@ class PerAppProxyViewModel @Inject constructor(
     }
 
     private fun load() = launch(loading = true) {
-        val apps = repo.loadApps(selectedSnapshot = state.selected)
-        allApps = apps
-        queryJob?.cancel()
-        publishRows(filtered(apps, state.query))
+        allApps = repo.loadApps(selectedSnapshot = state.selected)
+        filterRows(state.query, debounce = false)
     }
 
     private fun changeQuery(query: String) {
@@ -61,86 +64,82 @@ class PerAppProxyViewModel @Inject constructor(
 
     private fun applyQuery(query: String, searchActive: Boolean, debounce: Boolean) {
         setState { copy(query = query, searchActive = searchActive) }
-        queryJob?.cancel()
-        queryJob = launch {
-            if (debounce) delay(SEARCH_DEBOUNCE_MS)
-            val rows = filtered(allApps, query)
-            currentCoroutineContext().ensureActive()
-            publishRows(rows)
-        }
+        filterRows(query, debounce)
     }
 
-    private suspend fun filtered(apps: List<AppInfo>, query: String): List<AppInfo> =
-        withContext(Dispatchers.Default) { repo.filter(apps, query) }
+    private fun filterRows(query: String, debounce: Boolean) {
+        queryJob?.cancel()
+        val apps = allApps ?: return
+        if (query == state.appliedQuery) return
+        queryJob = launch {
+            if (debounce) delay(SEARCH_DEBOUNCE_MS)
+            val rows = withContext(Dispatchers.Default) {
+                repo.filter(apps, query).map { ProxyAppRow(packageName = it.packageName, appName = it.appName) }
+            }
+            currentCoroutineContext().ensureActive()
+            setState { copy(apps = rows, appliedQuery = query) }
+        }
+    }
 
     private fun toggled(packageName: String): Set<String> = with(state.selected) {
         if (packageName in this) this - packageName else this + packageName
     }
 
-    private fun publishSelection(next: Set<String>) {
-        if (next == state.selected) return
-        setState { copy(selected = next) }
-        markChanged()
-        persist { repo.saveSelection(next) }
+    private fun editPreferences(change: PerAppProxyPreferences.() -> PerAppProxyPreferences) {
+        selectionJob?.cancel()
+        updatePreferences(state.preferences().change())
     }
 
-    private fun mutateVisible(operation: (Set<String>, Collection<String>) -> Set<String>) =
-        launch {
-            val visible = state.apps.map { it.packageName }
-            if (visible.isEmpty()) return@launch
-            val current = state.selected
-            val next = withContext(Dispatchers.Default) { operation(current, visible) }
-            publishSelection(next)
-            applyPerAppProxyEnabled(true)
-        }
-
-    private fun applyPerAppProxyEnabled(enabled: Boolean) {
-        if (state.perAppProxyEnabled == enabled) return
-        setState { copy(perAppProxyEnabled = enabled) }
-        markChanged()
-        persist { repo.setPerAppProxyEnabled(enabled) }
+    private fun mutateVisible(operation: (Set<String>, Collection<String>) -> Set<String>) {
+        if (!state.canMutateVisible) return
+        val visible = state.apps.map { it.packageName }
+        editPreferences { copy(selected = operation(selected, visible), perAppProxyEnabled = true) }
     }
 
-    private fun applyBypassMode(enabled: Boolean) {
-        if (state.bypassMode == enabled) return
-        setState { copy(bypassMode = enabled) }
-        markChanged()
-        persist { repo.setBypassMode(enabled) }
-    }
-
-    private fun selectRecommended() = launch(loading = true) {
-        val content = repo.fetchRecommendedList()
-        if (content.isBlank()) {
+    private fun selectRecommended() = replaceSelection {
+        val installed = installedPackages() ?: return@replaceSelection
+        val recommended = repo.fetchRecommendedList()
+        currentCoroutineContext().ensureActive()
+        val selection = repo.recommendedSelection(installed, recommended, state.bypassMode)
+        if (selection == null) {
             toastError()
-            return@launch
+            return@replaceSelection
         }
-        applyProxyList(content, forceGoogleApps = true)
+        updatePreferences(state.preferences().copy(selected = selection, perAppProxyEnabled = true), notify = true)
     }
 
-    private fun importSelection() = launch(loading = true) {
+    private fun importSelection() = replaceSelection {
         val content = repo.readClipboard()
+        currentCoroutineContext().ensureActive()
         if (content.isBlank()) {
             toastError(R.string.toast_none_data_clipboard)
-            return@launch
+            return@replaceSelection
         }
-        applyProxyList(content, forceGoogleApps = false)
+        val installed = installedPackages() ?: return@replaceSelection
+        val selection = repo.importSelection(content, installed, state.bypassMode)
+        currentCoroutineContext().ensureActive()
+        if (selection == null) {
+            toastError(R.string.toast_decoding_failed)
+            return@replaceSelection
+        }
+        updatePreferences(
+            PerAppProxyPreferences(selection.selected, perAppProxyEnabled = true, bypassMode = selection.bypassMode),
+            notify = true
+        )
     }
 
-    private suspend fun applyProxyList(content: String, forceGoogleApps: Boolean) {
+    private fun replaceSelection(block: suspend () -> Unit) {
+        selectionJob?.cancel()
+        selectionJob = launch(loading = true) { block() }
+    }
+
+    private fun installedPackages(): Set<String>? {
         val apps = allApps
-        if (apps.isEmpty()) {
+        if (apps.isNullOrEmpty()) {
             toastError(R.string.toast_none_data)
-            return
+            return null
         }
-        val next = repo.resolveProxyList(
-            packageNames = apps.map { it.packageName },
-            proxyAppList = content,
-            bypassApps = state.bypassMode,
-            forceGoogleApps = forceGoogleApps
-        )
-        publishSelection(next)
-        applyPerAppProxyEnabled(true)
-        toastSuccess()
+        return apps.mapTo(mutableSetOf()) { it.packageName }
     }
 
     private fun exportSelection() = launch {
@@ -152,43 +151,53 @@ class PerAppProxyViewModel @Inject constructor(
         if (repo.exportSelection(state.bypassMode, selection)) toastSuccess() else toastError()
     }
 
-    private fun finish() = launch(onError = { report() }) {
-        persistJob?.join()
-        report()
-    }
-
-    private fun report() = finishWith(
-        if (changed) BaseResult.Changed(restartService = true) else BaseResult.Cancelled
-    )
-
-    private fun publishRows(apps: List<AppInfo>) {
-        val rows = apps.map { ProxyAppRow(packageName = it.packageName, appName = it.appName) }
-        setState { copy(apps = rows) }
-    }
-
-    private fun markChanged() {
-        if (changed) return
-        changed = true
-        persist { repo.notifyRestartService() }
-    }
-
-    // 保持写入顺序，确保退出前落盘
-    private fun persist(block: suspend () -> Unit) {
+    private fun updatePreferences(next: PerAppProxyPreferences, notify: Boolean = false) {
+        if (next == state.preferences() && !notify) return
+        setState {
+            copy(selected = next.selected, perAppProxyEnabled = next.perAppProxyEnabled, bypassMode = next.bypassMode)
+        }
         val previous = persistJob
-        persistJob = launch(onError = {}) {
+        persistJob = launch(loading = notify, onError = { if (!state.isClosing) toastError() }) {
             previous?.join()
-            withContext(NonCancellable) { block() }
+            savePreferences(next)
+            if (notify && !state.isClosing && next == state.preferences()) toastSuccess()
+        }
+    }
+
+    private suspend fun savePreferences(next: PerAppProxyPreferences) {
+        if (next == savedPreferences) return
+        withContext(NonCancellable) {
+            repo.savePreferences(next)
+            savedPreferences = next
+        }
+    }
+
+    private fun finish() {
+        setState { copy(isClosing = true) }
+        selectionJob?.cancel()
+        launch(loading = true, onError = {
+            setState { copy(isClosing = false) }
+            toastError()
+        }) {
+            persistJob?.join()
+            savePreferences(state.preferences())
+            val result = if (savedPreferences != initialPreferences) {
+                BaseResult.Changed(restartService = true, refreshList = false)
+            } else {
+                BaseResult.Cancelled
+            }
+            finishWith(result)
         }
     }
 
     override fun onCleared() {
         queryJob?.cancel()
-        queryJob = null
-        persistJob = null
-        allApps = emptyList()
+        selectionJob?.cancel()
         super.onCleared()
     }
 }
+
+private fun PerAppProxyUiState.preferences() = PerAppProxyPreferences(selected, perAppProxyEnabled, bypassMode)
 
 private fun initialState(repo: PerAppProxyRepository): PerAppProxyUiState {
     val prefs = repo.loadPreferences()

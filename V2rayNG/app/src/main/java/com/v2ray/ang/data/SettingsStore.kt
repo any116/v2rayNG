@@ -177,6 +177,13 @@ class SettingsStore @Inject constructor(
         poke(key, value)
     }
 
+    internal suspend fun putAll(entries: List<SettingsEntry>) = withContext(io) {
+        dao.upsertAll(entries)
+        synchronized(snapshotLock) {
+            entries.forEach { poke(it.key, it.value) }
+        }
+    }
+
     internal fun enqueueBoolWrite(key: String, value: Boolean): Deferred<Unit> = synchronized(snapshotLock) {
         val previous = queuedBoolWrites[key]?.job
         val job = writeScope.async(start = CoroutineStart.LAZY) {

@@ -3,12 +3,14 @@ package com.v2ray.ang.data.repository
 import android.app.Application
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.SettingsStore
+import com.v2ray.ang.data.entities.SettingsEntry
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.AppInfo
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
+import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineDispatcher
@@ -19,6 +21,8 @@ data class PerAppProxyPreferences(
     val perAppProxyEnabled: Boolean,
     val bypassMode: Boolean
 )
+
+data class PerAppProxySelection(val selected: Set<String>, val bypassMode: Boolean)
 
 open class PerAppProxyRepository @Inject constructor(
     private val app: Application,
@@ -52,22 +56,6 @@ open class PerAppProxyRepository @Inject constructor(
     open fun invert(current: Set<String>, visible: Collection<String>): Set<String> =
         appList.invert(current, visible)
 
-    /**
-     * Derives the checked set from a proxy-package list. Runs off the main thread because it is
-     * a substring scan of the whole list text for every installed package.
-     *
-     * @param bypassApps when in bypass mode the meaning inverts: check what must NOT be proxied
-     * @param forceGoogleApps treat `com.google.*` as proxied, except the system WebView
-     */
-    open suspend fun resolveProxyList(
-        packageNames: Collection<String>,
-        proxyAppList: String,
-        bypassApps: Boolean,
-        forceGoogleApps: Boolean
-    ): Set<String> = withIO {
-        appList.fromProxyList(packageNames, proxyAppList, bypassApps, forceGoogleApps)
-    }
-
     // ---------- Persisted state ----------
 
     open fun loadPreferences() = PerAppProxyPreferences(
@@ -76,30 +64,31 @@ open class PerAppProxyRepository @Inject constructor(
         bypassMode = settings.bool(AppConfig.PREF_BYPASS_APPS, false)
     )
 
-    open suspend fun saveSelection(selection: Set<String>) =
-        settings.putStringSet(AppConfig.PREF_PER_APP_PROXY_SET, selection)
-
-    open suspend fun setPerAppProxyEnabled(enabled: Boolean) =
-        settings.putBool(AppConfig.PREF_PER_APP_PROXY, enabled)
-
-    open suspend fun setBypassMode(enabled: Boolean) = settings.putBool(AppConfig.PREF_BYPASS_APPS, enabled)
-
-    /**
-     * Raises the global restart flag for consumers outside the result chain (tile, boot receiver,
-     * running service).
-     */
-    open suspend fun notifyRestartService() = SettingsChangeManager.makeRestartService()
+    open suspend fun savePreferences(preferences: PerAppProxyPreferences) = withIO {
+        settings.putAll(
+            listOf(
+                SettingsEntry(
+                    AppConfig.PREF_PER_APP_PROXY_SET,
+                    JsonUtil.toJson(preferences.selected.toList()),
+                    SettingsStore.KIND_SET
+                ),
+                SettingsEntry(
+                    AppConfig.PREF_PER_APP_PROXY,
+                    preferences.perAppProxyEnabled.toString(),
+                    SettingsStore.KIND_BOOL
+                ),
+                SettingsEntry(AppConfig.PREF_BYPASS_APPS, preferences.bypassMode.toString(), SettingsStore.KIND_BOOL)
+            )
+        )
+        SettingsChangeManager.makeRestartService()
+    }
 
     // ---------- Recommended list ----------
 
-    /**
-     * Fetches the community package list.
-     * @return the list text, or an empty string when every source failed
-     */
-    open suspend fun fetchRecommendedList(): String = withIO {
+    open suspend fun fetchRecommendedList(): Set<String> = withIO {
         val url = AppConfig.ANDROID_PACKAGE_NAME_LIST_URL
         val direct = HttpUtil.getUrlContent(UrlContentRequest(url = url, timeout = TIMEOUT_MS))
-            ?.takeIf { it.isNotBlank() }
+            ?.let(::parseRecommendedPackages)?.takeIf { it.isNotEmpty() }
         val downloaded = direct ?: SettingsManager.getHttpPort().takeIf { it != 0 }?.let { httpPort ->
             HttpUtil.getUrlContent(
                 UrlContentRequest(
@@ -109,41 +98,32 @@ open class PerAppProxyRepository @Inject constructor(
                     proxyUsername = SettingsManager.getSocksUsername(),
                     proxyPassword = SettingsManager.getSocksPassword()
                 )
-            )?.takeIf { it.isNotBlank() }
+            )?.let(::parseRecommendedPackages)?.takeIf { it.isNotEmpty() }
         }
 
-        downloaded ?: runCatching { Utils.readTextFromAssets(app, BUNDLED_PROXY_LIST) }
+        downloaded ?: runCatching { parseRecommendedPackages(Utils.readTextFromAssets(app, BUNDLED_PROXY_LIST)) }
             .onFailure { LogUtil.e(AppConfig.TAG, "Failed to read bundled proxy list", it) }
-            .getOrNull()
-            .orEmpty()
+            .getOrDefault(emptySet())
     }
+
+    open fun recommendedSelection(
+        installed: Set<String>,
+        recommended: Set<String>,
+        bypassMode: Boolean
+    ): Set<String>? = resolveRecommendedSelection(installed, recommended, bypassMode)
 
     // ---------- Clipboard ----------
 
-    /** Reading the clipboard is a Binder round trip, so it never runs on the main thread. */
-    open suspend fun readClipboard(): String = withIO {
-        runCatching { Utils.getClipboard(app) }
-            .onFailure { LogUtil.e(AppConfig.TAG, "Failed to read clipboard", it) }
-            .getOrDefault("")
-    }
+    open suspend fun readClipboard(): String = withIO { Utils.getClipboard(app) }
 
-    /**
-     * Serialises the selection - the current mode on the first line, then one package per line,
-     * byte-compatible with the exports produced before the migration - and writes it out.
-     *
-     * @return `false` when the clipboard rejected the write
-     */
+    open suspend fun importSelection(
+        content: String,
+        installed: Set<String>,
+        bypassMode: Boolean
+    ): PerAppProxySelection? = withIO { decodeClipboardSelection(content, installed, bypassMode) }
+
     open suspend fun exportSelection(bypassMode: Boolean, selection: Set<String>): Boolean = withIO {
-        val payload = buildString {
-            append(bypassMode)
-            selection.forEach {
-                append(System.lineSeparator())
-                append(it)
-            }
-        }
-        runCatching { Utils.setClipboard(app, payload) }
-            .onFailure { LogUtil.e(AppConfig.TAG, "Failed to write clipboard", it) }
-            .isSuccess
+        Utils.trySetClipboard(app, encodeClipboardSelection(PerAppProxySelection(selection, bypassMode)))
     }
 
     private companion object {

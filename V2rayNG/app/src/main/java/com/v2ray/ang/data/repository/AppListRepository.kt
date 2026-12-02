@@ -105,33 +105,4 @@ open class AppListRepository @Inject constructor(
         current.toMutableSet().apply {
             packageNames.forEach { if (!add(it)) remove(it) }
         }
-
-    open fun fromProxyList(
-        packageNames: Collection<String>,
-        proxyAppList: String,
-        bypassApps: Boolean,
-        forceGoogleApps: Boolean
-    ): Set<String> = buildSet(packageNames.size) {
-        packageNames.forEach { packageName ->
-            val proxied = shouldProxy(packageName, proxyAppList, forceGoogleApps)
-            if (if (bypassApps) !proxied else proxied) add(packageName)
-        }
-    }
-
-    private fun shouldProxy(
-        packageName: String,
-        proxyAppList: String,
-        forceGoogleApps: Boolean
-    ): Boolean {
-        if (forceGoogleApps) {
-            if (packageName == GOOGLE_WEBVIEW_PACKAGE) return false
-            if (packageName.startsWith(GOOGLE_PACKAGE_PREFIX)) return true
-        }
-        return proxyAppList.contains(packageName)
-    }
-
-    private companion object {
-        const val GOOGLE_PACKAGE_PREFIX = "com.google"
-        const val GOOGLE_WEBVIEW_PACKAGE = "com.google.android.webview"
-    }
 }
