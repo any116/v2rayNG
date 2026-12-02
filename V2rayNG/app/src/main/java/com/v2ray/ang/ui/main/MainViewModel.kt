@@ -155,6 +155,8 @@ class MainViewModel @Inject constructor(
     private var currentTestId: String? = null
     private var batchTestId: String? = null
     private var batchGroupId: String? = null
+    private var batchStartJob: Job? = null
+    private var batchStopJob: Job? = null
 
     private var initialized = false
     private val groupsReady = CompletableDeferred<Unit>()
@@ -233,10 +235,10 @@ class MainViewModel @Inject constructor(
             MainAction.UpdateSubscriptions -> updateSubscriptions()
             MainAction.ExportAll -> exportAll()
             MainAction.ImportFromQrCode -> navigate(AppRoute.Scanner)
-            MainAction.ImportFromFile -> platform(MainEvent.PickConfigFile)
+            MainAction.ImportFromFile -> platform(MainEvent.PickConfigFile(state.selectedGroupId))
             MainAction.ImportFromClipboard -> launch(loading = true) { importBatchConfig(repo.readClipboard()) }
             is MainAction.ConfigFileSelected -> launch(loading = true) {
-                showImportResult(repo.importConfigFromUri(action.uri, state.selectedGroupId))
+                showImportResult(repo.importConfigFromUri(action.uri, action.groupId))
             }
             is MainAction.ImportBatchConfig -> launch(loading = true) { importBatchConfig(action.configText) }
             is MainAction.SelectGroup -> selectGroup(action.groupId)
@@ -566,11 +568,11 @@ class MainViewModel @Inject constructor(
     }
 
     private fun removeAllServers() = launch(loading = true) {
-        val groupId = state.selectedGroupId
-        val count = if (groupId.isEmpty() && state.searchQuery.isEmpty()) {
+        val scope = state
+        val count = if (scope.isUnfilteredAllGroups) {
             repo.removeAllServers()
         } else {
-            repo.removeServers(repo.guidsInScope(groupId, state.searchQuery))
+            repo.removeServers(repo.guidsInScope(scope.selectedGroupId, scope.searchQuery))
         }
         refreshSelection()
         toast(BaseText.of(R.string.title_del_config_count, count))
@@ -646,21 +648,24 @@ class MainViewModel @Inject constructor(
 
     private fun testAll(onlyTcp: Boolean) {
         val groupId = state.selectedGroupId
-        val previousId = batchTestId
+        val searchQuery = state.searchQuery
+        batchTestId?.let(::stopBatch)
+        val stopJob = batchStopJob
         val requestId = newRequestId()
         batchTestId = requestId
         batchGroupId = groupId
         setState { copy(isTesting = true, status = MainStatus.Testing) }
-        launch(onError = { releaseBatch(requestId) }) {
-            val targets = repo.guidsInScope(groupId, state.searchQuery)
+        batchStartJob = launch(onError = { releaseBatch(requestId) }) {
+            stopJob?.join()
+            val targets = repo.guidsInScope(groupId, searchQuery)
             if (targets.isEmpty()) {
                 releaseBatch(requestId)
                 return@launch
             }
-            if (previousId != null) repo.cancelBatchTest(previousId)
             repo.clearTestResults(targets)
+            if (batchTestId != requestId) return@launch
             // An explicit guid list is only needed when the visible set is narrower than the group.
-            val guids = if (state.searchQuery.isNotEmpty()) targets else emptyList()
+            val guids = if (searchQuery.isNotEmpty()) targets else emptyList()
             repo.startBatchTest(requestId, groupId, guids, onlyTcp)
         }
     }
@@ -671,10 +676,24 @@ class MainViewModel @Inject constructor(
     }
 
     private fun cancelTesting() {
-        val batchId = batchTestId
         currentTestId = null
-        releaseBatch(batchId)
-        launch(onError = {}) { batchId?.let { repo.cancelBatchTest(it) } }
+        val requestId = batchTestId ?: return
+        releaseBatch(requestId)
+        stopBatch(requestId)
+    }
+
+    private fun stopBatch(requestId: String) {
+        val startJob = batchStartJob
+        batchStartJob = null
+        startJob?.cancel()
+        val previousStop = batchStopJob
+        batchStopJob = launch(onError = {}) {
+            withContext(NonCancellable) {
+                previousStop?.join()
+                startJob?.join()
+                repo.cancelBatchTest(requestId)
+            }
+        }
     }
 
     private fun releaseBatch(requestId: String?): Boolean {
@@ -723,6 +742,9 @@ class MainViewModel @Inject constructor(
         currentTestId = null
         batchTestId = null
         batchGroupId = null
+        batchStartJob?.cancel()
+        batchStartJob = null
+        batchStopJob = null
         groupSelectionWriteJob?.cancel()
         groupSelectionWriteJob = null
         scrollPositionsWriteJob = null

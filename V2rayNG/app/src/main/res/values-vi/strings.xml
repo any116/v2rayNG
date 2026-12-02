@@ -41,7 +41,8 @@
     <string name="menu_item_import_config_manually_wireguard">Thêm [WireGuard]</string>
     <string name="menu_item_import_config_manually_hysteria2">Thêm [Hysteria2]</string>
     <string name="menu_item_import_config_manually_masque">Thêm [MASQUE]</string>
-    <string name="confirm_delete_visible_profiles">Bạn có chắc muốn xóa tất cả cấu hình đang hiển thị không?</string>
+    <string name="confirm_delete_all_profiles">Bạn có chắc muốn xóa tất cả cấu hình không?</string>
+    <string name="confirm_delete_scoped_profiles">Bạn có chắc muốn xóa tất cả cấu hình khớp với nhóm và bộ lọc tìm kiếm hiện tại không?</string>
     <string name="confirm_delete_duplicate_profiles">Bạn có chắc muốn xóa tất cả cấu hình trùng lặp đang hiển thị không?</string>
     <string name="confirm_delete_invalid_profiles">Vui lòng kiểm tra các cấu hình trước. Bạn có chắc muốn xóa tất cả cấu hình không hợp lệ đang hiển thị không?</string>
     <string name="confirm_delete_profile">Bạn có chắc muốn xóa cấu hình này không?</string>

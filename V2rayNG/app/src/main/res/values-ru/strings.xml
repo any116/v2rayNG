@@ -41,7 +41,8 @@
     <string name="menu_item_import_config_manually_wireguard">Добавить WireGuard</string>
     <string name="menu_item_import_config_manually_hysteria2">Добавить Hysteria2</string>
     <string name="menu_item_import_config_manually_masque">Добавить MASQUE</string>
-    <string name="confirm_delete_visible_profiles">Удалить все отображаемые профили?</string>
+    <string name="confirm_delete_all_profiles">Удалить все профили?</string>
+    <string name="confirm_delete_scoped_profiles">Удалить все профили, подходящие под текущие фильтры группы и поиска?</string>
     <string name="confirm_delete_duplicate_profiles">Удалить все отображаемые дубликаты профилей?</string>
     <string name="confirm_delete_invalid_profiles">Выполните проверку перед удалением! Удалить все отображаемые нерабочие профили?</string>
     <string name="confirm_delete_profile">Удалить этот профиль?</string>

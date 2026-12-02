@@ -67,8 +67,11 @@ fun MainScreen(
         drawerState.onDestinationResumed()
     }
     val dispatch = remember(viewModel) { viewModel::onAction }
+    var fileImportGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     val pickFile = LocalPlatformActions.current.rememberFilePicker { uri ->
-        if (uri != null) dispatch(MainAction.ConfigFileSelected(uri))
+        val groupId = fileImportGroupId
+        fileImportGroupId = null
+        if (uri != null && groupId != null) dispatch(MainAction.ConfigFileSelected(uri, groupId))
     }
     val search = rememberSearchFieldController(
         initialQuery = "",
@@ -107,13 +110,6 @@ fun MainScreen(
     var bottomBarHeight by remember { mutableIntStateOf(0) }
     val bottomPadding = with(LocalDensity.current) { bottomBarHeight.toDp() } + ListBottomGap
 
-    MainDialogs(
-        dialog = dialogs.current,
-        onDismiss = dialogs.dismiss,
-        onAction = dispatch,
-        onRequestRemove = dialogs.requestRemove
-    )
-
     MainPushDrawer(
         state = drawerState,
         gesturesEnabled = !search.isActive && dialogs.current == null,
@@ -148,8 +144,11 @@ fun MainScreen(
                         scrollStates.resolveAnchorIndex(event.requestId, event.index)
                         true
                     }
-                    MainEvent.PickConfigFile -> {
-                        pickFile("*/*")
+                    is MainEvent.PickConfigFile -> {
+                        if (fileImportGroupId == null) {
+                            fileImportGroupId = event.groupId
+                            pickFile("*/*")
+                        }
                         true
                     }
                     is MainEvent -> onPlatformEvent(event)
@@ -175,6 +174,13 @@ fun MainScreen(
             }
         ) { state, _ ->
             SideEffect { dialogs.confirmRemove = state.confirmRemove }
+            MainDialogs(
+                dialog = dialogs.current,
+                isUnfilteredAllGroups = state.isUnfilteredAllGroups,
+                onDismiss = dialogs.dismiss,
+                onAction = dispatch,
+                onRequestRemove = dialogs.requestRemove
+            )
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier

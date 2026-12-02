@@ -43,6 +43,7 @@ data class MainUiState(
     val searchQuery: String = ""
 ) : BaseUiState {
     val isFiltering: Boolean get() = searchQuery.isNotBlank()
+    internal val isUnfilteredAllGroups: Boolean get() = selectedGroupId.isEmpty() && searchQuery.isEmpty()
 }
 
 sealed interface MainAction : BaseAction {
@@ -70,7 +71,7 @@ sealed interface MainAction : BaseAction {
     data object ImportFromQrCode : MainAction
     data object ImportFromClipboard : MainAction
     data object ImportFromFile : MainAction
-    data class ConfigFileSelected(val uri: Uri) : MainAction
+    data class ConfigFileSelected(val uri: Uri, val groupId: String) : MainAction
     data class ImportBatchConfig(val configText: String) : MainAction
     data class SelectGroup(val groupId: String) : MainAction
     data class SelectServer(val guid: String) : MainAction
@@ -116,7 +117,7 @@ sealed interface MainEvent : BaseEvent.Platform {
         val requireVpnPermission: Boolean,
         val requireLocalNetwork: Boolean
     ) : MainEvent
-    data object PickConfigFile : MainEvent
+    data class PickConfigFile(val groupId: String) : MainEvent
     data class ShowQrCode(val bitmap: Bitmap) : MainEvent
     data class LocateProfile(val target: LocateTarget) : MainEvent
     data class ScrollToTop(val groupId: String) : MainEvent

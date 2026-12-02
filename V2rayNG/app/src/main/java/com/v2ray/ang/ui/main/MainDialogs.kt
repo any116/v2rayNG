@@ -26,13 +26,17 @@ sealed interface MainDialog {
 @Composable
 fun MainDialogs(
     dialog: MainDialog?,
+    isUnfilteredAllGroups: Boolean,
     onDismiss: () -> Unit,
     onAction: (MainAction) -> Unit,
     onRequestRemove: (ServerRowItem) -> Unit,
 ) = when (dialog) {
     null -> Unit
     MainDialog.DeleteAll -> DeleteConfirmDialog(
-        message = stringResource(R.string.confirm_delete_visible_profiles),
+        message = stringResource(
+            if (isUnfilteredAllGroups) R.string.confirm_delete_all_profiles
+            else R.string.confirm_delete_scoped_profiles
+        ),
         onConfirm = { onAction(MainAction.RemoveAllServers) },
         onDismiss = onDismiss,
     )
