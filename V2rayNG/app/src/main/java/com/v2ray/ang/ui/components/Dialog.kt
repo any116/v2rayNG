@@ -164,7 +164,7 @@ fun InputDialog(
         title = { Text(title) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(DialogGap)
             ) {
                 fields.forEach { field ->

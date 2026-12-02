@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -155,8 +156,11 @@ fun SettingsEditItem(
         modifier = modifier
     )
     if (showDialog) {
-        // A new opening seeds the committed value; restoration keeps text and directed selection.
-        val editState = rememberTextFieldState(value)
+        val editState = if (isPassword) {
+            remember { TextFieldState(value) }
+        } else {
+            rememberTextFieldState(value)
+        }
         val fields = remember(editState, title, isPassword, keyboardNumber) {
             listOf(
                 InputField(
@@ -176,9 +180,9 @@ fun SettingsEditItem(
             fields = fields,
             confirmText = stringResource(R.string.action_ok),
             dismissText = stringResource(R.string.action_cancel),
-            onConfirm = {
+            onConfirm = { (text) ->
                 showDialog = false
-                onValueChanged(editState.text.toString())
+                onValueChanged(text)
             },
             onDismiss = { showDialog = false }
         )

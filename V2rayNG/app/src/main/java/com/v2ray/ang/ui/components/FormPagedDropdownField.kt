@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -103,7 +104,7 @@ internal suspend fun debounceDropdownQuery(
     fun shouldPush() = text == currentQuery() && text != lastPushedQuery()
 
     if (!shouldPush()) return
-    delay(debounceMillis)
+    if (text.isNotEmpty()) delay(debounceMillis)
     if (shouldPush()) onQueryChange(text)
 }
 
@@ -136,8 +137,10 @@ internal class DropdownQueryState(initialText: String, initialQuery: String) {
         else -> text
     }
 
-    internal fun queryPushed(query: String) {
+    internal fun pushQuery(query: String, onQueryChange: (String) -> Unit) {
+        if (query == lastPushedQuery) return
         lastPushedQuery = query
+        onQueryChange(query)
     }
 
     fun pick(state: TextFieldState, text: String) {
@@ -150,30 +153,31 @@ internal class DropdownQueryState(initialText: String, initialQuery: String) {
         pickGeneration++
     }
 
-    fun dismiss(state: TextFieldState, resetQuery: Boolean) {
+    fun dismiss(state: TextFieldState, resetQuery: Boolean, onQueryChange: (String) -> Unit) {
         expanded = false
         lastObservedText = state.text.toString()
         if (resetQuery) {
             suppressedText = lastObservedText
             resetAtText = lastObservedText
+            pushQuery("", onQueryChange)
         }
     }
 
     companion object {
-        val Saver: Saver<DropdownQueryState, Any> = Saver(
+        fun saver(ownerQuery: String): Saver<DropdownQueryState, Any> = Saver(
             save = {
                 listOf(it.expanded, it.lastObservedText, it.lastPushedQuery, it.suppressedText, it.resetAtText)
             },
-            restore = { saved -> restoreState(saved) }
+            restore = { saved -> restoreState(saved, ownerQuery) }
         )
 
-        private fun restoreState(saved: Any): DropdownQueryState? {
+        private fun restoreState(saved: Any, ownerQuery: String): DropdownQueryState? {
             val values = saved as? List<*> ?: return null
             val expanded = values.getOrNull(0) as? Boolean ?: return null
             val lastObservedText = values.getOrNull(1) as? String ?: return null
             val suppressedText = values.getOrNull(3) as? String
             val resetAtText = values.getOrNull(4) as? String
-            return DropdownQueryState(lastObservedText, "").apply {
+            return DropdownQueryState(lastObservedText, ownerQuery).apply {
                 this.expanded = expanded
                 this.suppressedText = suppressedText
                 this.resetAtText = resetAtText
@@ -204,10 +208,7 @@ internal suspend fun observeDropdownQueries(
                 debounceMillis = debounceMillis,
                 currentQuery = { queries.queryFor(state.text.toString()) },
                 lastPushedQuery = { queries.lastPushedQuery },
-                onQueryChange = {
-                    queries.queryPushed(it)
-                    onQueryChange(it)
-                }
+                onQueryChange = { queries.pushQuery(it, onQueryChange) }
             )
         }
 }
@@ -259,7 +260,8 @@ fun FormPagedDropdownField(
     resetQueryOnDismiss: Boolean = true,
     debounceMillis: Long = QueryDebounceMillis
 ) {
-    val queries = rememberSaveable(state, saver = DropdownQueryState.Saver) {
+    val saver = remember(query) { DropdownQueryState.saver(query) }
+    val queries = rememberSaveable(state, saver = saver) {
         DropdownQueryState(state.text.toString(), query)
     }
     var anchorRect by remember { mutableStateOf<IntRect?>(null) }
@@ -276,7 +278,7 @@ fun FormPagedDropdownField(
     }
 
     val dismissDropdown: () -> Unit = {
-        queries.dismiss(state, resetQueryOnDismiss)
+        queries.dismiss(state, resetQueryOnDismiss, currentOnQueryChange)
     }
 
     LaunchedEffect(state, queries, debounceMillis) {
@@ -448,7 +450,16 @@ private fun PagedDropdownPopup(
                     .padding(vertical = FieldVerticalPad)
             ) {
                 val refresh = items.loadState.refresh
+                val append = items.loadState.append
                 when {
+                    refresh is LoadState.Error -> {
+                        PagedDropdownRetry(R.string.form_dropdown_load_failed, items::retry)
+                    }
+
+                    items.itemCount == 0 && append is LoadState.Error -> {
+                        PagedDropdownRetry(R.string.form_dropdown_load_more_failed, items::retry)
+                    }
+
                     items.itemCount == 0 && refresh is LoadState.Loading -> {
                         Box(
                             modifier = Modifier
@@ -501,8 +512,12 @@ private fun PagedDropdownPopup(
                                     onClick = { onPick(option.value) }
                                 )
                             }
-                            if (items.loadState.append is LoadState.Loading) {
-                                item {
+                            if (append is LoadState.Error) {
+                                item(key = "append-error", contentType = "append-error") {
+                                    PagedDropdownRetry(R.string.form_dropdown_load_more_failed, items::retry)
+                                }
+                            } else if (append is LoadState.Loading) {
+                                item(key = "append-loading", contentType = "append-loading") {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -523,6 +538,15 @@ private fun PagedDropdownPopup(
             }
         }
     }
+}
+
+@Composable
+private fun PagedDropdownRetry(@StringRes messageRes: Int, onRetry: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(messageRes), color = MaterialTheme.colorScheme.error) },
+        trailingIcon = { Text(stringResource(R.string.action_retry), color = MaterialTheme.colorScheme.primary) },
+        onClick = onRetry
+    )
 }
 
 /** Use Popup's live anchor bounds so scrolling during IME resize cannot leave a stale position. */

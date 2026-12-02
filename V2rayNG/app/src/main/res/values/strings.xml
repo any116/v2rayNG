@@ -465,6 +465,8 @@
     <string name="tasker_default_profile">Default</string>
     <string name="toast_tasker_select_profile">Select a profile first</string>
     <string name="form_searchable_label">%1$s (searchable)</string>
+    <string name="form_dropdown_load_failed">Unable to load entries</string>
+    <string name="form_dropdown_load_more_failed">Unable to load more entries</string>
     <string name="msg_no_result">No matching entries</string>
     <string name="toast_sub_chain_same_profile">Entry and exit proxy cannot be the same profile</string>
     <string name="toast_sub_chain_profile_missing">Profile not found: %s</string>

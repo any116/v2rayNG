@@ -244,7 +244,7 @@ class FormPagedDropdownQueryTest {
         val originalPushes = observe(field, queries)
         edit(field, "draft")
         runCurrent()
-        queries.dismiss(field, resetQuery = false)
+        queries.dismiss(field, resetQuery = false, onQueryChange = {})
         val restored = restore(field, queries)
         val pushed = observe(restored.first, restored.second)
 
@@ -279,38 +279,57 @@ class FormPagedDropdownQueryTest {
     fun resetOnDismissClearsOnlyTheQueryAndKeepsTheFieldText() = runTest {
         val field = TextFieldState("selected node")
         val queries = DropdownQueryState(field.text.toString(), "filter")
-        val pushed = observe(field, queries)
+        val originalPushes = observe(field, queries)
+        queries.dismiss(field, resetQuery = true, onQueryChange = originalPushes::add)
+        val restored = restore(field, queries, ownerQuery = "filter")
+        val restoredPushes = observe(restored.first, restored.second)
 
-        queries.dismiss(field, resetQuery = true)
-        Snapshot.sendApplyNotifications()
+        assertEquals(listOf(""), originalPushes)
+        assertEquals(listOf(""), restoredPushes)
+        assertEquals("selected node", restored.first.text.toString())
+        assertFalse(restored.second.expanded)
+    }
+
+    @Test
+    fun dismissCancelsPendingTypingAndResetsTheQueryImmediately() = runTest {
+        val field = TextFieldState("selected node")
+        val queries = DropdownQueryState(field.text.toString(), "filter")
+        val pushed = observe(field, queries)
+        edit(field, "pending")
         runCurrent()
+
+        queries.dismiss(field, resetQuery = true, onQueryChange = pushed::add)
+        assertEquals(listOf(""), pushed)
+
         advanceTimeBy(250)
         runCurrent()
 
         assertEquals(listOf(""), pushed)
-        assertEquals("selected node", field.text.toString())
+        assertEquals("pending", field.text.toString())
         assertFalse(queries.expanded)
     }
 
     @Test
     fun malformedSavedQueryMetadataIsRejectedWithoutThrowing() {
-        assertNull(DropdownQueryState.Saver.restore(listOf(true)))
+        assertNull(DropdownQueryState.saver("").restore(listOf(true)))
     }
 
     private fun restore(
         field: TextFieldState,
-        queries: DropdownQueryState
+        queries: DropdownQueryState,
+        ownerQuery: String = ""
     ): Pair<TextFieldState, DropdownQueryState> {
         val scope = object : SaverScope {
             override fun canBeSaved(value: Any): Boolean = true
         }
+        val querySaver = DropdownQueryState.saver(ownerQuery)
         val savedFields = checkNotNull(with(InputFieldStatesSaver) { scope.save(listOf(field)) })
-        val savedQueries = checkNotNull(with(DropdownQueryState.Saver) { scope.save(queries) })
+        val savedQueries = checkNotNull(with(querySaver) { scope.save(queries) })
         return checkNotNull(InputFieldStatesSaver.restore(savedFields)).single() to
-            checkNotNull(DropdownQueryState.Saver.restore(savedQueries))
+            checkNotNull(querySaver.restore(savedQueries))
     }
 
-    private fun TestScope.observe(field: TextFieldState, queries: DropdownQueryState): List<String> {
+    private fun TestScope.observe(field: TextFieldState, queries: DropdownQueryState): MutableList<String> {
         val pushed = mutableListOf<String>()
         backgroundScope.launch {
             observeDropdownQueries(field, queries, 250L, pushed::add)

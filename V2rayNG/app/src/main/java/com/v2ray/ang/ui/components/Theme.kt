@@ -23,6 +23,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -178,8 +179,9 @@ object ThemeManager {
  */
 @Composable
 fun resolveDarkTheme(): Boolean {
-    val mode by ThemeManager.mode.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
+    if (LocalInspectionMode.current) return systemDark
+    val mode by ThemeManager.mode.collectAsStateWithLifecycle()
     return when (mode) {
         AppThemeMode.Light -> false
         AppThemeMode.Dark -> true
@@ -199,7 +201,18 @@ fun AppTheme(
     configureSystemBars: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val dynamicColor by ThemeManager.dynamicColorEnabled.collectAsStateWithLifecycle()
+    val inspectionMode = LocalInspectionMode.current
+    val dynamicColor = !inspectionMode && ThemeManager.dynamicColorEnabled.collectAsStateWithLifecycle().value
+    AppThemeContent(darkTheme, dynamicColor, configureSystemBars && !inspectionMode, content)
+}
+
+@Composable
+private fun AppThemeContent(
+    darkTheme: Boolean,
+    dynamicColor: Boolean,
+    configureSystemBars: Boolean,
+    content: @Composable () -> Unit
+) {
     val context = LocalContext.current
     val useDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme = remember(useDynamicColor, darkTheme, context) {
@@ -235,7 +248,7 @@ fun AppTheme(
             motionScheme = MotionScheme.expressive()
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                AppSnackbarBridge(controller = snackbarController)
+                if (!LocalInspectionMode.current) AppSnackbarBridge(controller = snackbarController)
                 content()
                 AppSnackbarHost(hostState = snackbarController.hostState)
             }
