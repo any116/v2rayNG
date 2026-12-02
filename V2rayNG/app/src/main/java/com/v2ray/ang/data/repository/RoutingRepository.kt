@@ -47,9 +47,7 @@ open class RoutingRepository @Inject constructor(
 
     // ----- Rule loading with id deduplication -----
 
-    open suspend fun loadRulesets(): List<RulesetItem> = runIO(emptyList()) { repairedRulesets() }
-
-    open suspend fun loadRuleRows(): List<RoutingRuleRow> = runIO(emptyList()) {
+    open suspend fun loadRuleRows(): List<RoutingRuleRow> = withIO {
         repairedRulesets().toRuleRows()
     }
 
@@ -117,32 +115,36 @@ open class RoutingRepository @Inject constructor(
         true
     }
 
-    open suspend fun saveOrder(list: List<RulesetItem>) = runIO(Unit) {
-        routingDao.saveOrder(list.map { it.id })
+    open suspend fun setRuleEnabled(ruleId: String, enabled: Boolean): Boolean = withIO {
+        routingDao.setEnabled(ruleId, enabled) == 1
+    }
+
+    open suspend fun saveOrder(ids: List<String>) = withIO {
+        routingDao.saveOrder(ids)
     }
 
     // ----- Domain strategy -----
 
-    open suspend fun getDomainStrategy(): String = runIO("") {
+    open suspend fun getDomainStrategy(): String = withIO {
         settings.string(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY).orEmpty()
     }
 
-    open suspend fun setDomainStrategy(value: String) = runIO(Unit) {
+    open suspend fun setDomainStrategy(value: String) = withIO {
         settings.putString(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY, value)
     }
 
     // ----- Preset / import / export -----
 
-    open suspend fun importPresets(type: RoutingType): Boolean = runIO(false) {
-        SettingsManager.resetRoutingRulesetsFromPresets(app, type)
+    open suspend fun importPresets(type: RoutingType, onlyIfEmpty: Boolean): Boolean = withIO {
+        SettingsManager.resetRoutingRulesetsFromPresets(app, type, onlyIfEmpty)
     }
 
     /**
      * Clipboard and scanner imports share this entry point so HTTP(S) URLs behave the same as JSON.
      * Fetch before resetting any rules; retry through the local proxy when direct access fails.
      */
-    open suspend fun importRulesets(text: String?): Boolean = runIO(false) {
-        val input = text?.trim()?.takeIf { it.isNotEmpty() } ?: return@runIO false
+    open suspend fun importRulesets(text: String?, onlyIfEmpty: Boolean): Boolean = withIO {
+        val input = text?.trim()?.takeIf { it.isNotEmpty() } ?: return@withIO false
         val url = input.toHttpUrlOrNull()
         val content = if (url == null) {
             input
@@ -158,11 +160,11 @@ open class RoutingRepository @Inject constructor(
                         proxyPassword = SettingsManager.getSocksPassword()
                     )
                 )?.takeIf { it.isNotBlank() }
-            } ?: return@runIO false
+            } ?: return@withIO false
         }
         // Blocking HTTP calls may finish after the importing screen has been closed.
         currentCoroutineContext().ensureActive()
-        SettingsManager.resetRoutingRulesets(content)
+        SettingsManager.resetRoutingRulesets(content, onlyIfEmpty)
     }
 
     open suspend fun readClipboard(): String = runIO("") { Utils.getClipboard(app) }

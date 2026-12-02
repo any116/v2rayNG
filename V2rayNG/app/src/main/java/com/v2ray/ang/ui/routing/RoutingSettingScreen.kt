@@ -83,11 +83,13 @@ fun RoutingSettingScreen(
             RoutingSettingTopBar(isLoading = isLoading, onAction = onAction)
         }
     ) { state, _ ->
+        val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
         RoutingRuleList(
             rules = state.rules,
             domainStrategies = domainStrategies,
             selectedStrategy = state.domainStrategy.ifEmpty { domainStrategies.firstOrNull().orEmpty() },
             onAction = onAction,
+            enabled = state.isReady && !isLoading
         )
         RoutingDialogs(dialog = dialogs.current, onAction = onAction, onDismiss = dialogs.dismiss)
     }
@@ -107,14 +109,14 @@ private fun RoutingSettingTopBar(
         modifier = modifier,
         isLoading = isLoading,
         actions = {
-            IconButton(onClick = { onAction(RoutingAction.AddRule) }) {
+            IconButton(onClick = { onAction(RoutingAction.AddRule) }, enabled = !isLoading) {
                 Icon(
                     painter = painterResource(R.drawable.ic_add_24dp),
                     contentDescription = stringResource(R.string.acc_add_rule),
                 )
             }
             Box {
-                IconButton(onClick = { showMenu = true }) {
+                IconButton(onClick = { showMenu = true }, enabled = !isLoading) {
                     Icon(
                         painter = painterResource(R.drawable.ic_more_vert_24dp),
                         contentDescription = stringResource(R.string.acc_more),
@@ -128,6 +130,7 @@ private fun RoutingSettingTopBar(
                     RoutingMenuAction.entries.forEach { menuAction ->
                         DropdownMenuItem(
                             text = { Text(stringResource(menuAction.labelRes)) },
+                            enabled = !isLoading,
                             onClick = {
                                 showMenu = false
                                 onAction(
@@ -158,7 +161,10 @@ private fun RoutingDialogs(
             title = stringResource(R.string.routing_settings_import_predefined_rulesets),
             options = RoutingPreset.entries,
             optionText = { preset -> stringResource(preset.labelRes) },
-            onSelected = { preset -> onAction(RoutingAction.PresetSelected(preset.type)) },
+            onSelected = { preset ->
+                onDismiss()
+                onAction(RoutingAction.PresetSelected(preset.type))
+            },
             onDismiss = onDismiss,
         )
         is RoutingDialog.ConfirmImport -> ConfirmDialog(

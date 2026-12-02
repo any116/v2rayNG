@@ -40,7 +40,10 @@ interface RoutingDao {
     suspend fun upsertAll(rules: List<RulesetItem>)
 
     @Query("UPDATE routing_rules SET sortOrder = :sortOrder WHERE id = :id")
-    suspend fun setSortOrder(id: String, sortOrder: Long)
+    suspend fun setSortOrder(id: String, sortOrder: Long): Int
+
+    @Query("UPDATE routing_rules SET enabled = :enabled WHERE id = :id")
+    suspend fun setEnabled(id: String, enabled: Boolean): Int
 
     @Query("DELETE FROM routing_rules WHERE id = :id")
     suspend fun delete(id: String)
@@ -55,12 +58,15 @@ interface RoutingDao {
 
     @Transaction
     suspend fun saveOrder(ids: List<String>) {
-        ids.forEachIndexed { index, id -> setSortOrder(id, (index + 1) * ProfileItem.SORT_STEP) }
+        ids.forEachIndexed { index, id ->
+            check(setSortOrder(id, (index + 1) * ProfileItem.SORT_STEP) == 1)
+        }
     }
 
     /** Replaces unlocked rules and appends imports without overwriting retained rules. */
     @Transaction
-    suspend fun replaceAll(rules: List<RulesetItem>) {
+    suspend fun replaceAll(rules: List<RulesetItem>, onlyIfEmpty: Boolean): Boolean {
+        if (onlyIfEmpty && count() != 0) return false
         deleteUnlocked()
         val base = maxSortOrder()
         val usedIds = allIds().toMutableSet()
@@ -77,5 +83,6 @@ interface RoutingDao {
                 rule.copy(id = id, sortOrder = base + (index + 1) * ProfileItem.SORT_STEP)
             }
         )
+        return true
     }
 }

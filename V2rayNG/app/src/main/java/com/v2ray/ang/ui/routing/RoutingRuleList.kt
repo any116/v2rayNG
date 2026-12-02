@@ -66,7 +66,8 @@ fun RoutingRuleList(
     domainStrategies: StringOptions,
     selectedStrategy: String,
     onAction: (RoutingAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
@@ -96,6 +97,7 @@ fun RoutingRuleList(
                 values = domainStrategies,
                 selectedValue = selectedStrategy,
                 onSelected = { value -> onAction(RoutingAction.SelectDomainStrategy(value)) },
+                enabled = enabled
             )
         }
         item(key = KEY_RULE_TITLE) {
@@ -110,12 +112,13 @@ fun RoutingRuleList(
             key = { it.id },
             contentType = { CONTENT_TYPE_RULE },
         ) { rule ->
-            ReorderableItem(reorderableState, key = rule.id) { isDragging ->
+            ReorderableItem(reorderableState, key = rule.id, enabled = enabled) { isDragging ->
                 ReorderableListItem(scope = this, isDragging = isDragging) {
                     RoutingRuleRowItem(
                         rule = rule,
                         callbacks = callbacks,
                         switchColors = switchColors,
+                        enabled = enabled
                     )
                 }
                 ItemDivider()
@@ -129,6 +132,7 @@ private fun RoutingRuleRowItem(
     rule: RoutingRuleRow,
     callbacks: RoutingRowCallbacks,
     switchColors: SwitchColors,
+    enabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -181,7 +185,7 @@ private fun RoutingRuleRowItem(
             horizontalAlignment = Alignment.End,
             modifier = Modifier.padding(start = RowActionGap),
         ) {
-            IconButton(onClick = { callbacks.edit(rule.id) }) {
+            IconButton(onClick = { callbacks.edit(rule.id) }, enabled = enabled) {
                 Icon(
                     painter = painterResource(R.drawable.ic_edit_24dp),
                     contentDescription = stringResource(R.string.acc_edit),
@@ -190,7 +194,8 @@ private fun RoutingRuleRowItem(
             Spacer(modifier = Modifier.height(RowInnerGap))
             Switch(
                 checked = rule.enabled,
-                onCheckedChange = { enabled -> callbacks.toggle(rule.id, enabled) },
+                onCheckedChange = { checked -> callbacks.toggle(rule.id, checked) },
+                enabled = enabled,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .scale(0.8f),

@@ -26,6 +26,10 @@ import com.v2ray.ang.enums.VpnInterfaceAddressConfig
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
@@ -63,9 +67,9 @@ object SettingsManager {
      * bootstrap and again at the head of the core startup sequence.
      */
     suspend fun ensureRoutingRulesets(context: Context) {
-        if (routingDao.all().isNotEmpty()) return
+        if (routingDao.count() != 0) return
         val presets = getPresetRoutingRulesets(context) ?: return
-        routingDao.replaceAll(presets)
+        routingDao.replaceAll(presets, onlyIfEmpty = true)
     }
 
     private fun getPresetRoutingRulesets(
@@ -77,24 +81,24 @@ object SettingsManager {
         return JsonUtil.fromJsonSafe(assets, Array<RulesetItem>::class.java)?.toList()
     }
 
-    suspend fun resetRoutingRulesetsFromPresets(context: Context, type: RoutingType): Boolean {
+    suspend fun resetRoutingRulesetsFromPresets(
+        context: Context,
+        type: RoutingType,
+        onlyIfEmpty: Boolean
+    ): Boolean {
         val presets = getPresetRoutingRulesets(context, type) ?: return false
-        routingDao.replaceAll(presets)
-        return true
+        return applyRoutingImport(presets, onlyIfEmpty)
     }
 
-    suspend fun resetRoutingRulesets(content: String?): Boolean {
-        if (content.isNullOrEmpty()) return false
-        return try {
-            val rulesetList = JsonUtil.fromJsonSafe(content, Array<RulesetItem>::class.java)?.toList()
-            if (rulesetList.isNullOrEmpty()) return false
-            // replaceAll keeps locked rules, matching the previous resetRoutingRulesetsCommon.
-            routingDao.replaceAll(rulesetList)
-            true
-        } catch (e: Exception) {
-            LogUtil.e(ANG_PACKAGE, "Failed to reset routing rulesets", e)
-            false
-        }
+    suspend fun resetRoutingRulesets(content: String, onlyIfEmpty: Boolean): Boolean {
+        val rules = JsonUtil.fromJsonSafe(content, Array<RulesetItem>::class.java)?.toList()
+        if (rules.isNullOrEmpty()) return false
+        return applyRoutingImport(rules, onlyIfEmpty)
+    }
+
+    private suspend fun applyRoutingImport(rules: List<RulesetItem>, onlyIfEmpty: Boolean): Boolean {
+        currentCoroutineContext().ensureActive()
+        return withContext(NonCancellable) { routingDao.replaceAll(rules, onlyIfEmpty) }
     }
 
     suspend fun getRoutingRuleset(id: String?): RulesetItem? {

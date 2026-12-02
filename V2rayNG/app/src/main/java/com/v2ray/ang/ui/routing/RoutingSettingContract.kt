@@ -12,6 +12,7 @@ import com.v2ray.ang.ui.base.BaseUiState
 data class RoutingUiState(
     val domainStrategy: String = "",
     val rules: List<RoutingRuleRow> = emptyList(),
+    val isReady: Boolean = false
 ) : BaseUiState
 
 sealed interface RoutingDialog {
