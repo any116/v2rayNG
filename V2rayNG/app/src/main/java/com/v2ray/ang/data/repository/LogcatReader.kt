@@ -26,7 +26,9 @@ internal suspend fun readLogcatProcess(
         try {
             val child = startProcess(command)
             process = child
-            continuation.invokeOnCancellation { runCatching { child.destroy() } }
+            continuation.invokeOnCancellation {
+                val _ = runCatching { child.destroy() }
+            }
             val buffer = LogcatBuffer()
             child.inputStream.reader(Charsets.UTF_8).use { reader ->
                 readLogcatLines(reader, buffer) {
@@ -40,10 +42,11 @@ internal suspend fun readLogcatProcess(
             continuation.resumeWithException(e)
         } finally {
             process?.let { child ->
-                runCatching { child.destroy() }
-                runCatching { child.inputStream.close() }
-                runCatching { child.errorStream.close() }
-                runCatching { child.outputStream.close() }
+                // Clean up each resource even if another close failed.
+                val _ = runCatching { child.destroy() }
+                val _ = runCatching { child.inputStream.close() }
+                val _ = runCatching { child.errorStream.close() }
+                val _ = runCatching { child.outputStream.close() }
             }
         }
     }

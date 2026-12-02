@@ -262,6 +262,8 @@ dependencies {
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
+    // Hilt's javac processor inherits ksp and needs to read metadata from the current Kotlin compiler.
+    ksp(libs.kotlin.metadata.jvm)
     implementation(libs.hilt.work)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     ksp(libs.androidx.hilt.compiler)

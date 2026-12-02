@@ -158,7 +158,9 @@ private fun SearchInputField(
     placeholder: String?
 ) {
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+    LaunchedEffect(Unit) {
+        val _ = runCatching { focusRequester.requestFocus() }
+    }
     val clearSearch: () -> Unit = { state.clearText() }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(

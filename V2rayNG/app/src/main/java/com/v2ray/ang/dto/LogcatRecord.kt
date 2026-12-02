@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 
 /** Parsed when the logd snapshot is bounded so later retention checks need not decode the raw line again. */
 @Immutable
+@ConsistentCopyVisibility
 data class LogcatEntry internal constructor(
     val raw: String,
     val timestampMillis: Long,

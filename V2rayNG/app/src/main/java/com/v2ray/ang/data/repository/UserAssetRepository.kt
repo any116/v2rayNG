@@ -265,7 +265,7 @@ open class UserAssetRepository @Inject constructor(
         return try {
             block(staged)
         } finally {
-            runCatching { staged.delete() }
+            val _ = runCatching { staged.delete() }
         }
     }
 

@@ -6,6 +6,7 @@ import com.v2ray.ang.data.entities.SettingsEntry
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -108,7 +109,15 @@ class SettingsStore @Inject constructor(
     fun observe(scope: CoroutineScope): Job = scope.launch(io) {
         db.invalidationTracker.createFlow(TABLE, emitInitialState = false)
             .conflate()
-            .collect { runCatching { refresh() } }
+            .collect {
+                try {
+                    refresh()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // refresh() already logged the failure; retry on the next invalidation.
+                }
+            }
     }
 
     /**

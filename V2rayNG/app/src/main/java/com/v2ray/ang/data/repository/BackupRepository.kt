@@ -26,6 +26,7 @@ import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.ZipUtil
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -164,11 +165,11 @@ open class BackupRepository @Inject constructor(
      * Asks the core service to shut down and then kills every sibling process owned by the same
      * UID (:daemon, :bg, :tasks).
      */
-    private fun stopSiblingProcesses() {
+    private suspend fun stopSiblingProcesses() {
         LauncherManager.stopService(app)
         MessageHelper.sendMsg2Service(app, AppConfig.MSG_STATE_STOP, "")
 
-        runCatching { Thread.sleep(SERVICE_STOP_GRACE_MS) }
+        delay(SERVICE_STOP_GRACE_MS)
 
         val am = app.getSystemService(ActivityManager::class.java) ?: return
         val selfPid = android.os.Process.myPid()

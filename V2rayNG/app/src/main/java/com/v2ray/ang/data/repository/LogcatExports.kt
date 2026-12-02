@@ -22,25 +22,29 @@ internal class LogcatExports(cacheDir: File) {
             prune(now, keep = file)
             return file
         } catch (e: Exception) {
-            runCatching { file.delete() }
+            deleteBestEffort(file)
             throw e
         }
     }
 
     fun prune(now: Long, keep: File? = null) {
-        runCatching {
+        val _ = runCatching {
             val (expired, retained) = ownedFiles()
                 .sortedByDescending { it.lastModified() }
                 .partition { file -> file != keep && now - file.lastModified() >= LOGCAT_EXPORT_RETENTION_MS }
-            expired.forEach { runCatching { it.delete() } }
+            expired.forEach(::deleteBestEffort)
             retained.filter { it != keep }
                 .drop(LOGCAT_MAX_EXPORTS - if (keep == null) 0 else 1)
-                .forEach { runCatching { it.delete() } }
+                .forEach(::deleteBestEffort)
         }
     }
 
     fun clear() {
-        ownedFiles().forEach { runCatching { it.delete() } }
+        ownedFiles().forEach(::deleteBestEffort)
+    }
+
+    private fun deleteBestEffort(file: File) {
+        val _ = runCatching { file.delete() }
     }
 
     private fun ownedFiles(): List<File> = runCatching {

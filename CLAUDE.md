@@ -42,7 +42,7 @@ bash compile-hevtun.sh   # 构建 hev-socks5-tunnel（需要 NDK_HOME）→ libs
 ## SDK / 版本
 
 - `compileSdk 37.1`、`targetSdk 37`、`minSdk 24`、JVM 17（`coreLibraryDesugaring` 已开启）
-- Kotlin 2.4.21、AGP 9.5.2、KSP 2.3.14
+- Kotlin 2.5.0、AGP 9.5.3、KSP 2.3.15
 - `versionCode 746` / `versionName 2.3.6`（`app/build.gradle.kts`）
 - 渠道维度 `distribution`：`fdroid`（`applicationIdSuffix .fdroid`）与 `playstore`
 - `generateLocaleConfig = true`，`localeFilters` = en / zh-rCN / zh-rTW / vi / ru / fa / ar / bn / bqi-rIR
@@ -58,7 +58,7 @@ bash compile-hevtun.sh   # 构建 hev-socks5-tunnel（需要 NDK_HOME）→ libs
 
 | 依赖 | 版本 | 说明 |
 | --- | --- | --- |
-| Compose BOM | `2026.11.01` | foundation / ui / tooling 都由 BOM 定版 |
+| Compose BOM | `2026.12.00` | foundation / ui / tooling 都由 BOM 定版 |
 | Material3 | `1.5.0` | |
 | Room 3 | `3.0.3` | `androidx.room3:room3-runtime/compiler/paging/testing`，KSP only |
 | SQLite driver | `sqlite-bundled` `2.7.1` | `BundledSQLiteDriver`；单测用 `sqlite-bundled-jvm` |

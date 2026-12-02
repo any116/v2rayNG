@@ -182,7 +182,8 @@ object HttpUtil {
                 applyEmbeddedBasicAuthHeader(requestUrl, requestBuilder)
                 for ((key, value) in headersMap) {
                     LogUtil.d(AppConfig.TAG, "Adding custom header: $key")
-                    runCatching { requestBuilder.header(key, value) }
+                    // Keep the request usable when a custom header is malformed.
+                    val _ = runCatching { requestBuilder.header(key, value) }
                 }
             }
 

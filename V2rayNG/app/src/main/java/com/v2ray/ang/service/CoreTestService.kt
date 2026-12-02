@@ -302,7 +302,9 @@ class CoreTestService : Service() {
                         // cancelled so the UI does not stay in "testing".
                         LogUtil.e(AppConfig.TAG, "CoreTestService: finalizing ${unit.requestId} failed", e)
                         if (claimTerminal(unit.requestId)) {
-                            runCatching { sendCanceled(unit.requestId) }
+                            runCatching { sendCanceled(unit.requestId) }.onFailure {
+                                LogUtil.e(AppConfig.TAG, "Failed to report cancel of ${unit.requestId}", it)
+                            }
                         }
                     } finally {
                         releaseFinalize(unit.requestId)

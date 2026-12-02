@@ -357,6 +357,7 @@ internal fun ServerForm.validationErrors(errors: Map<ServerField, Int>): Map<Ser
     errors.mapValues { (field, message) -> ServerFieldError(message, field.get(this)) }
 
 @Immutable
+@ConsistentCopyVisibility
 data class ServerCertificateInputs internal constructor(
     private val fieldValues: Map<ServerField, String>,
     private val masqueWarpEnabled: Boolean

@@ -163,7 +163,7 @@ class DialerNativeService : IDialerService {
         debug("BrowserDialer: stopping ${poolState()} controlUrl=$controlUrl")
 
         controlSockets.toTypedArray().forEach { socket ->
-            runCatching { socket.close(1000, "stopped") }
+            val _ = runCatching { socket.close(1000, "stopped") }
         }
         controlSockets.clear()
 

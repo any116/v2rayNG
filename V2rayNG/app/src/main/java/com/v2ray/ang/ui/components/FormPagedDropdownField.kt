@@ -71,6 +71,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import com.v2ray.ang.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
@@ -287,7 +288,9 @@ fun FormPagedDropdownField(
 
     // Each row owns this list state, so a new query must always start at the first result.
     LaunchedEffect(query) {
-        runCatching { listState.scrollToItem(0) }
+        runCatching { listState.scrollToItem(0) }.onFailure {
+            if (it is CancellationException) throw it
+        }
     }
 
     ExposedDropdownMenuBox(

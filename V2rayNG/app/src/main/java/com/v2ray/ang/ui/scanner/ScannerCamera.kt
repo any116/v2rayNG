@@ -182,7 +182,7 @@ private fun ScannerCameraBinding(
         var cameraState: LiveData<CameraState>? = null
         var disposed = false
         val stateObserver = Observer<CameraState> { state ->
-            val error = state?.error
+            val error = state.error
             if (!disposed && error != null && error.type == CameraState.ErrorType.CRITICAL) {
                 LogUtil.e(AppConfig.TAG, "CameraX error ${error.code}")
                 dispatch(ScannerAction.CameraFailed(session))
@@ -256,6 +256,7 @@ private fun ScannerCameraBinding(
             cameraState?.removeObserver(stateObserver)
             imageAnalysis.clearAnalyzer()
             runCatching { cameraProvider?.unbind(preview, imageAnalysis) }
+                .onFailure { LogUtil.w(AppConfig.TAG, "Failed to unbind scanner camera", it) }
             analysisExecutor.shutdown()
             cameraControl.value = null
             surfaceRequest = null

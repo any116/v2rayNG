@@ -123,7 +123,9 @@ fun AppBackHandler(enabled: Boolean = true, onBack: () -> Boolean) {
     val currentOnBack by rememberUpdatedState(onBack)
 
     // Compose both handlers unconditionally so changing the preference cannot reorder callbacks.
-    BackHandler(enabled = enabled && !predictive, onBack = { currentOnBack() })
+    BackHandler(enabled = enabled && !predictive) {
+        val _ = currentOnBack()
+    }
     PredictiveBackHandler(enabled = enabled && predictive) { events ->
         state?.onBackStarted()
         var committed = false

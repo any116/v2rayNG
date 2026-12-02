@@ -1,7 +1,7 @@
 # Compose 规范 · 目录、命名与结构
 
-适用环境：Compose BOM `2026.11.01`，Material3 `1.5.0`，
-Kotlin `2.4.21` + `org.jetbrains.kotlin.plugin.compose`。
+适用环境：Compose BOM `2026.12.00`，Material3 `1.5.0`，
+Kotlin `2.5.0` + `org.jetbrains.kotlin.plugin.compose`。
 
 ## 1. 目录
 

@@ -141,7 +141,9 @@ internal object ConfigImportParser {
                 source
             }
         } catch (e: Exception) {
-            runCatching { source.close() }
+            runCatching { source.close() }.onFailure { closeError ->
+                if (closeError !== e) e.addSuppressed(closeError)
+            }
             throw e
         }
         try {
@@ -169,7 +171,9 @@ internal object ConfigImportParser {
                 pushback.buffered(), schemes, checkActive
             )
         } catch (e: Exception) {
-            runCatching { reader.close() }
+            runCatching { reader.close() }.onFailure { closeError ->
+                if (closeError !== e) e.addSuppressed(closeError)
+            }
             throw e
         }
     }

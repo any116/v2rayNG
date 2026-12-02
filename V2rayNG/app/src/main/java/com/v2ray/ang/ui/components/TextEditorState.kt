@@ -49,7 +49,9 @@ internal class TextEditorState private constructor(
      */
     fun alignTo(keys: Set<String>) {
         fields.keys.retainAll(keys)
-        keys.forEach { key -> fields.getOrPut(key) { TextFieldState() } }
+        keys.forEach { key ->
+            if (key !in fields) fields[key] = TextFieldState()
+        }
     }
 
     /**
@@ -61,7 +63,9 @@ internal class TextEditorState private constructor(
      */
     fun reconcileKeys(defaults: Map<String, String>): Boolean {
         val complete = defaults.keys.all(fields::containsKey)
-        defaults.forEach { (key, text) -> fields.getOrPut(key) { TextFieldState(text) } }
+        defaults.forEach { (key, text) ->
+            if (key !in fields) fields[key] = TextFieldState(text)
+        }
         fields.keys.retainAll(defaults.keys)
         return complete
     }

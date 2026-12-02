@@ -467,6 +467,8 @@ object CoreServiceManager {
                 if (!replied) {
                     runCatching {
                         MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCELED, requestId)
+                    }.onFailure {
+                        LogUtil.w(AppConfig.TAG, "Failed to report delay cancellation for $requestId", it)
                     }
                 }
             }

@@ -53,10 +53,10 @@ internal object RealPingExecutionLimiter {
             System.getProperty("java.io.tmpdir").orEmpty().ifEmpty { "." },
             "v2rayng",
         ).apply {
-            runCatching { mkdirs() }
+            val _ = runCatching { mkdirs() }
         }
         File(parent, "realping_custom.lock").apply {
-            runCatching { createNewFile() }
+            val _ = runCatching { createNewFile() }
         }
     }
 
