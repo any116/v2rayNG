@@ -143,11 +143,19 @@ internal class ServerEditorState private constructor(
                 val fieldState = restoreTextField(pair.getOrNull(1)) ?: return null
                 restored[field] = fieldState
             }
-            // Drafts saved before XDRIVE Extra was added have no entry for that optional field.
-            if (ServerField.entries.any { it != ServerField.XDRIVE_EXTRA && it !in restored }) return null
+            // New optional fields must not discard an older restored draft.
+            val optionalFields = setOf(
+                ServerField.XDRIVE_EXTRA,
+                ServerField.MULTIPLEX_MODE,
+                ServerField.MULTIPLEX_CONCURRENCY,
+                ServerField.MULTIPLEX_XUDP_CONCURRENCY,
+                ServerField.MULTIPLEX_UDP443
+            )
+            if (ServerField.entries.any { it !in optionalFields && it !in restored }) return null
 
             val rawContent = restoreTextField(values.getOrNull(1)) ?: return null
-            val fields = ServerField.entries.associateWith { restored[it] ?: TextFieldState() }
+            val defaults = ServerForm()
+            val fields = ServerField.entries.associateWith { restored[it] ?: TextFieldState(it.get(defaults)) }
             val membersPayload = values.getOrNull(4) as? List<*> ?: return null
             val members = mutableListOf<ServerChainMemberState>()
             for (entry in membersPayload) {

@@ -12,6 +12,7 @@ import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.dao.SubscriptionDao
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.ServerEditData
 import com.v2ray.ang.dto.SubscriptionOption
@@ -23,6 +24,7 @@ import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.CertificateFingerprintManager
 import com.v2ray.ang.ui.components.DropdownOption
+import com.v2ray.ang.util.MultiplexPolicy
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -46,7 +48,7 @@ open class ServerRepository @Inject constructor(
         val configType = stored?.configType ?: fallbackType
         val isSelected = guid.isNotEmpty() && guid == profileDao.selectedGuid()
 
-        when (configType) {
+        val data = when (configType) {
             EConfigType.CUSTOM, EConfigType.CUSTOM_OUTBOUND -> ServerEditData(
                 profile = stored,
                 isSelected = isSelected,
@@ -61,6 +63,14 @@ open class ServerRepository @Inject constructor(
 
             else -> ServerEditData(profile = stored, isSelected = isSelected)
         }
+        return@withIO data.copy(
+            multiplexDefaultEnabled = settings.bool(AppConfig.PREF_MUX_ENABLED, false),
+            multiplexDefaults = ProfileMultiplex(
+                MultiplexPolicy.legacyConcurrency(settings.string(AppConfig.PREF_MUX_CONCURRENCY)),
+                MultiplexPolicy.legacyConcurrency(settings.string(AppConfig.PREF_MUX_XUDP_CONCURRENCY)),
+                settings.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject") ?: "reject"
+            )
+        )
     }
 
     open suspend fun isSelectedServer(guid: String): Boolean = withIO {

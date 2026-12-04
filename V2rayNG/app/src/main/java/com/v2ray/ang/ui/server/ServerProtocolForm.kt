@@ -48,6 +48,7 @@ private fun EConfigType.spec(): ProtocolSpec = when (this) {
 internal fun ProtocolForm(
     configType: EConfigType,
     editor: ServerEditorState,
+    serverOptions: ServerOptions,
     fieldErrors: Map<ServerField, Int>,
     isFetchingCert: Boolean,
     onFetchCertificate: () -> Unit,
@@ -81,6 +82,7 @@ internal fun ProtocolForm(
         if (spec.showStreamSecurity) {
             StreamSecurityFields(configType, editor, fieldErrors, isFetchingCert, options, onFetchCertificate)
         }
+        ServerMultiplexFields(configType, editor, serverOptions, fieldErrors)
     }
 }
 

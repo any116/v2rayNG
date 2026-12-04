@@ -43,6 +43,8 @@ data class ProfileItem(
     var password: String? = null,
     var method: String? = null,
     var flow: String? = null,
+    /** Native per-node Multiplex; null keeps the existing app default behavior. */
+    var multiplex: ProfileMultiplex? = null,
     var username: String? = null,
 
     var network: String? = null,

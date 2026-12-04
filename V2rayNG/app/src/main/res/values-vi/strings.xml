@@ -201,6 +201,30 @@
     <string name="title_pref_auto_sort_after_test">Tự động sắp xếp sau khi kiểm tra</string>
     <string name="summary_pref_auto_sort_after_test">Kết quả kiểm tra có thể không chính xác;</string>
 
+    <string name="title_multiplex_defaults">Mặc định Multiplex</string>
+    <string name="title_multiplex_default_enabled">Bật Multiplex theo mặc định</string>
+    <string name="summary_multiplex_defaults">Thiết lập mặc định cho các nút VLESS và VMess. Có thể ghi đè trong trình chỉnh sửa từng nút. XHTTP không kế thừa các thiết lập này; XDRIVE luôn yêu cầu Multiplex.</string>
+    <string name="server_mux_initial_defaults">Mặc định ban đầu: nút mới dùng thiết lập của ứng dụng, Multiplex trong ứng dụng bị tắt. Giá trị tùy chỉnh ban đầu: TCP %1$d, XUDP %2$d, UDP/443: %3$s.</string>
+    <string name="server_mux_inherited_off">Kết quả kế thừa hiện tại: tắt (kết nối ra thông thường).</string>
+    <string name="server_mux_inherited_pools">Kết quả kế thừa hiện tại: TCP %1$d, XUDP %2$d, UDP/443: %3$s.</string>
+    <string name="server_mux_flow_help">Multiplex nguyên bản có thể dùng với VLESS Vision; Flow không tắt nhóm TCP. Vision vẫn yêu cầu giao thức truyền tải và lớp bảo mật tương thích cùng sự hỗ trợ của máy chủ. XDRIVE không hỗ trợ Flow.</string>
+    <string name="server_mux_title">Multiplex</string>
+    <string name="server_mux_mode">Chế độ Multiplex</string>
+    <string name="server_mux_default">Dùng mặc định của ứng dụng</string>
+    <string name="server_mux_off">Tắt</string>
+    <string name="server_mux_custom">Tùy chỉnh</string>
+    <string name="server_mux_tcp">Số luồng đồng thời trong nhóm TCP (0–1024)</string>
+    <string name="server_mux_xudp">Số luồng đồng thời trong nhóm XUDP (0–1024)</string>
+    <string name="server_mux_udp443">Xử lý UDP/443 trong Multiplex</string>
+    <string name="server_mux_reject">Từ chối UDP/443</string>
+    <string name="server_mux_allow">Cho phép UDP/443</string>
+    <string name="server_mux_skip">Không dùng Multiplex cho UDP/443</string>
+    <string name="server_mux_help">0 tắt nhóm tương ứng; cả hai bằng 0 sẽ dùng kết nối ra thông thường. UDP vẫn có thể dùng nhóm TCP khi nhóm XUDP bị tắt. Thiết lập tùy chỉnh ghi đè mặc định của ứng dụng. Multiplex cần được máy chủ hỗ trợ.</string>
+    <string name="server_mux_xdrive">XDRIVE yêu cầu Multiplex và không thể tắt. Số luồng TCP đồng thời tối thiểu là 128; nhóm XUDP nếu được bật cũng dùng tối thiểu 128. UDP/443 không thể bỏ qua Multiplex.</string>
+    <string name="server_mux_xhttp">XHTTP dùng XMUX riêng. Mặc định Multiplex của ứng dụng không được áp dụng ở đây. Multiplex tùy chỉnh thêm một lớp ghép kênh và có thể làm giảm hiệu suất.</string>
+    <string name="server_mux_concurrency_error">Nhập số nguyên từ 0 đến 1024. 0 tắt nhóm này.</string>
+    <string name="server_mux_udp443_error">Chọn từ chối, cho phép hoặc bỏ qua. XDRIVE không hỗ trợ bỏ qua.</string>
+
     <string name="title_mux_settings">Cài đặt Mux</string>
     <string name="title_pref_mux_enabled">Bật Mux</string>
     <string name="summary_pref_mux_enabled">Nhanh hơn nhưng có thể làm kết nối không ổn định.\nTùy chỉnh cách xử lý TCP, UDP và QUIC bên dưới.</string>

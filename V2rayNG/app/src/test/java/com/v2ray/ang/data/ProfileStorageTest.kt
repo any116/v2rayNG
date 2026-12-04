@@ -2,6 +2,7 @@ package com.v2ray.ang.data
 
 import com.v2ray.ang.data.entities.ProfileMetadataItem
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.data.entities.ProfilePayloadItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
@@ -14,6 +15,16 @@ import org.junit.jupiter.api.Test
 import java.lang.reflect.Modifier
 
 internal class ProfileStorageTest {
+
+    @Test
+    fun multiplexOverrideRoundTripsAndReturningToDefaultsClearsTheOldPayload() {
+        val original = profile("multiplex").copy(multiplex = ProfileMultiplex(16, 0, "skip"))
+        val payload = original.toPayloadItem()
+        assertEquals(original.multiplex, original.toMetadataItem().merge(payload).multiplex)
+        val inherited = original.copy(multiplex = null)
+        val cleared = inherited.toPayloadItem(previousContent = payload.content)
+        assertNull(inherited.toMetadataItem().merge(cleared).multiplex)
+    }
 
     @Test
     fun payloadRoundTripKeepsProtocolFieldsAndUsesMetadataAsTheListSource() {

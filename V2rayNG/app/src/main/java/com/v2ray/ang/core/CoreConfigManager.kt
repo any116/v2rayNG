@@ -488,7 +488,7 @@ object CoreConfigManager {
         v2rayConfig.policy = null
         v2rayConfig.outbounds
             .filter { it.streamSettings?.network != NetworkType.XDRIVE.type }
-            .forEach { outbound -> outbound.mux = null }
+            .forEach { outbound -> outbound.settings?.multiplex = null }
     }
 
     /**
@@ -670,8 +670,7 @@ object CoreConfigManager {
                     protocol = "dns",
                     tag = "dns-out",
                     settings = null,
-                    streamSettings = null,
-                    mux = null
+                    streamSettings = null
                 )
             )
         }
@@ -703,8 +702,7 @@ object CoreConfigManager {
                     protocol = "dns",
                     tag = "dns-out",
                     settings = null,
-                    streamSettings = null,
-                    mux = null
+                    streamSettings = null
                 )
             )
         }

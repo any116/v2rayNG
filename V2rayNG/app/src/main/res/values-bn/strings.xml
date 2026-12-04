@@ -201,6 +201,30 @@
     <string name="title_pref_auto_sort_after_test">পরীক্ষার পর স্বয়ংক্রিয়ভাবে সাজান</string>
     <string name="summary_pref_auto_sort_after_test">পরীক্ষার ফল সঠিক নাও হতে পারে;</string>
 
+    <string name="title_multiplex_defaults">Multiplex-এর ডিফল্ট সেটিংস</string>
+    <string name="title_multiplex_default_enabled">ডিফল্টভাবে Multiplex চালু করুন</string>
+    <string name="summary_multiplex_defaults">VLESS ও VMess নোডের ডিফল্ট সেটিংস। প্রতিটি নোডের সম্পাদনা পাতায় এগুলো বদলানো যাবে। XHTTP এই ডিফল্ট সেটিংস ব্যবহার করে না; XDRIVE-এর জন্য সবসময় Multiplex প্রয়োজন।</string>
+    <string name="server_mux_initial_defaults">প্রাথমিক ডিফল্ট: নতুন নোড অ্যাপের সেটিংস ব্যবহার করে এবং অ্যাপে Multiplex বন্ধ থাকে। কাস্টম মোডের প্রাথমিক মান: TCP %1$d, XUDP %2$d, UDP/443: %3$s।</string>
+    <string name="server_mux_inherited_off">বর্তমান উত্তরাধিকারসূত্রে পাওয়া ফল: বন্ধ (সাধারণ আউটবাউন্ড সংযোগ)।</string>
+    <string name="server_mux_inherited_pools">বর্তমান উত্তরাধিকারসূত্রে পাওয়া ফল: TCP %1$d, XUDP %2$d, UDP/443: %3$s।</string>
+    <string name="server_mux_flow_help">নেটিভ Multiplex VLESS Vision-এর সঙ্গে ব্যবহার করা যায়; Flow TCP পুল বন্ধ করে না। Vision-এর জন্য সামঞ্জস্যপূর্ণ পরিবহন ও নিরাপত্তা স্তর এবং সার্ভারের সমর্থন এখনও প্রয়োজন। XDRIVE Flow সমর্থন করে না।</string>
+    <string name="server_mux_title">Multiplex</string>
+    <string name="server_mux_mode">Multiplex মোড</string>
+    <string name="server_mux_default">অ্যাপের ডিফল্ট সেটিংস ব্যবহার করুন</string>
+    <string name="server_mux_off">বন্ধ</string>
+    <string name="server_mux_custom">কাস্টম</string>
+    <string name="server_mux_tcp">TCP পুলে সমসাময়িক স্ট্রিমের সংখ্যা (0–1024)</string>
+    <string name="server_mux_xudp">XUDP পুলে সমসাময়িক স্ট্রিমের সংখ্যা (0–1024)</string>
+    <string name="server_mux_udp443">Multiplex-এ UDP/443 পরিচালনা</string>
+    <string name="server_mux_reject">UDP/443 প্রত্যাখ্যান করুন</string>
+    <string name="server_mux_allow">UDP/443 অনুমোদন করুন</string>
+    <string name="server_mux_skip">UDP/443-এর জন্য Multiplex এড়িয়ে যান</string>
+    <string name="server_mux_help">0 সংশ্লিষ্ট পুল বন্ধ করে; উভয় মান 0 হলে সাধারণ আউটবাউন্ড সংযোগ ব্যবহৃত হয়। XUDP পুল বন্ধ থাকলেও UDP ট্রাফিক TCP পুল ব্যবহার করতে পারে। কাস্টম সেটিংস অ্যাপের ডিফল্ট সেটিংসের পরিবর্তে ব্যবহৃত হয়। Multiplex-এর জন্য সার্ভারের সমর্থন প্রয়োজন।</string>
+    <string name="server_mux_xdrive">XDRIVE-এর জন্য Multiplex প্রয়োজন এবং এটি বন্ধ করা যায় না। TCP-এর সমসাময়িক স্ট্রিমের সংখ্যা অন্তত 128; XUDP পুলের মান শূন্য না হলে সেটিও অন্তত 128 ব্যবহার করে। UDP/443 Multiplex এড়িয়ে যেতে পারে না।</string>
+    <string name="server_mux_xhttp">XHTTP নিজস্ব XMUX ব্যবহার করে। এখানে অ্যাপের Multiplex ডিফল্ট সেটিংস প্রযোজ্য নয়। কাস্টম Multiplex অতিরিক্ত একটি স্তর যোগ করে এবং কর্মক্ষমতা কমাতে পারে।</string>
+    <string name="server_mux_concurrency_error">0 থেকে 1024-এর মধ্যে একটি পূর্ণসংখ্যা লিখুন। 0 এই পুল বন্ধ করে।</string>
+    <string name="server_mux_udp443_error">প্রত্যাখ্যান, অনুমোদন বা এড়িয়ে যাওয়া বেছে নিন। XDRIVE এড়িয়ে যাওয়া সমর্থন করে না।</string>
+
     <string name="title_mux_settings">Mux সেটিংস</string>
     <string name="title_pref_mux_enabled">Mux সক্রিয় করুন</string>
     <string name="summary_pref_mux_enabled">দ্রুত, তবে এটি অস্থিতিশীল সংযোগ সৃষ্টি করতে পারে\nTCP, UDP এবং QUIC পরিচালনা কাস্টমাইজ করুন</string>

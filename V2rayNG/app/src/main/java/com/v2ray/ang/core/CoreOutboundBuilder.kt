@@ -4,9 +4,10 @@ import android.util.Base64
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.dto.V2rayConfig.OutboundBean
 import com.v2ray.ang.data.Prefs
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.entities.ProfileMultiplex
+import com.v2ray.ang.dto.V2rayConfig.OutboundBean
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
@@ -14,6 +15,7 @@ import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.MultiplexPolicy
 import com.v2ray.ang.util.RootCertificateManager
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.util.XdriveConfigValidator
@@ -48,65 +50,17 @@ object CoreOutboundBuilder {
             LogUtil.w(AppConfig.TAG, "Skipping XDRIVE profile with invalid Extra")
             return null
         }
-        val ret = updateOutboundWithGlobalSettings(outbound)
-        if (!ret) return null
+        outbound.settings?.multiplex = MultiplexPolicy.resolve(
+            profileItem,
+            Prefs.bool(AppConfig.PREF_MUX_ENABLED, false),
+            ProfileMultiplex(
+                MultiplexPolicy.legacyConcurrency(Prefs.string(AppConfig.PREF_MUX_CONCURRENCY)),
+                MultiplexPolicy.legacyConcurrency(Prefs.string(AppConfig.PREF_MUX_XUDP_CONCURRENCY)),
+                Prefs.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject") ?: "reject"
+            )
+        )
         return outbound
     }
-
-    /** Applies global outbound options (mux, protocol-specific tweaks, etc.). */
-    private fun updateOutboundWithGlobalSettings(outbound: OutboundBean): Boolean {
-        try {
-            if (outbound.streamSettings?.network == NetworkType.XDRIVE.type) {
-                val mux = outbound.mux ?: OutboundBean.MuxBean(enabled = true).also { outbound.mux = it }
-                mux.enabled = true
-                mux.concurrency = muxPreference(AppConfig.PREF_MUX_CONCURRENCY).coerceAtLeast(0)
-                mux.xudpConcurrency = muxPreference(AppConfig.PREF_MUX_XUDP_CONCURRENCY).coerceAtLeast(0)
-                mux.xudpProxyUDP443 = when (Prefs.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject")) {
-                    "allow", "reject" -> Prefs.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject")
-                    else -> "reject"
-                }
-                return true
-            }
-
-            var muxEnabled = Prefs.bool(AppConfig.PREF_MUX_ENABLED, false)
-            val protocol = outbound.protocol
-            if (protocol.equals(EConfigType.SHADOWSOCKS.name, true)
-                || protocol.equals(EConfigType.SOCKS.name, true)
-                || protocol.equals(EConfigType.HTTP.name, true)
-                || protocol.equals(EConfigType.TROJAN.name, true)
-                || protocol.equals(EConfigType.WIREGUARD.name, true)
-                || protocol.equals(EConfigType.HYSTERIA2.name, true)
-                || protocol.equals(EConfigType.HYSTERIA.name, true)
-                || protocol.equals(EConfigType.MASQUE.name, true)
-            ) {
-                muxEnabled = false
-            } else if (outbound.streamSettings?.network == NetworkType.XHTTP.type) {
-                muxEnabled = false
-            }
-
-            if (muxEnabled) {
-                outbound.mux?.enabled = true
-                outbound.mux?.concurrency = muxPreference(AppConfig.PREF_MUX_CONCURRENCY)
-                outbound.mux?.xudpConcurrency = muxPreference(AppConfig.PREF_MUX_XUDP_CONCURRENCY)
-                outbound.mux?.xudpProxyUDP443 = Prefs.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject")
-                if (protocol.equals(EConfigType.VLESS.name, true) && outbound.settings?.flow?.isNotEmpty() == true) {
-                    outbound.mux?.concurrency = -1
-                }
-            } else {
-                outbound.mux?.enabled = false
-                outbound.mux?.concurrency = -1
-            }
-
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to update outbound with global settings", e)
-            return false
-        }
-        return true
-    }
-
-    private fun muxPreference(key: String): Int =
-        Prefs.string(key)?.toIntOrNull()?.takeIf { it in AppConfig.MUX_CONCURRENCY_RANGE }
-            ?: AppConfig.MUX_CONCURRENCY_DEFAULT
 
     private fun isUsableXdriveProfile(profileItem: ProfileItem): Boolean {
         if (profileItem.configType != EConfigType.VLESS) return false

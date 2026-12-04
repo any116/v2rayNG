@@ -201,6 +201,30 @@
     <string name="title_pref_auto_sort_after_test">مرتب‌سازی خودکار بعد از پینگ گرفتن</string>
     <string name="summary_pref_auto_sort_after_test">نتایج آزمایش ممکن است کاملاً دقیق نباشند.</string>
 
+    <string name="title_multiplex_defaults">پیش‌فرض‌های Multiplex</string>
+    <string name="title_multiplex_default_enabled">فعال‌سازی پیش‌فرض Multiplex</string>
+    <string name="summary_multiplex_defaults">تنظیمات پیش‌فرض گره‌های VLESS و VMess. در ویرایشگر هر گره می‌توان آن‌ها را بازنویسی کرد. XHTTP این پیش‌فرض‌ها را به ارث نمی‌برد؛ XDRIVE همیشه به Multiplex نیاز دارد.</string>
+    <string name="server_mux_initial_defaults">پیش‌فرض اولیه: گره‌های جدید از تنظیمات برنامه استفاده می‌کنند و Multiplex در برنامه خاموش است. مقادیر اولیهٔ حالت سفارشی: TCP %1$d، XUDP %2$d، UDP/443: %3$s.</string>
+    <string name="server_mux_inherited_off">نتیجهٔ فعلی تنظیمات ارث‌برده: خاموش (اتصال‌های خروجی معمولی).</string>
+    <string name="server_mux_inherited_pools">نتیجهٔ فعلی تنظیمات ارث‌برده: TCP %1$d، XUDP %2$d، UDP/443: %3$s.</string>
+    <string name="server_mux_flow_help">Multiplex بومی با VLESS Vision قابل استفاده است؛ Flow مخزن TCP را غیرفعال نمی‌کند. Vision همچنان به لایهٔ انتقال و امنیت سازگار و پشتیبانی سرور نیاز دارد. XDRIVE از Flow پشتیبانی نمی‌کند.</string>
+    <string name="server_mux_title">Multiplex</string>
+    <string name="server_mux_mode">حالت Multiplex</string>
+    <string name="server_mux_default">استفاده از پیش‌فرض‌های برنامه</string>
+    <string name="server_mux_off">خاموش</string>
+    <string name="server_mux_custom">سفارشی</string>
+    <string name="server_mux_tcp">هم‌زمانی مخزن TCP ‏(0–1024)</string>
+    <string name="server_mux_xudp">هم‌زمانی مخزن XUDP ‏(0–1024)</string>
+    <string name="server_mux_udp443">نحوهٔ پردازش UDP/443 در Multiplex</string>
+    <string name="server_mux_reject">رد کردن UDP/443</string>
+    <string name="server_mux_allow">اجازه به UDP/443</string>
+    <string name="server_mux_skip">عبور UDP/443 بدون Multiplex</string>
+    <string name="server_mux_help">0 مخزن مربوط را غیرفعال می‌کند؛ اگر هر دو مقدار 0 باشند، از اتصال‌های خروجی معمولی استفاده می‌شود. با خاموش بودن مخزن XUDP، ترافیک UDP همچنان می‌تواند از مخزن TCP استفاده کند. تنظیمات سفارشی جایگزین پیش‌فرض‌های برنامه می‌شوند. Multiplex به پشتیبانی سرور نیاز دارد.</string>
+    <string name="server_mux_xdrive">XDRIVE به Multiplex نیاز دارد و نمی‌توان آن را خاموش کرد. هم‌زمانی TCP حداقل 128 است؛ مخزن XUDP با مقدار غیرصفر نیز حداقل از 128 استفاده می‌کند. UDP/443 نمی‌تواند از Multiplex عبور نکند.</string>
+    <string name="server_mux_xhttp">XHTTP از XMUX مستقل استفاده می‌کند. پیش‌فرض‌های Multiplex برنامه اینجا اعمال نمی‌شوند. Multiplex سفارشی یک لایهٔ دیگر اضافه می‌کند و ممکن است کارایی را کاهش دهد.</string>
+    <string name="server_mux_concurrency_error">یک عدد صحیح از 0 تا 1024 وارد کنید. 0 این مخزن را غیرفعال می‌کند.</string>
+    <string name="server_mux_udp443_error">رد کردن، اجازه دادن یا عبور بدون Multiplex را انتخاب کنید. XDRIVE از عبور بدون Multiplex پشتیبانی نمی‌کند.</string>
+
     <string name="title_mux_settings">تنظیمات Mux</string>
     <string name="title_pref_mux_enabled">فعال کردن Mux</string>
     <string name="summary_pref_mux_enabled">سریع‌تر است، اما ممکن است اتصال را ناپایدار کند.\nدر ادامه می‌توانید نحوهٔ پردازش TCP، UDP و QUIC را تنظیم کنید.</string>

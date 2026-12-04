@@ -16,7 +16,7 @@ internal object ProfilePayloadCodec {
     private val knownFields = setOf(
         "guid", "sortOrder", "groupSortOrder", "dedupeKey", "configVersion", "configType",
         "subscriptionId", "addedTime", "remarks", "description", "server", "serverPort",
-        "password", "method", "flow", "username", "network", "headerType", "host", "path",
+        "password", "method", "flow", "multiplex", "username", "network", "headerType", "host", "path",
         "seed", "kcpMtu", "kcpTti", "quicSecurity", "quicKey", "mode", "serviceName",
         "authority", "xhttpMode", "xhttpExtra", "masqueHeaders", "masqueWarp", "masqueWarpPrivateKey",
         "masqueWarpPublicKey", "masqueWarpAddress", "remoteFolder", "service", "secrets",

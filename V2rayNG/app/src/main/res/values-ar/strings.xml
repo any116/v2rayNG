@@ -201,6 +201,30 @@
     <string name="title_pref_auto_sort_after_test">الفرز تلقائياً بعد الاختبار</string>
     <string name="summary_pref_auto_sort_after_test">قد لا تكون نتائج الاختبار دقيقة؛</string>
 
+    <string name="title_multiplex_defaults">إعدادات Multiplex الافتراضية</string>
+    <string name="title_multiplex_default_enabled">تمكين Multiplex افتراضيًا</string>
+    <string name="summary_multiplex_defaults">الإعدادات الافتراضية لعقد VLESS وVMess. يمكن تجاوزها في محرر كل عقدة. لا يرث XHTTP هذه الإعدادات؛ ويتطلب XDRIVE استخدام Multiplex دائمًا.</string>
+    <string name="server_mux_initial_defaults">الإعدادات الأولية: ترث العقد الجديدة إعدادات التطبيق، ويكون Multiplex معطّلًا فيه افتراضيًا. القيم الأولية للوضع المخصص: TCP %1$d، XUDP %2$d، UDP/443: %3$s.</string>
+    <string name="server_mux_inherited_off">نتيجة الإعدادات الموروثة حاليًا: إيقاف (اتصالات صادرة عادية).</string>
+    <string name="server_mux_inherited_pools">نتيجة الإعدادات الموروثة حاليًا: TCP %1$d، XUDP %2$d، UDP/443: %3$s.</string>
+    <string name="server_mux_flow_help">يمكن استخدام Multiplex الأصلي مع VLESS Vision؛ ولا يعطّل Flow مجموعة TCP. لا يزال Vision يتطلب طبقتي نقل وأمان متوافقتين ودعم الخادم. لا يدعم XDRIVE استخدام Flow.</string>
+    <string name="server_mux_title">Multiplex</string>
+    <string name="server_mux_mode">وضع Multiplex</string>
+    <string name="server_mux_default">استخدام إعدادات التطبيق الافتراضية</string>
+    <string name="server_mux_off">إيقاف</string>
+    <string name="server_mux_custom">مخصص</string>
+    <string name="server_mux_tcp">عدد التدفقات المتزامنة في مجموعة TCP ‏(0–1024)</string>
+    <string name="server_mux_xudp">عدد التدفقات المتزامنة في مجموعة XUDP ‏(0–1024)</string>
+    <string name="server_mux_udp443">معالجة UDP/443 في Multiplex</string>
+    <string name="server_mux_reject">رفض UDP/443</string>
+    <string name="server_mux_allow">السماح بـ UDP/443</string>
+    <string name="server_mux_skip">تمرير UDP/443 دون Multiplex</string>
+    <string name="server_mux_help">تعطّل القيمة 0 المجموعة المقابلة؛ وإذا كانت القيمتان 0 تُستخدم اتصالات صادرة عادية. يمكن لـ UDP استخدام مجموعة TCP عند تعطيل مجموعة XUDP. تتجاوز الإعدادات المخصصة إعدادات التطبيق الافتراضية. يتطلب Multiplex دعم الخادم.</string>
+    <string name="server_mux_xdrive">يتطلب XDRIVE استخدام Multiplex ولا يمكن تعطيله. الحد الأدنى لتزامن TCP هو 128؛ وتستخدم مجموعة XUDP أيضًا 128 على الأقل إذا كانت قيمتها غير صفرية. لا يمكن تمرير UDP/443 دون Multiplex.</string>
+    <string name="server_mux_xhttp">يستخدم XHTTP آلية XMUX الخاصة به. لا تُطبّق إعدادات Multiplex الافتراضية للتطبيق هنا. يضيف Multiplex المخصص طبقة أخرى وقد يقلل الأداء.</string>
+    <string name="server_mux_concurrency_error">أدخل عددًا صحيحًا من 0 إلى 1024. تعطّل القيمة 0 هذه المجموعة.</string>
+    <string name="server_mux_udp443_error">اختر الرفض أو السماح أو التجاوز. لا يدعم XDRIVE التجاوز.</string>
+
     <string name="title_mux_settings">إعدادات Mux</string>
     <string name="title_pref_mux_enabled">تمكين Mux</string>
     <string name="summary_pref_mux_enabled">أسرع، لكن قد يتسبب في اتصال غير مستقر\nتخصيص كيفية التعامل مع TCP و UDP و QUIC أدناه</string>

@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.data.repository.ServerRepository
 import com.v2ray.ang.dto.ServerEditData
 import com.v2ray.ang.enums.EConfigType
@@ -44,6 +45,27 @@ class ServerEditSnapshotTest {
     fun tearDown() {
         store.clear()
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun loadedAppDefaultsReachEditorOptionsWithoutChangingNodeInheritance() = runTest(dispatcher) {
+        val defaults = ProfileMultiplex(16, 0, "allow")
+        val repo = FakeRepository(dispatcher).apply {
+            loadBlock = {
+                ServerEditData(
+                    profile = profile(),
+                    multiplexDefaultEnabled = true,
+                    multiplexDefaults = defaults
+                )
+            }
+        }
+        val vm = viewModel(repo)
+        runCurrent()
+
+        assertTrue(vm.uiState.value.options.multiplexDefaultEnabled)
+        assertEquals(defaults, vm.uiState.value.options.multiplexDefaults)
+        assertEquals("default", vm.uiState.value.initialForm?.multiplexMode)
+        assertEquals("8", vm.uiState.value.initialForm?.multiplexConcurrency)
     }
 
     @Test

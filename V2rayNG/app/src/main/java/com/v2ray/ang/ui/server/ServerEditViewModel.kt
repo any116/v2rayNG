@@ -131,10 +131,11 @@ class ServerEditViewModel @Inject constructor(
         val configType = data.profile?.configType ?: state.configType
         initialProfile = data.profile ?: ProfileItem.create(configType)
 
-        val options = when (configType) {
-            EConfigType.POLICYGROUP -> ServerOptions(subscriptions = data.subscriptions)
-            else -> ServerOptions()
-        }
+        val options = ServerOptions(
+            subscriptions = if (configType == EConfigType.POLICYGROUP) data.subscriptions else emptyList(),
+            multiplexDefaultEnabled = data.multiplexDefaultEnabled,
+            multiplexDefaults = data.multiplexDefaults
+        )
         val form = if (data.profile == null) {
             ServerForm(streamSecurity = if (configType == EConfigType.MASQUE) AppConfig.TLS else "")
         } else {

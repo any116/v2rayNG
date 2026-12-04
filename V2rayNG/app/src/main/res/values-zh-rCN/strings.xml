@@ -202,6 +202,30 @@
     <string name="title_pref_auto_sort_after_test">测试后自动排序</string>
     <string name="summary_pref_auto_sort_after_test">测试结果可能不准确</string>
 
+    <string name="title_multiplex_defaults">Multiplex 默认设置</string>
+    <string name="title_multiplex_default_enabled">默认启用 Multiplex</string>
+    <string name="summary_multiplex_defaults">适用于 VLESS 和 VMess 节点的默认设置，可在各节点编辑页单独覆盖。XHTTP 不继承这些默认设置；XDRIVE 始终需要 Multiplex。</string>
+    <string name="server_mux_initial_defaults">初始默认：新节点继承应用设置，应用默认关闭 Multiplex。自定义预设：TCP %1$d、XUDP %2$d、UDP/443：%3$s。</string>
+    <string name="server_mux_inherited_off">当前继承结果：关闭（使用普通出站连接）。</string>
+    <string name="server_mux_inherited_pools">当前继承结果：TCP %1$d、XUDP %2$d、UDP/443：%3$s。</string>
+    <string name="server_mux_flow_help">原生 Multiplex 可与 VLESS Vision 配合使用，不会因 Flow 自动关闭 TCP 连接池。仍需满足 Vision 对传输、安全层及服务端支持的要求。XDRIVE 不支持 Flow。</string>
+    <string name="server_mux_title">Multiplex 多路复用</string>
+    <string name="server_mux_mode">Multiplex 模式</string>
+    <string name="server_mux_default">使用应用默认设置</string>
+    <string name="server_mux_off">关闭</string>
+    <string name="server_mux_custom">自定义</string>
+    <string name="server_mux_tcp">TCP 连接池并发数（0–1024）</string>
+    <string name="server_mux_xudp">XUDP 连接池并发数（0–1024）</string>
+    <string name="server_mux_udp443">Multiplex 中的 UDP/443 处理方式</string>
+    <string name="server_mux_reject">拒绝 UDP/443</string>
+    <string name="server_mux_allow">允许 UDP/443</string>
+    <string name="server_mux_skip">UDP/443 绕过 Multiplex</string>
+    <string name="server_mux_help">0 表示关闭对应连接池；两项均为 0 时使用普通出站连接。关闭 XUDP 连接池后，UDP 仍可使用 TCP 连接池。自定义设置优先于应用默认设置。Multiplex 需要服务端支持。</string>
+    <string name="server_mux_xdrive">XDRIVE 必须使用 Multiplex，无法关闭。TCP 并发数至少为 128；非零的 XUDP 并发数也至少为 128。UDP/443 无法绕过 Multiplex。</string>
+    <string name="server_mux_xhttp">XHTTP 使用独立的 XMUX，此处不应用应用级 Multiplex 默认设置。自定义 Multiplex 会增加一层复用，可能降低性能。</string>
+    <string name="server_mux_concurrency_error">请输入 0 至 1024 的整数，0 表示关闭此连接池。</string>
+    <string name="server_mux_udp443_error">请选择拒绝、允许或绕过。XDRIVE 不支持绕过。</string>
+
     <string name="title_mux_settings">Mux 多路复用设置</string>
     <string name="title_pref_mux_enabled">启用 Mux 多路复用</string>
     <string name="summary_pref_mux_enabled">速度更快，但可能导致连接不稳定。\n可在下方自定义 TCP、UDP 和 QUIC 的处理方式。</string>

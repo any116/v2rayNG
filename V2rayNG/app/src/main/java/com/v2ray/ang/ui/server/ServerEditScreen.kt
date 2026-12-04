@@ -301,6 +301,7 @@ private fun ServerEditContent(
                     ProtocolForm(
                         configType = configType,
                         editor = editor,
+                        serverOptions = options,
                         fieldErrors = fieldErrors,
                         isFetchingCert = isFetchingCert,
                         onFetchCertificate = onFetchCertificate

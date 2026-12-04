@@ -71,7 +71,7 @@ private enum class Section(@StringRes val title: Int) {
     UI(R.string.title_ui_settings),
     VPN(R.string.title_vpn_settings),
     CORE(R.string.title_core_settings),
-    MUX(R.string.title_mux_settings),
+    MUX(R.string.title_multiplex_defaults),
     FRAGMENT(R.string.title_fragment_settings),
     OBSERVATORY(R.string.title_observatory_settings),
     ADVANCED(R.string.title_advanced),
@@ -544,28 +544,28 @@ private fun MuxSection(state: SettingsUiState, onAction: (SettingsAction) -> Uni
     BoolItem(
         BoolPref.MUX_ENABLED,
         mux,
-        R.string.title_pref_mux_enabled,
-        R.string.summary_pref_mux_enabled,
+        R.string.title_multiplex_default_enabled,
+        R.string.summary_multiplex_defaults,
         onAction = onAction
     )
     TextItem(
         StringPref.MUX_CONCURRENCY,
         state[StringPref.MUX_CONCURRENCY],
-        R.string.title_pref_mux_concurrency,
+        R.string.server_mux_tcp,
         enabled = mux,
         onAction = onAction
     )
     TextItem(
         StringPref.MUX_XUDP_CONCURRENCY,
         state[StringPref.MUX_XUDP_CONCURRENCY],
-        R.string.title_pref_mux_xudp_concurrency,
+        R.string.server_mux_xudp,
         enabled = mux,
         onAction = onAction
     )
     OptionItem(
         StringPref.MUX_XUDP_QUIC,
         state[StringPref.MUX_XUDP_QUIC],
-        R.string.title_pref_mux_xudp_quic,
+        R.string.server_mux_udp443,
         rememberStringOptions(R.array.mux_xudp_quic_entries),
         rememberStringOptions(R.array.mux_xudp_quic_value),
         enabled = state.xudpQuicEnabled,

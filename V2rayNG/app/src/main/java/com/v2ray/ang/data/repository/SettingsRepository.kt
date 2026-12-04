@@ -9,8 +9,9 @@ import com.v2ray.ang.enums.AppThemeMode
 import com.v2ray.ang.enums.RootCertificateProvider
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
-import kotlinx.coroutines.CoroutineDispatcher
+import com.v2ray.ang.util.MultiplexPolicy
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 
 enum class BoolPref(val key: String, val default: Boolean) {
     SPEED_ENABLED(AppConfig.PREF_SPEED_ENABLED, false),
@@ -127,7 +128,14 @@ open class SettingsRepository @Inject constructor(
         settings.awaitReady()
 
         val bools = BoolPref.entries.associateWithTo(LinkedHashMap()) { settings.bool(it.key, it.default) }
-        val strings = StringPref.entries.associateWith { settings.string(it.key, it.default) ?: it.default }
+        val strings = StringPref.entries.associateWith { pref ->
+            val value = settings.string(pref.key, pref.default) ?: pref.default
+            when (pref) {
+                StringPref.MUX_CONCURRENCY, StringPref.MUX_XUDP_CONCURRENCY ->
+                    MultiplexPolicy.legacyConcurrency(value).toString()
+                else -> value
+            }
+        }
         bools[BoolPref.DYNAMIC_COLOR] = theme.isDynamicColorEnabled()
 
         if (socksInboundForced(bools, strings)) {

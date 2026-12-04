@@ -1,13 +1,13 @@
 package com.v2ray.ang.ui.settings
 
 import androidx.compose.runtime.Immutable
-import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.VPN
 import com.v2ray.ang.data.repository.BoolPref
 import com.v2ray.ang.data.repository.StringPref
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseUiState
+import com.v2ray.ang.util.MultiplexPolicy
 
 @Immutable
 data class SettingsUiState(
@@ -39,9 +39,9 @@ data class SettingsUiState(
 
     val xudpQuicEnabled: Boolean
         get() {
-            val concurrency = get(StringPref.MUX_XUDP_CONCURRENCY).toIntOrNull()
-                ?.takeIf { it in AppConfig.MUX_CONCURRENCY_RANGE } ?: AppConfig.MUX_CONCURRENCY_DEFAULT
-            return get(BoolPref.MUX_ENABLED) && concurrency >= 0
+            val tcp = MultiplexPolicy.legacyConcurrency(get(StringPref.MUX_CONCURRENCY))
+            val udp = MultiplexPolicy.legacyConcurrency(get(StringPref.MUX_XUDP_CONCURRENCY))
+            return get(BoolPref.MUX_ENABLED) && (tcp > 0 || udp > 0)
         }
 }
 

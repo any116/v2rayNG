@@ -4,6 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.enums.EConfigType
 
 data class V2rayConfig(
@@ -71,7 +72,6 @@ data class V2rayConfig(
         var settings: OutSettingsBean? = null,
         var streamSettings: StreamSettingsBean? = null,
         val sendThrough: String? = null,
-        var mux: MuxBean? = MuxBean(false),
         var targetStrategy: String? = null,
     ) {
         data class OutSettingsBean(
@@ -88,6 +88,7 @@ data class V2rayConfig(
             var id: String? = null,
             var security: String? = null,
             var encryption: String? = null,
+            var multiplex: ProfileMultiplex? = null,
             /*VLESS*/
             var flow: String? = null,
             /*Trojan/Shadowsocks*/
@@ -348,13 +349,6 @@ data class V2rayConfig(
                 )
             }
         }
-
-        data class MuxBean(
-            var enabled: Boolean,
-            var concurrency: Int? = null,
-            var xudpConcurrency: Int? = null,
-            var xudpProxyUDP443: String? = null,
-        )
 
         fun getServerAddress(): String? {
             return if (protocol.equals(EConfigType.WIREGUARD.name, true)) {

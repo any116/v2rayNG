@@ -44,7 +44,7 @@ object AppConfig {
     const val PREF_MUX_CONCURRENCY = "pref_mux_concurrency"
     const val PREF_MUX_XUDP_CONCURRENCY = "pref_mux_xudp_concurrency"
     const val MUX_CONCURRENCY_DEFAULT = 8
-    val MUX_CONCURRENCY_RANGE = -1..1024
+    val MUX_CONCURRENCY_RANGE = 0..1024
     const val PREF_MUX_XUDP_QUIC = "pref_mux_xudp_quic"
     const val PREF_FRAGMENT_ENABLED = "pref_fragment_enabled"
     const val PREF_FRAGMENT_PACKETS = "pref_fragment_packets"

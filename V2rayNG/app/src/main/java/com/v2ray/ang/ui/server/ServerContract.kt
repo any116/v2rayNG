@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.server
 
 import androidx.compose.runtime.Immutable
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.DEFAULT_PORT
 import com.v2ray.ang.AppConfig.HYSTERIA2_GECKO_MAX_PACKET_SIZE
 import com.v2ray.ang.AppConfig.HYSTERIA2_GECKO_MIN_PACKET_SIZE
@@ -12,8 +13,9 @@ import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_MTU
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_LOCAL
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_S3
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_TEMPLATE
-import com.v2ray.ang.dto.SubscriptionOption
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.entities.ProfileMultiplex
+import com.v2ray.ang.dto.SubscriptionOption
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
@@ -21,6 +23,7 @@ import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseUiState
+import com.v2ray.ang.util.MultiplexPolicy
 import com.v2ray.ang.util.XdriveConfigValidator
 import java.util.UUID
 
@@ -29,7 +32,11 @@ data class ChainMember(val id: String = UUID.randomUUID().toString(), val remark
 
 @Immutable
 data class ServerOptions(
-    val subscriptions: List<SubscriptionOption> = emptyList()
+    val subscriptions: List<SubscriptionOption> = emptyList(),
+    val multiplexDefaultEnabled: Boolean = false,
+    val multiplexDefaults: ProfileMultiplex = ProfileMultiplex(
+        AppConfig.MUX_CONCURRENCY_DEFAULT, AppConfig.MUX_CONCURRENCY_DEFAULT
+    )
 )
 
 /** Immutable input boundary; editing lives exclusively in the UI's ServerEditorState. */
@@ -42,6 +49,10 @@ data class ServerForm(
     val method: String = "",
     val flow: String = "",
     val encryption: String = "",
+    val multiplexMode: String = "default",
+    val multiplexConcurrency: String = AppConfig.MUX_CONCURRENCY_DEFAULT.toString(),
+    val multiplexXudpConcurrency: String = AppConfig.MUX_CONCURRENCY_DEFAULT.toString(),
+    val multiplexUdp443: String = "reject",
     val username: String = "",
     val secretKey: String = "",
     val publicKey: String = "",
@@ -125,6 +136,19 @@ data class ServerForm(
                 else -> null
             },
             flow = if (isVless && !isXdrive) flow else null,
+            multiplex = if (MultiplexPolicy.supports(configType)) {
+                when (multiplexMode) {
+                    "off" -> ProfileMultiplex(0, 0)
+                    "custom" -> ProfileMultiplex(
+                        multiplexConcurrency.toIntOrNull() ?: AppConfig.MUX_CONCURRENCY_DEFAULT,
+                        multiplexXudpConcurrency.toIntOrNull() ?: AppConfig.MUX_CONCURRENCY_DEFAULT,
+                        multiplexUdp443
+                    )
+                    else -> null
+                }
+            } else {
+                null
+            },
             username = if (isSocksOrHttp || (isMasque && !masqueWarpEnabled)) username else null,
             secretKey = if (isWireguard) secretKey else null,
             publicKey = when {
@@ -212,6 +236,16 @@ data class ServerForm(
                 password = profile.password.orEmpty(),
                 method = profile.method.orEmpty(),
                 flow = profile.flow.orEmpty(),
+                multiplexMode = when {
+                    profile.multiplex == null -> "default"
+                    profile.multiplex?.concurrency == 0 && profile.multiplex?.xudpConcurrency == 0 -> "off"
+                    else -> "custom"
+                },
+                multiplexConcurrency =
+                    (profile.multiplex?.concurrency ?: AppConfig.MUX_CONCURRENCY_DEFAULT).toString(),
+                multiplexXudpConcurrency =
+                    (profile.multiplex?.xudpConcurrency ?: AppConfig.MUX_CONCURRENCY_DEFAULT).toString(),
+                multiplexUdp443 = profile.multiplex?.xudpProxyUDP443 ?: "reject",
                 encryption = profile.method.orEmpty(),
                 username = profile.username.orEmpty(),
                 secretKey = profile.secretKey.orEmpty(),
@@ -288,6 +322,10 @@ enum class ServerField(
     PASSWORD({ it.password }, { f, v -> f.copy(password = v) }),
     METHOD({ it.method }, { f, v -> f.copy(method = v) }),
     FLOW({ it.flow }, { f, v -> f.copy(flow = v) }),
+    MULTIPLEX_MODE({ it.multiplexMode }, { f, v -> f.copy(multiplexMode = v) }),
+    MULTIPLEX_CONCURRENCY({ it.multiplexConcurrency }, { f, v -> f.copy(multiplexConcurrency = v) }),
+    MULTIPLEX_XUDP_CONCURRENCY({ it.multiplexXudpConcurrency }, { f, v -> f.copy(multiplexXudpConcurrency = v) }),
+    MULTIPLEX_UDP443({ it.multiplexUdp443 }, { f, v -> f.copy(multiplexUdp443 = v) }),
     ENCRYPTION({ it.encryption }, { f, v -> f.copy(encryption = v) }),
     USERNAME({ it.username }, { f, v -> f.copy(username = v) }),
     SECRET_KEY({ it.secretKey }, { f, v -> f.copy(secretKey = v) }),

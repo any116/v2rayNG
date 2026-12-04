@@ -201,6 +201,30 @@
     <string name="title_pref_auto_sort_after_test">Автосортировка профилей</string>
     <string name="summary_pref_auto_sort_after_test">Автоматическая сортировка профилей после проверки (результаты проверки могут быть неточными)</string>
 
+    <string name="title_multiplex_defaults">Параметры Multiplex по умолчанию</string>
+    <string name="title_multiplex_default_enabled">Включать Multiplex по умолчанию</string>
+    <string name="summary_multiplex_defaults">Параметры по умолчанию для узлов VLESS и VMess. Их можно переопределить в редакторе каждого узла. XHTTP не наследует эти параметры; XDRIVE всегда требует Multiplex.</string>
+    <string name="server_mux_initial_defaults">Начальные настройки: новые узлы наследуют настройки приложения, где Multiplex изначально выключен. Начальные значения своего режима: TCP %1$d, XUDP %2$d, UDP/443: %3$s.</string>
+    <string name="server_mux_inherited_off">Текущий результат наследования: выключено (обычные исходящие соединения).</string>
+    <string name="server_mux_inherited_pools">Текущий результат наследования: TCP %1$d, XUDP %2$d, UDP/443: %3$s.</string>
+    <string name="server_mux_flow_help">Нативный Multiplex можно использовать с VLESS Vision; Flow не отключает пул TCP. Vision по-прежнему требует совместимого транспорта, уровня безопасности и поддержки сервера. XDRIVE не поддерживает Flow.</string>
+    <string name="server_mux_title">Multiplex</string>
+    <string name="server_mux_mode">Режим Multiplex</string>
+    <string name="server_mux_default">Использовать настройки приложения</string>
+    <string name="server_mux_off">Выключено</string>
+    <string name="server_mux_custom">Свои настройки</string>
+    <string name="server_mux_tcp">Число параллельных потоков пула TCP (0–1024)</string>
+    <string name="server_mux_xudp">Число параллельных потоков пула XUDP (0–1024)</string>
+    <string name="server_mux_udp443">Обработка UDP/443 в Multiplex</string>
+    <string name="server_mux_reject">Отклонять UDP/443</string>
+    <string name="server_mux_allow">Разрешать UDP/443</string>
+    <string name="server_mux_skip">Направлять UDP/443 в обход Multiplex</string>
+    <string name="server_mux_help">0 отключает соответствующий пул; если оба значения равны 0, используются обычные исходящие соединения. При отключённом пуле XUDP трафик UDP может использовать пул TCP. Свои настройки переопределяют настройки приложения. Multiplex требует поддержки сервера.</string>
+    <string name="server_mux_xdrive">XDRIVE требует Multiplex, отключить его нельзя. Число параллельных потоков TCP — не менее 128; при ненулевом значении XUDP также используется не менее 128. UDP/443 не может обходить Multiplex.</string>
+    <string name="server_mux_xhttp">XHTTP использует собственный XMUX. Настройки Multiplex приложения здесь не применяются. Свои настройки Multiplex добавляют ещё один уровень мультиплексирования и могут снизить производительность.</string>
+    <string name="server_mux_concurrency_error">Введите целое число от 0 до 1024. 0 отключает этот пул.</string>
+    <string name="server_mux_udp443_error">Выберите отклонение, разрешение или обход. XDRIVE не поддерживает обход.</string>
+
     <string name="title_mux_settings">Настройки мультиплексирования (Mux)</string>
     <string name="title_pref_mux_enabled">Использовать мультиплексирование (Mux)</string>
     <string name="summary_pref_mux_enabled">Быстрее, но это может привести к нестабильному соединению.\nНиже можно настроить обработку TCP, UDP и QUIC.</string>

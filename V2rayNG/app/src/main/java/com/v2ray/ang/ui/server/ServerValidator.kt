@@ -1,16 +1,18 @@
 package com.v2ray.ang.ui.server
 
 import androidx.annotation.StringRes
+import com.v2ray.ang.AppConfig
+import com.v2ray.ang.AppConfig.TLS
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_GOOGLE_DRIVE
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_S3
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_TEMPLATE
-import com.v2ray.ang.AppConfig.TLS
 import com.v2ray.ang.R
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.ui.base.BaseText
 import com.v2ray.ang.util.JsonUtil
+import com.v2ray.ang.util.MultiplexPolicy
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.util.XdriveConfigValidator
 import java.net.URI
@@ -102,6 +104,26 @@ internal object ServerValidator {
         }
         if (configType == EConfigType.MASQUE && !isValidMasquePath(form.path)) {
             errors[ServerField.PATH] = R.string.server_lab_masque_path_error
+        }
+        if (MultiplexPolicy.supports(configType)) {
+            if (form.multiplexMode !in setOf("default", "off", "custom") ||
+                (form.network == NetworkType.XDRIVE.type && form.multiplexMode == "off")
+            ) {
+                errors[ServerField.MULTIPLEX_MODE] = R.string.server_mux_xdrive
+            }
+            if (form.multiplexMode == "custom") {
+                if ((form.multiplexConcurrency.toIntOrNull() ?: -1) !in AppConfig.MUX_CONCURRENCY_RANGE) {
+                    errors[ServerField.MULTIPLEX_CONCURRENCY] = R.string.server_mux_concurrency_error
+                }
+                if ((form.multiplexXudpConcurrency.toIntOrNull() ?: -1) !in AppConfig.MUX_CONCURRENCY_RANGE) {
+                    errors[ServerField.MULTIPLEX_XUDP_CONCURRENCY] = R.string.server_mux_concurrency_error
+                }
+                if (form.multiplexUdp443 !in setOf("reject", "allow", "skip") ||
+                    (form.network == NetworkType.XDRIVE.type && form.multiplexUdp443 == "skip")
+                ) {
+                    errors[ServerField.MULTIPLEX_UDP443] = R.string.server_mux_udp443_error
+                }
+            }
         }
         if (form.network == NetworkType.XDRIVE.type) {
             if (form.xdriveExtra.isNotBlank() && XdriveConfigValidator.parseExtra(form.xdriveExtra) == null) {

@@ -2,10 +2,12 @@ package com.v2ray.ang.core
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.dto.V2rayConfig.OutboundBean
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.util.JsonUtil
+import com.v2ray.ang.util.MultiplexPolicy
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -13,6 +15,39 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CoreOutboundBuilderTest {
+
+    @Test
+    fun nativeMultiplexMissingPoolFieldsKeepXrayZeroDefaults() {
+        val outbound = checkNotNull(JsonUtil.fromJson(
+            """{"protocol":"vless","settings":{"multiplex":{"concurrency":16}}}""",
+            OutboundBean::class.java
+        ))
+        assertEquals(16, outbound.settings?.multiplex?.concurrency)
+        assertEquals(0, outbound.settings?.multiplex?.xudpConcurrency)
+    }
+
+    @Test
+    fun nativeMultiplexIsSerializedOnlyInsideProtocolSettings() {
+        listOf(EConfigType.VLESS, EConfigType.VMESS).forEach { type ->
+            val profile = ProfileItem.create(type).apply {
+                server = "example.com"
+                serverPort = "443"
+                password = "e805ae7a-fb61-4de6-a150-3157221b4dd2"
+                multiplex = ProfileMultiplex(16, 0, "allow")
+            }
+            val outbound = checkNotNull(CoreOutboundBuilder.createInitOutbound(type))
+            outbound.settings?.multiplex = MultiplexPolicy.resolve(profile, false, ProfileMultiplex())
+            val json = checkNotNull(JsonUtil.parseString(JsonUtil.toJson(outbound)))
+            assertTrue(!json.has("mux"))
+            val multiplex = json.getAsJsonObject("settings").getAsJsonObject("multiplex")
+            assertEquals(16, multiplex.get("concurrency").asInt)
+            assertEquals(0, multiplex.get("xudpConcurrency").asInt)
+            assertTrue(!multiplex.has("enabled"))
+            profile.multiplex = ProfileMultiplex(0, 0)
+            outbound.settings?.multiplex = MultiplexPolicy.resolve(profile, true, ProfileMultiplex(8, 8))
+            assertNull(outbound.settings?.multiplex)
+        }
+    }
 
     @Test
     fun templateTransportKeepsFolderSecretsAndObject() {
@@ -52,7 +87,7 @@ class CoreOutboundBuilderTest {
         assertEquals(listOf("access", "secret", "token"), settings.secrets)
         assertEquals(JsonUtil.parseString(profile.s3), json.getAsJsonObject("s3"))
         assertNull(settings.template)
-        assertEquals(true, outbound.mux?.enabled)
+        assertEquals(128, outbound.settings?.multiplex?.concurrency)
     }
 
     @Test
@@ -69,7 +104,7 @@ class CoreOutboundBuilderTest {
         assertEquals("1-2", json.getAsJsonObject("xmux").get("maxConnections").asString)
         assertEquals(JsonUtil.parseString(profile.s3), json.getAsJsonObject("s3"))
         assertEquals(listOf("access", "secret", "token"), settings.secrets)
-        assertEquals(true, outbound.mux?.enabled)
+        assertEquals(128, outbound.settings?.multiplex?.concurrency)
         assertTrue(!json.has("extra"))
     }
 
