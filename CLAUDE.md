@@ -41,7 +41,7 @@ bash compile-hevtun.sh   # 构建 hev-socks5-tunnel（需要 NDK_HOME）→ libs
 
 ## SDK / 版本
 
-- `compileSdk 37.1`、`targetSdk 37`、`minSdk 24`、JVM 17（`coreLibraryDesugaring` 已开启）
+- `compileSdk 37.2`、`targetSdk 37`、`minSdk 24`、JVM 17（`coreLibraryDesugaring` 已开启）
 - Kotlin 2.5.0、AGP 9.5.3、KSP 2.3.15
 - `versionCode 746` / `versionName 2.3.6`（`app/build.gradle.kts`）
 - 渠道维度 `distribution`：`fdroid`（`applicationIdSuffix .fdroid`）与 `playstore`
@@ -58,8 +58,8 @@ bash compile-hevtun.sh   # 构建 hev-socks5-tunnel（需要 NDK_HOME）→ libs
 
 | 依赖 | 版本 | 说明 |
 | --- | --- | --- |
-| Compose BOM | `2026.12.00` | foundation / ui / tooling 都由 BOM 定版 |
-| Material3 | `1.5.0` | |
+| Compose BOM Alpha | `2026.12.00` | foundation / ui / tooling 都由 BOM 对齐 |
+| Material3 | `1.6.0-alpha02` | 非下拉菜单使用 8.dp 原生可拖动滚动条 |
 | Room 3 | `3.0.3` | `androidx.room3:room3-runtime/compiler/paging/testing`，KSP only |
 | SQLite driver | `sqlite-bundled` `2.7.1` | `BundledSQLiteDriver`；单测用 `sqlite-bundled-jvm` |
 | Paging | `3.5.3` | runtime / compose / common / testing |
@@ -302,7 +302,7 @@ UI 侧的接收点只有一个：`MainRepository` 内部的 `BroadcastReceiver` 
 ## CI/CD
 
 `.github/workflows/build.yml`（触发分支为 `new`，可 `workflow_dispatch`）：
-拉取子模块 → 装 SDK 37.1 / build-tools 37.0.0 / NDK 29.0.14206865 →
+拉取子模块 → 装 SDK 37.2 / build-tools 37.0.0 / NDK 30.0.16248370 →
 `compile-hevtun.sh`（带 cache）→ AAR 拷进 `app/libs/` →
 `./gradlew assembleRelease --build-cache --parallel --daemon --warning-mode all` → 发 Release。
 构建后检查 `fdroidRelease` / `playstoreRelease` 的 `app/build/outputs/mapping/<variant>/mapping.txt`

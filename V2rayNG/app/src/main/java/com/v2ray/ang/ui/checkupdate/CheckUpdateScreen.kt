@@ -28,6 +28,7 @@ import com.v2ray.ang.ui.base.BaseScreen
 import com.v2ray.ang.ui.components.AppTheme
 import com.v2ray.ang.ui.components.AppTopBar
 import com.v2ray.ang.ui.components.NavigationBarsSpacer
+import com.v2ray.ang.ui.components.ScrollbarConfig
 import com.v2ray.ang.ui.components.SettingsMenuItem
 import com.v2ray.ang.ui.components.SettingsSwitchItem
 import com.v2ray.ang.ui.components.VersionInfoBlock
@@ -145,7 +146,7 @@ private fun UpdateDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = ReleaseNotesMaxHeight)
-                    .verticalScrollbar(notesScrollState)
+                    .verticalScrollbar(notesScrollState, ScrollbarConfig.Compact)
                     .verticalScroll(notesScrollState)
             ) {
                 Text(

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,7 +58,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 private object EditorDimens {
     val GutterPadding = 8.dp
-    val ScrollbarThickness = 4.dp
+    val ScrollbarThickness = 8.dp
     val ScrollbarPadding = 2.dp
     val ScrollPadding = 60.dp
     val EditorEndPadding = 24.dp
@@ -173,6 +172,7 @@ internal fun ServerJsonEditor(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .verticalScrollbar(verticalScroll)
         ) {
             Column(
                 modifier = Modifier
@@ -259,15 +259,6 @@ internal fun ServerJsonEditor(
                         .onSizeChanged { tailInsetPx = it.height }
                 )
             }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .fillMaxHeight()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                    .width(EditorDimens.ScrollbarThickness + EditorDimens.ScrollbarPadding * 2)
-                    .verticalScrollbar(scrollState = verticalScroll)
-            )
 
             Box(
                 modifier = Modifier

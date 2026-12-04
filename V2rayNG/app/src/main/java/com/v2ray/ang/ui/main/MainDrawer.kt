@@ -82,6 +82,7 @@ import com.v2ray.ang.ui.components.AppDivider
 import com.v2ray.ang.ui.components.AppTheme
 import com.v2ray.ang.ui.components.LocalDarkTheme
 import com.v2ray.ang.ui.components.LocalPredictiveBackProgress
+import com.v2ray.ang.ui.components.ScrollbarConfig
 import com.v2ray.ang.ui.components.verticalScrollbar
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -146,8 +147,8 @@ fun MainDrawerContent(
     ) {
         Column(
             modifier = Modifier
+                .verticalScrollbar(scrollState, ScrollbarConfig.Compact)
                 .verticalScroll(scrollState)
-                .verticalScrollbar(scrollState)
         ) {
             Column(
                 modifier = Modifier

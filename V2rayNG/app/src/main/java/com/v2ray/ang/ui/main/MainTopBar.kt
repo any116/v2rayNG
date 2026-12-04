@@ -40,7 +40,7 @@ import com.v2ray.ang.ui.components.verticalScrollbar
 import kotlin.math.roundToInt
 
 private val MainMenuWindowMargin = 20.dp
-private val MainMenuScrollbarConfig = ScrollbarConfig.Default.copy(isFadeEnabled = false)
+private val MainMenuScrollbarConfig = ScrollbarConfig.Dropdown
 
 @Composable
 fun MainTopBar(

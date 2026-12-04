@@ -1,6 +1,6 @@
 # Compose 规范 · 目录、命名与结构
 
-适用环境：Compose BOM `2026.12.00`，Material3 `1.5.0`，
+适用环境：Compose BOM Alpha `2026.12.00`，Material3 `1.6.0-alpha02`，
 Kotlin `2.5.0` + `org.jetbrains.kotlin.plugin.compose`。
 
 ## 1. 目录
@@ -24,7 +24,7 @@ ui/components/ 跨屏共享组件与主题
   SearchFieldController.kt    四个列表屏共用的搜索 TextFieldState 生命周期、清空与单向查询观察
   SettingsItem.kt             CollapsiblePreferenceGroupHeader、SettingsSwitchItem/ListItem/EditItem/MenuItem
   Menu.kt                     AppDropdownMenuItems
-  Scrollbar.kt                verticalScrollbar / horizontalScrollbar（M3 滚动条与快速拖拽封装）
+  Scrollbar.kt                verticalScrollbar / horizontalScrollbar（Material3 原生滚动条，无额外抓手）
   SnackBar.kt                 AppSnackbarController / AppSnackbarHost / AppSnackbarManager / ToastType
 ui/<feature>/  该屏专属
 ui/widght/     Glance 桌面组件（包名 com.v2ray.ang.ui.widget；目录名是历史拼写）
@@ -135,7 +135,7 @@ fun XxxScreen(viewModel: XxxViewModel) {
 | 设置项 | `SettingsSwitchItem` / `SettingsListItem` / `SettingsEditItem` / `SettingsMenuItem` |
 | 分组标题 | `CollapsiblePreferenceGroupHeader` |
 | 分割线 | `ItemDivider` / `AppDivider` |
-| 滚动条 | `Modifier.verticalScrollbar(state)` |
+| 滚动条 | 页面用 `Modifier.verticalScrollbar(state)`，下拉菜单用 `ScrollbarConfig.Dropdown`，弹窗 / 抽屉用 `ScrollbarConfig.Compact` |
 | 拖拽排序 | `ReorderableListItem` / `ReorderableGridItem` + `Modifier.dragHandle()` |
 | 提示 | 走 `BaseEvent.Message`；非 UI 层才用 `AppSnackbarManager.show` |
 

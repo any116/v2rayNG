@@ -200,8 +200,11 @@ LazyColumn(state = scrollStates.list(groupId), contentPadding = contentPadding) 
 
 ## 6. 避免每次重组重建对象
 
-- 默认参数：`config: ScrollbarConfig = ScrollbarConfig.Default`，
-  **不能**写成 `= ScrollbarConfig()`——那会每帧新建、新建 modifier、重启淡出动画。
+- 非下拉菜单使用 Material3 `interactiveScrollbar` 的 8.dp 原生滑块，不叠放额外 grip，
+  不增加布局留白；仅拖动滑块快滚，点击轨道不跳转。应用合并滚动目标，只处理最新比例。
+  轨道距容器逻辑末端 2.dp，不叠加系统手势 inset、不设置系统返回手势排除区；非 RESUMED 时隐藏。
+  下拉菜单使用 `ScrollbarConfig.Dropdown` 的 4.dp 常显指示条，不支持快滚；其余配置可淡出。
+  配置使用单例，`ScrollState` 的滚动条放在 `verticalScroll` 外侧。
 - 颜色集合：`appFieldColors()` 集中构建，内部对 `selectionColors` 做 `remember(secondary)`。
 - 派生集合、Regex、DateFormat：`remember(key) { … }` 或直接放 ViewModel。
 - 枚举列表遍历（`XxxMenuItem.entries`）是常量，可直接用。

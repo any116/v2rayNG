@@ -33,7 +33,7 @@ android {
     namespace = "com.v2ray.ang"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
     ndkVersion = providers.gradleProperty("NDK_VERSION").getOrElse("30.0.16248370")

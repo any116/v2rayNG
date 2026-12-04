@@ -230,7 +230,7 @@ fun FormDropdownField(
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.verticalScrollbar(menuScrollState),
+            modifier = Modifier.verticalScrollbar(menuScrollState, ScrollbarConfig.Dropdown),
             scrollState = menuScrollState,
             containerColor = MaterialTheme.colorScheme.surface
         ) {

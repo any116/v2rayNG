@@ -33,6 +33,7 @@ import com.v2ray.ang.ui.components.FieldHorizontalPad
 import com.v2ray.ang.ui.components.FieldVerticalPad
 import com.v2ray.ang.ui.components.FormDropdownField
 import com.v2ray.ang.ui.components.FormTextField
+import com.v2ray.ang.ui.components.ScrollbarConfig
 import com.v2ray.ang.ui.components.StringOptions
 import com.v2ray.ang.ui.components.appFieldColors
 import com.v2ray.ang.ui.components.rememberStringOptions
@@ -138,7 +139,7 @@ internal fun ServerIdDropdownField(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             scrollState = scrollState,
-            modifier = Modifier.verticalScrollbar(scrollState),
+            modifier = Modifier.verticalScrollbar(scrollState, ScrollbarConfig.Dropdown),
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             options.forEach { (id, text) ->
