@@ -103,7 +103,7 @@ object RootProxyManager {
         context: Context,
         socksPort: Int,
         captureDeviceTraffic: Boolean = true,
-        forceLanShare: Boolean = false,
+        forceLanShare: Boolean = false
     ): String? {
         val bin = File(context.applicationInfo.nativeLibraryDir, AppConfig.ROOT_TUN2SOCKS_BIN)
         if (!bin.exists()) {
@@ -126,7 +126,7 @@ object RootProxyManager {
         val lanShare = forceLanShare || Prefs.bool(AppConfig.PREF_ROOT_LAN_SHARING, false)
         val corePid = Process.myPid()
 
-        val config = buildHevConfig(socksUsername, socksPassword, socksPort, ipv6)
+        val config = buildHevConfig(socksUsername, socksPassword, socksPort, ipv6, SettingsManager.getVpnMtu(), lanShare)
         if (!writeHevConfig(cfgFile, config)) {
             return null
         }
@@ -171,7 +171,8 @@ object RootProxyManager {
             appendLine("ip rule add fwmark $MARK table $TABLE priority $PRIORITY")
             // mark the device's own packets into the tun (Root mode only)
             if (captureDeviceTraffic) {
-                append(buildMangleMarking("iptables", appUid, perAppEnabled, bypassApps, selectedUids))
+                append(buildMangleMarking("iptables", appUid, perAppEnabled, bypassApps, selectedUids, lanShare))
+                append(buildDnsDnat("iptables"))
             }
             // optionally route hotspot / USB-tethered clients through the tun too
             if (lanShare) {
@@ -185,7 +186,8 @@ object RootProxyManager {
                     appendLine("ip -6 addr add ${AppConfig.ROOT_TUN_ADDR_V6} dev $TUN 2>/dev/null || true")
                     appendLine("ip -6 route replace default dev $TUN table $TABLE 2>/dev/null || true")
                     appendLine("ip -6 rule add fwmark $MARK table $TABLE priority $PRIORITY 2>/dev/null || true")
-                    append(buildMangleMarking("ip6tables", appUid, perAppEnabled, bypassApps, selectedUids))
+                    append(buildMangleMarking("ip6tables", appUid, perAppEnabled, bypassApps, selectedUids, lanShare))
+                    append(buildDnsDnat("ip6tables"))
                 } else {
                     // v6 disabled: blackhole native v6 egress for the captured apps so they
                     // fall back to v4-through-proxy, matching what a v4-only VpnService does.
@@ -202,14 +204,28 @@ object RootProxyManager {
      * tun address when IPv6 is enabled; whether v6 actually flows in is decided separately by
      * the v6 route into [TABLE].
      */
-    private fun buildHevConfig(socksUsername: String?, socksPassword: String?, socksPort: Int, ipv6: Boolean): String {
+    internal fun buildHevConfig(
+        socksUsername: String?,
+        socksPassword: String?,
+        socksPort: Int,
+        ipv6: Boolean,
+        mtu: Int,
+        lanSharing: Boolean
+    ): String {
         val v4 = AppConfig.ROOT_TUN_ADDR_V4.substringBefore("/")
         val v6 = AppConfig.ROOT_TUN_ADDR_V6.substringBefore("/")
         return buildString {
             appendLine("tunnel:")
             appendLine("  name: '$TUN'")
-            appendLine("  mtu: ${SettingsManager.getVpnMtu()}")
+            appendLine("  mtu: $mtu")
             appendLine("  multi-queue: true")
+            if (lanSharing) {
+                // VNET setup or TCP-GSO EINVAL on Android can leave IPv6 packets above the LAN MTU.
+                // Remove when both fallback forwarding tests pass with jumbo and TSO enabled.
+                appendLine("  offload:")
+                appendLine("    jumbo: false")
+                if (ipv6) appendLine("    tso: false")
+            }
             appendLine("  ipv4: '$v4'")
             if (ipv6) appendLine("  ipv6: '$v6'")
             appendLine("socks5:")
@@ -251,12 +267,13 @@ object RootProxyManager {
      * - bypass mode: the selected apps go fully direct, everything else is captured;
      * - proxy mode: only the selected apps are captured.
      */
-    private fun buildMangleMarking(
+    internal fun buildMangleMarking(
         cmd: String,
         appUid: Int,
         perAppEnabled: Boolean,
         bypassApps: Boolean,
         selectedUids: List<String>,
+        lanShare: Boolean
     ): String {
         val allowMode = perAppEnabled && !bypassApps
         val bypassSelected = perAppEnabled && bypassApps && selectedUids.isNotEmpty()
@@ -279,6 +296,9 @@ object RootProxyManager {
             // LAN/router resolver (192.168.x / 10.x) would be returned direct and resolved by
             // the local ISP resolver (DNS leak + CDN mis-resolution, e.g. Instagram media).
             // The MARK survives a later RETURN, so the marked query still routes into the tun.
+            // Hotspot clients' DNS is forwarded by netd under AID_DNS_TETHER. Without LAN sharing
+            // their traffic goes direct, so a FakeDNS answer from the core would black-hole it.
+            if (!lanShare) appendLine("$cmd -t mangle -A $CHAIN -m owner --uid-owner ${AppConfig.ROOT_DNS_TETHER_UID} -j RETURN")
             appendLine("$cmd -t mangle -A $CHAIN -p udp --dport 53 -j MARK --set-xmark $MARK")
             appendLine("$cmd -t mangle -A $CHAIN -p tcp --dport 53 -j MARK --set-xmark $MARK")
             // keep LAN / private destinations direct (per-family CIDR list)
@@ -301,6 +321,31 @@ object RootProxyManager {
         }
     }
 
+    /** Rewrite only captured DNS, including public carrier resolvers; leave exempt traffic alone. */
+    internal fun buildDnsDnat(
+        cmd: String,
+        remoteDnsServers: List<String> = SettingsManager.getRemoteDnsServers()
+    ): String {
+        val dnsChain = AppConfig.ROOT_DNS_OUT_CHAIN
+        val v6 = cmd == "ip6tables"
+        val dns = remoteDnsServers
+            .firstOrNull { Utils.isPureIpAddress(it) && it.contains(":") == v6 }
+            ?: if (v6) AppConfig.ROOT_LAN_DNS_V6 else AppConfig.ROOT_LAN_DNS
+        return buildString {
+            // Most stock kernels have no ip6tables nat table: skip cleanly instead of failing.
+            if (v6) appendLine("if $cmd -t nat -S OUTPUT >/dev/null 2>&1; then")
+            appendLine("$cmd -t nat -N $dnsChain 2>/dev/null || true")
+            appendLine("$cmd -t nat -F $dnsChain")
+            // Only rewrite queries already marked into the tun. Unmarked ones (the core's own
+            // direct/domestic DNS, bypassed apps) must still reach the resolver they asked for.
+            appendLine("$cmd -t nat -A $dnsChain -m mark --mark $MARK -p udp --dport 53 -j DNAT --to-destination $dns")
+            appendLine("$cmd -t nat -A $dnsChain -m mark --mark $MARK -p tcp --dport 53 -j DNAT --to-destination $dns")
+            appendLine("$cmd -t nat -D OUTPUT -j $dnsChain 2>/dev/null || true")
+            appendLine("$cmd -t nat -A OUTPUT -j $dnsChain")
+            if (v6) appendLine("fi")
+        }
+    }
+
     /**
      * Blackhole native IPv6 egress for the captured app population when IPv6 is NOT routed
      * into the tun. A v4-only VpnService has no v6 route, so the kernel rejects apps' v6 and
@@ -317,7 +362,7 @@ object RootProxyManager {
         appUid: Int,
         perAppEnabled: Boolean,
         bypassApps: Boolean,
-        selectedUids: List<String>,
+        selectedUids: List<String>
     ): String {
         val chain = AppConfig.ROOT_V6_CHAIN
         val allowMode = perAppEnabled && !bypassApps
@@ -477,6 +522,13 @@ object RootProxyManager {
             appendLine("iptables -t nat -D PREROUTING -j ${AppConfig.ROOT_DNS_CHAIN} 2>/dev/null || true")
             appendLine("iptables -t nat -F ${AppConfig.ROOT_DNS_CHAIN} 2>/dev/null || true")
             appendLine("iptables -t nat -X ${AppConfig.ROOT_DNS_CHAIN} 2>/dev/null || true")
+            // Device DNS DNAT rules must not survive a root-mode stop or failed setup.
+            appendLine("iptables -t nat -D OUTPUT -j ${AppConfig.ROOT_DNS_OUT_CHAIN} 2>/dev/null || true")
+            appendLine("iptables -t nat -F ${AppConfig.ROOT_DNS_OUT_CHAIN} 2>/dev/null || true")
+            appendLine("iptables -t nat -X ${AppConfig.ROOT_DNS_OUT_CHAIN} 2>/dev/null || true")
+            appendLine("ip6tables -t nat -D OUTPUT -j ${AppConfig.ROOT_DNS_OUT_CHAIN} 2>/dev/null || true")
+            appendLine("ip6tables -t nat -F ${AppConfig.ROOT_DNS_OUT_CHAIN} 2>/dev/null || true")
+            appendLine("ip6tables -t nat -X ${AppConfig.ROOT_DNS_OUT_CHAIN} 2>/dev/null || true")
             // IPv6 LAN-sharing chains (forward accept/reject + forwarded-client marking)
             appendLine("ip6tables -D FORWARD -j ${AppConfig.ROOT_V6_FWD_CHAIN} 2>/dev/null || true")
             appendLine("ip6tables -F ${AppConfig.ROOT_V6_FWD_CHAIN} 2>/dev/null || true")

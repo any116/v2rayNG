@@ -18,12 +18,14 @@ import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootProxyManager
 import com.v2ray.ang.util.LogUtil
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.lang.ref.SoftReference
@@ -50,7 +52,11 @@ class CoreRootService : Service(), ServiceControl {
      */
     private val serviceScope: CoroutineScope by lazy { CoroutineScope(SupervisorJob() + io) }
 
+    @Volatile
     private var setupJob: Job? = null
+
+    @Volatile
+    private var isStopping = false
 
     override fun onCreate() {
         super.onCreate()
@@ -63,6 +69,7 @@ class CoreRootService : Service(), ServiceControl {
         NotificationManager.refreshNotification()
     }
 
+    @Synchronized
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Before any database access, same reason as the VPN service.
         NotificationManager.ensureForeground()
@@ -72,6 +79,14 @@ class CoreRootService : Service(), ServiceControl {
         }
         LogUtil.i(AppConfig.TAG, "StartCore-Root: command received")
 
+        if (isStopping) {
+            LogUtil.w(AppConfig.TAG, "StartCore-Root: start ignored while stopping")
+            return START_NOT_STICKY
+        }
+        if (setupJob?.isActive == true) {
+            LogUtil.i(AppConfig.TAG, "StartCore-Root: start already in progress")
+            return START_STICKY
+        }
         if (CoreServiceManager.isRunning()) {
             LogUtil.i(AppConfig.TAG, "StartCore-Root: Core is already running")
             return START_STICKY
@@ -80,39 +95,53 @@ class CoreRootService : Service(), ServiceControl {
         val requestToken = CoreServiceManager.startRequestToken()
         val requestedGuid = intent?.getStringExtra(LauncherManager.EXTRA_SELECTED_GUID)
 
-        // Child of the service-owned scope, so onDestroy cancels it. A second equivalent command
-        // must not install a second rule set: cancel the in-flight attempt before replacing it.
-        val previousSetup = setupJob
+        // Equivalent commands must not cancel an accepted launch after it has started the
+        // core but before routing is installed. Keep one service-owned setup until it finishes.
         setupJob = serviceScope.launch {
-            previousSetup?.cancelAndJoin()
-            if (CoreServiceManager.isRunning()) return@launch
-            val socksPort = CoreStartup.prepareLaunch(this@CoreRootService)
-            if (socksPort == null) {
-                LogUtil.e(AppConfig.TAG, "StartCore-Root: storage not ready; aborting start")
-                // The start command was already accepted; without a terminal message the UI,
-                // tile and widget would keep waiting for a start that never happens.
+            try {
+                ensureActive()
+                if (isStopping) return@launch
+                val socksPort = CoreStartup.prepareLaunch(this@CoreRootService)
+                if (socksPort == null) {
+                    LogUtil.e(AppConfig.TAG, "StartCore-Root: storage not ready; aborting start")
+                    MessageHelper.sendMsg2UI(
+                        this@CoreRootService,
+                        AppConfig.MSG_STATE_START_FAILURE,
+                        getString(R.string.boot_storage_not_ready)
+                    )
+                    stopService()
+                    return@launch
+                }
+                ensureActive()
+                if (!CoreServiceManager.adoptSelectedGuid(this@CoreRootService, requestedGuid)) {
+                    stopService()
+                    return@launch
+                }
+                ensureActive()
+                if (isStopping) return@launch
+                // Foreground first, then core on IO, then routing to the live SOCKS port.
+                if (!CoreServiceManager.startCoreLoop(null, requestToken, socksPort)) {
+                    LogUtil.e(AppConfig.TAG, "StartCore-Root: core failed to start")
+                    stopService()
+                    return@launch
+                }
+                // Native startup can block without observing coroutine cancellation. A stop
+                // in that window must not install root rules after the core is stopped.
+                ensureActive()
+                if (isStopping) return@launch
+                if (!RootProxyManager.start(this@CoreRootService, socksPort)) {
+                    LogUtil.e(AppConfig.TAG, "StartCore-Root: failed to start root mode, stopping")
+                    stopService()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "StartCore-Root: setup failed unexpectedly", e)
                 MessageHelper.sendMsg2UI(
                     this@CoreRootService,
                     AppConfig.MSG_STATE_START_FAILURE,
-                    getString(R.string.boot_storage_not_ready)
+                    e.message.orEmpty()
                 )
-                stopService()
-                return@launch
-            }
-            if (!CoreServiceManager.adoptSelectedGuid(this@CoreRootService, requestedGuid)) {
-                stopService()
-                return@launch
-            }
-
-            // In-process core first (this also posts the foreground notification), then install the
-            // root routing. Order is load-bearing: rules must never point at a dead core.
-            if (!CoreServiceManager.startCoreLoop(null, requestToken, socksPort)) {
-                LogUtil.e(AppConfig.TAG, "StartCore-Root: core failed to start")
-                stopService()
-                return@launch
-            }
-            if (!RootProxyManager.start(this@CoreRootService, socksPort)) {
-                LogUtil.e(AppConfig.TAG, "StartCore-Root: failed to start root mode, stopping")
                 stopService()
             }
         }
@@ -121,6 +150,7 @@ class CoreRootService : Service(), ServiceControl {
     }
 
     override fun onDestroy() {
+        isStopping = true
         // Wait for any in-flight async setup before tearing down. The rules are installed off the
         // main thread and can take seconds (the setup script waits for the tun to appear); a stop
         // arriving in that window would tear down first, and the setup would then re-install rules
@@ -142,7 +172,11 @@ class CoreRootService : Service(), ServiceControl {
         // do nothing
     }
 
+    @Synchronized
     override fun stopService() {
+        // Mark the stop before Android dispatches onDestroy: startup runs on another thread.
+        isStopping = true
+        setupJob?.cancel()
         stopSelf()
     }
 

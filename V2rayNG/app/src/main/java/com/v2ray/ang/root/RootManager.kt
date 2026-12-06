@@ -6,7 +6,6 @@ import com.v2ray.ang.root.RootManager.refresh
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
-import java.util.concurrent.TimeUnit
 
 /**
  * Detects whether the device grants root (`su`) access.
@@ -42,26 +41,20 @@ object RootManager {
     }
 
     private fun probe(): Boolean = try {
-        val process = ProcessBuilder("su", "-c", "id -u")
-            .redirectErrorStream(true)
-            .start()
-        try {
-            if (!process.waitFor(10, TimeUnit.SECONDS)) {
-                LogUtil.w(AppConfig.TAG, "RootManager: su probe timed out")
-                false
-            } else {
-                val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
-                val isRoot = process.exitValue() == 0 && output.lineSequence().lastOrNull()?.trim() == "0"
-                LogUtil.i(AppConfig.TAG, "RootManager: root available = $isRoot")
-                isRoot
-            }
-        } finally {
-            process.destroy()
+        val result = RootProcessRunner.run(listOf("su", "-c", "id -u"), 10_000, 1024)
+        if (result.code == -1) {
+            LogUtil.w(AppConfig.TAG, "RootManager: su probe timed out")
+            false
+        } else {
+            val isRoot = result.code == 0 &&
+                result.output.lineSequence().filter { it.isNotBlank() }.lastOrNull()?.trim() == "0"
+            LogUtil.i(AppConfig.TAG, "RootManager: root available = $isRoot")
+            isRoot
         }
     } catch (e: InterruptedException) {
         throw e
     } catch (e: Exception) {
-        LogUtil.w(AppConfig.TAG, "RootManager: no root access (${e.message})")
+        LogUtil.w(AppConfig.TAG, "RootManager: root probe failed", e)
         false
     }
 }
