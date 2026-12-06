@@ -1,11 +1,6 @@
 package com.v2ray.ang.ui.subscription
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -18,8 +13,8 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.SubUpdateOptions
 import com.v2ray.ang.ui.components.DeleteConfirmDialog
 import com.v2ray.ang.ui.components.QRCodeDialog
+import com.v2ray.ang.ui.components.SubUpdateOptionsDialog
 import com.v2ray.ang.ui.components.SelectListDialog
-import com.v2ray.ang.ui.components.SettingsSwitchItem
 
 sealed interface SubDialog {
     @Immutable
@@ -85,8 +80,11 @@ fun SubDialogs(
         )
         is SubDialog.UpdateOptions -> SubUpdateOptionsDialog(
             options = updateOptions,
-            subscription = dialog.subscription,
-            onAction = onAction,
+            title = dialog.subscription?.let { it.remarks.ifBlank { it.guid } }
+                ?: stringResource(R.string.title_sub_update_more_settings),
+            showUpdateSubscription = dialog.subscription == null,
+            onOptionsChanged = { onAction(SubAction.UpdateOptionsChanged(it)) },
+            onConfirm = { onAction(SubAction.ConfirmUpdateOptions(dialog.subscription?.guid)) },
             onDismiss = {
                 host.dismiss()
                 onAction(SubAction.DismissUpdateOptions)
@@ -96,69 +94,3 @@ fun SubDialogs(
     }
 }
 
-@Composable
-private fun SubUpdateOptionsDialog(
-    options: SubUpdateOptions,
-    subscription: SubRow?,
-    onAction: (SubAction) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = if (subscription != null) {
-            { Text(subscription.remarks.ifBlank { subscription.guid }) }
-        } else {
-            null
-        },
-        text = {
-            Column {
-                if (subscription == null) {
-                    SettingsSwitchItem(
-                        title = stringResource(R.string.title_sub_update),
-                        checked = options.updateSubscription,
-                        onCheckedChange = {
-                            onAction(SubAction.UpdateOptionChanged(UpdateOptionField.UPDATE_SUBSCRIPTION, it))
-                        }
-                    )
-                }
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_auto_test_after_update_subscription),
-                    summary = stringResource(R.string.summary_pref_auto_test_after_update_subscription),
-                    checked = options.autoTestAfterUpdate,
-                    onCheckedChange = {
-                        onAction(SubAction.UpdateOptionChanged(UpdateOptionField.AUTO_TEST_AFTER_UPDATE, it))
-                    }
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_auto_remove_invalid_after_test),
-                    summary = stringResource(R.string.summary_pref_auto_remove_invalid_after_test),
-                    checked = options.autoRemoveInvalid,
-                    enabled = options.autoTestAfterUpdate,
-                    onCheckedChange = {
-                        onAction(SubAction.UpdateOptionChanged(UpdateOptionField.AUTO_REMOVE_INVALID, it))
-                    }
-                )
-                SettingsSwitchItem(
-                    title = stringResource(R.string.title_pref_auto_sort_after_test),
-                    summary = stringResource(R.string.summary_pref_auto_sort_after_test),
-                    checked = options.autoSortAfterTest,
-                    enabled = options.autoTestAfterUpdate,
-                    onCheckedChange = {
-                        onAction(SubAction.UpdateOptionChanged(UpdateOptionField.AUTO_SORT_AFTER_TEST, it))
-                    }
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onAction(SubAction.ConfirmUpdateOptions(subscription?.guid)) }) {
-                Text(stringResource(R.string.action_ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
-    )
-}

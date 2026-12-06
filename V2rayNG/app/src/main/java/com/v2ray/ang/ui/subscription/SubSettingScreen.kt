@@ -133,10 +133,16 @@ private fun SubSettingTopBar(
                     contentDescription = stringResource(R.string.menu_item_add_config)
                 )
             }
-            IconButton(onClick = { onAction(SubAction.OpenUpdateOptions()) }) {
+            IconButton(onClick = { onAction(SubAction.UpdateSubscriptions) }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_restore_24dp),
                     contentDescription = stringResource(R.string.title_sub_update)
+                )
+            }
+            IconButton(onClick = { onAction(SubAction.OpenUpdateOptions()) }) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_more_vert_24dp),
+                    contentDescription = stringResource(R.string.title_sub_update_more_settings)
                 )
             }
         }

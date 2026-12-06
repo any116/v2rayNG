@@ -209,6 +209,8 @@ class MainActivity : BaseHelperActivity() {
             reportFullyDrawn(); true
         }
         is MainEvent.PickConfigFile -> false
+        is MainEvent.ShowUpdateOptions -> false
+        MainEvent.CloseUpdateOptions -> false
         is MainEvent.ShowQrCode -> false
         is MainEvent.LocateProfile -> false
         is MainEvent.ScrollToTop -> false

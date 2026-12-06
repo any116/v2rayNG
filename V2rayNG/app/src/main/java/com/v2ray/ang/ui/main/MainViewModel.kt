@@ -233,6 +233,14 @@ class MainViewModel @Inject constructor(
             MainAction.RemoveInvalidServers -> removeInvalidServers()
             MainAction.SortByTestResults -> sortByTestResults()
             MainAction.UpdateSubscriptions -> updateSubscriptions()
+            MainAction.OpenUpdateOptions -> launch(loading = true) {
+                val groupId = state.selectedGroupId
+                val options = subRepo.loadUpdateOptions()
+                setState { copy(updateOptions = options) }
+                platform(MainEvent.ShowUpdateOptions(groupId))
+            }
+            is MainAction.UpdateOptionsChanged -> setState { copy(updateOptions = action.options) }
+            is MainAction.ConfirmUpdateOptions -> confirmUpdateOptions(action.groupId)
             MainAction.ExportAll -> exportAll()
             MainAction.ImportFromQrCode -> navigate(AppRoute.Scanner)
             MainAction.ImportFromFile -> platform(MainEvent.PickConfigFile(state.selectedGroupId))
@@ -630,8 +638,38 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun updateSubscriptions() = launch(loading = true) {
-        val result = repo.updateSubscriptions(state.selectedGroupId)
+    private var subscriptionUpdateJob: Job? = null
+
+    private fun confirmUpdateOptions(groupId: String) {
+        if (subscriptionUpdateJob?.isActive == true) return
+        val options = state.updateOptions
+        subscriptionUpdateJob = launch(loading = true) {
+            withContext(NonCancellable) { subRepo.saveUpdateOptions(options) }
+            platform(MainEvent.CloseUpdateOptions)
+            if (!options.updateSubscription) return@launch
+            if (options.autoTestAfterUpdate) {
+                val targets = groupId.takeIf { it.isNotEmpty() }?.let(::listOf).orEmpty()
+                if (subRepo.updateInBackground(subIds = targets)) {
+                    toast(R.string.subscription_updater_job_tips)
+                } else {
+                    toastError()
+                }
+            } else {
+                performSubscriptionUpdate(groupId)
+            }
+        }
+    }
+
+    private fun updateSubscriptions() {
+        if (subscriptionUpdateJob?.isActive == true) return
+        val groupId = state.selectedGroupId
+        subscriptionUpdateJob = launch(loading = true) {
+            performSubscriptionUpdate(groupId)
+        }
+    }
+
+    private suspend fun performSubscriptionUpdate(groupId: String) {
+        val result = repo.updateSubscriptions(groupId)
         val total = result.successCount + result.failureCount + result.skipCount
         when {
             total == 0 -> toast(R.string.title_update_subscription_no_subscription)

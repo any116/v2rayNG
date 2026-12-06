@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.SubUpdateOptions
+import com.v2ray.ang.ui.components.SubUpdateOptionsDialog
 import com.v2ray.ang.dto.ServerRowItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.components.DeleteConfirmDialog
@@ -12,6 +14,7 @@ import com.v2ray.ang.ui.components.QRCodeDialog
 
 @Immutable
 sealed interface MainDialog {
+    data class UpdateOptions(val groupId: String) : MainDialog
     data object DeleteAll : MainDialog
     data object DeleteDuplicate : MainDialog
     data object DeleteInvalid : MainDialog
@@ -30,8 +33,16 @@ fun MainDialogs(
     onDismiss: () -> Unit,
     onAction: (MainAction) -> Unit,
     onRequestRemove: (ServerRowItem) -> Unit,
+    updateOptions: SubUpdateOptions = SubUpdateOptions(),
 ) = when (dialog) {
     null -> Unit
+    is MainDialog.UpdateOptions -> SubUpdateOptionsDialog(
+        options = updateOptions,
+        title = stringResource(R.string.title_sub_update_more_settings),
+        onOptionsChanged = { onAction(MainAction.UpdateOptionsChanged(it)) },
+        onConfirm = { onAction(MainAction.ConfirmUpdateOptions(dialog.groupId)) },
+        onDismiss = onDismiss
+    )
     MainDialog.DeleteAll -> DeleteConfirmDialog(
         message = stringResource(
             if (isUnfilteredAllGroups) R.string.confirm_delete_all_profiles

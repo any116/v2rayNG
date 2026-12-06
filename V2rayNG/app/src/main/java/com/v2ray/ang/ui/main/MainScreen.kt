@@ -134,6 +134,11 @@ fun MainScreen(
             viewModel = viewModel,
             onEvent = { event ->
                 when (event) {
+                    is MainEvent.ShowUpdateOptions -> {
+                        dialogs.show(MainDialog.UpdateOptions(event.groupId))
+                        true
+                    }
+                    MainEvent.CloseUpdateOptions -> { dialogs.dismiss(); true }
                     is MainEvent.ShowQrCode -> { dialogs.show(MainDialog.QrCode(event.bitmap)); true }
                     is MainEvent.LocateProfile -> { locateTarget = event.target; true }
                     is MainEvent.ScrollToTop -> {
@@ -176,6 +181,7 @@ fun MainScreen(
             SideEffect { dialogs.confirmRemove = state.confirmRemove }
             MainDialogs(
                 dialog = dialogs.current,
+                updateOptions = state.updateOptions,
                 isUnfilteredAllGroups = state.isUnfilteredAllGroups,
                 onDismiss = dialogs.dismiss,
                 onAction = dispatch,

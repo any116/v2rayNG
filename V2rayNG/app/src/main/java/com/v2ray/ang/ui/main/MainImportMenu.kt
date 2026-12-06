@@ -39,6 +39,7 @@ private enum class MoreMenuItem(@StringRes val labelRes: Int) {
     TestAll(R.string.title_ping_all_server),
     TestAllRealPing(R.string.title_real_ping_all_server),
     UpdateSubscriptions(R.string.title_sub_update),
+    UpdateSubscriptionsMoreSettings(R.string.title_sub_update_more_settings),
 }
 
 private enum class ServerMenuItem(
@@ -79,6 +80,7 @@ fun MoreMenuContent(
                 MoreMenuItem.TestAll -> onAction(MainAction.TestAllServers)
                 MoreMenuItem.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
                 MoreMenuItem.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+                MoreMenuItem.UpdateSubscriptionsMoreSettings -> onAction(MainAction.OpenUpdateOptions)
             }
         },
     )

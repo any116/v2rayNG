@@ -30,6 +30,7 @@ class SubSettingViewModel @Inject constructor(
     private var changed = false
     private var finishing = false
     private var writeJob: Job? = null
+    private var updateJob: Job? = null
 
     private val _updateProgress = MutableStateFlow<SubUpdateProgress?>(null)
     val updateProgress: StateFlow<SubUpdateProgress?> = _updateProgress.asStateFlow()
@@ -46,9 +47,9 @@ class SubSettingViewModel @Inject constructor(
             is SubAction.RemoveConfirmed -> remove(action.subId)
             is SubAction.ToggleEnabled -> toggleEnabled(action.subId, action.enabled)
             is SubAction.Move -> move(action.fromId, action.toId)
+            SubAction.UpdateSubscriptions -> updateSubscriptions()
+            is SubAction.UpdateOptionsChanged -> setState { copy(updateOptions = action.options) }
             is SubAction.OpenUpdateOptions -> openUpdateOptions(action.subId)
-            is SubAction.UpdateOptionChanged ->
-                setState { copy(updateOptions = action.field.set(updateOptions, action.value)) }
             is SubAction.ConfirmUpdateOptions -> confirmUpdateOptions(action.subId)
             SubAction.DismissUpdateOptions -> setState { copy(updateOptions = persistedOptions) }
             is SubAction.ShareClicked -> platform(SubEvent.ShowShare(action.url))
@@ -148,6 +149,7 @@ class SubSettingViewModel @Inject constructor(
         val subscription = subId?.let { id ->
             state.subscriptions.firstOrNull { it.guid == id && it.hasUrl } ?: return
         }
+        setState { copy(updateOptions = persistedOptions) }
         platform(SubEvent.ShowUpdateOptions(subscription))
     }
 
@@ -177,15 +179,26 @@ class SubSettingViewModel @Inject constructor(
         reload()
     }
 
-    private fun confirmUpdateOptions(subId: String?) = launch(loading = true) {
+    private fun updateSubscriptions() {
+        if (updateJob?.isActive == true) return
+        updateJob = launch(loading = true) {
+            updateAll(SubUpdateOptions(updateSubscription = true))
+        }
+    }
+
+    private fun confirmUpdateOptions(subId: String?) {
+        if (updateJob?.isActive == true) return
         val options = state.updateOptions
-        repo.saveUpdateOptions(options)
-        persistedOptions = options
-        platform(SubEvent.CloseUpdateOptions)
-        if (subId == null) updateAll(options) else updateOne(subId, options)
+        updateJob = launch(loading = true) {
+            withContext(NonCancellable) { repo.saveUpdateOptions(options) }
+            persistedOptions = options
+            platform(SubEvent.CloseUpdateOptions)
+            if (subId == null) updateAll(options) else updateOne(subId, options)
+        }
     }
 
     private suspend fun updateAll(options: SubUpdateOptions) {
+        awaitWrites()
         if (!options.updateSubscription) {
             toastInfo(R.string.title_sub_update)
             return
@@ -201,7 +214,6 @@ class SubSettingViewModel @Inject constructor(
             return
         }
 
-        awaitWrites()
         val result = try {
             repo.updateAll { done, total -> _updateProgress.value = SubUpdateProgress(done, total) }
         } finally {

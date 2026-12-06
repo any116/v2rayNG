@@ -11,13 +11,6 @@ import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseUiState
 import com.v2ray.ang.util.Utils
 
-enum class UpdateOptionField {
-    UPDATE_SUBSCRIPTION,
-    AUTO_TEST_AFTER_UPDATE,
-    AUTO_REMOVE_INVALID,
-    AUTO_SORT_AFTER_TEST
-}
-
 enum class ShareMethod {
     QR_CODE,
     CLIPBOARD
@@ -54,8 +47,9 @@ sealed interface SubAction : BaseAction {
     data class ToggleEnabled(val subId: String, val enabled: Boolean) : SubAction
     data class Move(val fromId: String, val toId: String) : SubAction
 
+    data object UpdateSubscriptions : SubAction
+    data class UpdateOptionsChanged(val options: SubUpdateOptions) : SubAction
     data class OpenUpdateOptions(val subId: String? = null) : SubAction
-    data class UpdateOptionChanged(val field: UpdateOptionField, val value: Boolean) : SubAction
     data class ConfirmUpdateOptions(val subId: String?) : SubAction
     data object DismissUpdateOptions : SubAction
     data class ShareClicked(val url: String) : SubAction
@@ -89,9 +83,3 @@ fun List<SubscriptionItem>.toSubRows(): List<SubRow> = map { item ->
     )
 }
 
-fun UpdateOptionField.set(options: SubUpdateOptions, value: Boolean): SubUpdateOptions = when (this) {
-    UpdateOptionField.UPDATE_SUBSCRIPTION -> options.copy(updateSubscription = value)
-    UpdateOptionField.AUTO_TEST_AFTER_UPDATE -> options.copy(autoTestAfterUpdate = value)
-    UpdateOptionField.AUTO_REMOVE_INVALID -> options.copy(autoRemoveInvalid = value)
-    UpdateOptionField.AUTO_SORT_AFTER_TEST -> options.copy(autoSortAfterTest = value)
-}

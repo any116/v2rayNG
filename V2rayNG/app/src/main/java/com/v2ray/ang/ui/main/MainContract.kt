@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.main
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.Immutable
+import com.v2ray.ang.dto.SubUpdateOptions
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.ServerScrollPosition
@@ -36,6 +37,7 @@ data class MainUiState(
     val isRunning: Boolean = false,
     val isTesting: Boolean = false,
     val status: MainStatus = MainStatus.Disconnected,
+    val updateOptions: SubUpdateOptions = SubUpdateOptions(),
     val confirmRemove: Boolean = false,
     val doubleColumnDisplay: Boolean = false,
     val isSearchActive: Boolean = false,
@@ -67,6 +69,9 @@ sealed interface MainAction : BaseAction {
     data object RemoveInvalidServers : MainAction
     data object SortByTestResults : MainAction
     data object UpdateSubscriptions : MainAction
+    data object OpenUpdateOptions : MainAction
+    data class UpdateOptionsChanged(val options: SubUpdateOptions) : MainAction
+    data class ConfirmUpdateOptions(val groupId: String) : MainAction
     data object ExportAll : MainAction
     data object ImportFromQrCode : MainAction
     data object ImportFromClipboard : MainAction
@@ -118,6 +123,8 @@ sealed interface MainEvent : BaseEvent.Platform {
         val requireLocalNetwork: Boolean
     ) : MainEvent
     data class PickConfigFile(val groupId: String) : MainEvent
+    data class ShowUpdateOptions(val groupId: String) : MainEvent
+    data object CloseUpdateOptions : MainEvent
     data class ShowQrCode(val bitmap: Bitmap) : MainEvent
     data class LocateProfile(val target: LocateTarget) : MainEvent
     data class ScrollToTop(val groupId: String) : MainEvent

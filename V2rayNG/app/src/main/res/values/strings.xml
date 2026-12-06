@@ -591,4 +591,5 @@
     <string name="connection_test_empty_message">no details available</string>
     <string name="value_unknown">unknown</string>
 
+    <string name="title_sub_update_more_settings">Update subscriptions (more settings)</string>
 </resources>
