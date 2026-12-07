@@ -1,165 +1,83 @@
 diff --git a/libv2ray_main.go b/libv2ray_main.go
-index 601b783..0fccd0d 100644
+index 63db8ec..7cfbf09 100644
 --- a/libv2ray_main.go
 +++ b/libv2ray_main.go
-@@ -1,4 +1,5 @@
- package libv2ray
- 
- import (
-+	"context"
- 	"fmt"
-@@ -34,6 +35,8 @@ type CoreController struct {
- 	coreMutex       sync.Mutex
- 	coreInstance    *core.Instance
- 	IsRunning       bool
-+	ctx             context.Context
-+	cancel          context.CancelFunc
- }
- 
- // CoreCallbackHandler defines interface for receiving callbacks and notifications from the core service
-@@ -107,7 +110,12 @@ func (x *CoreController) StartLoop(configContent string, tunFd int32) (err error
+@@ -140,12 +140,11 @@ func (x *CoreController) StartLoop(configContent string, tunFd int32) error {
  		return nil
  	}
  
--	return x.doStartLoop(configContent)
-+	x.ctx, x.cancel = context.WithCancel(context.Background())
-+	err = x.doStartLoop(configContent)
-+	if err != nil && x.cancel != nil {
-+		x.doShutdown()
-+	}
-+	return err
- }
- 
- // StopLoop safely stops the core processing loop and releases resources
-@@ -138,6 +146,9 @@ func ReconcileBrowserDialer(dialerAddr string) {
- 
- // doShutdown shuts down the Xray instance and cleans up resources
- func (x *CoreController) doShutdown() {
-+	if x.cancel != nil {
-+		x.cancel()
-+	}
- 	if x.coreInstance != nil {
- 		if err := x.coreInstance.Close(); err != nil {
- 			log.Printf("core shutdown error: %v", err)
-@@ -146,6 +157,8 @@ func (x *CoreController) doShutdown() {
- 	}
- 	x.IsRunning = false
- 	x.statsManager = nil
-+	x.ctx = nil
-+	x.cancel = nil
- }
- 
- // doStartLoop sets up and starts the Xray core
-@@ -156,7 +169,7 @@ func (x *CoreController) doStartLoop(configContent string) error {
- 		return fmt.Errorf("config error: %w", err)
- 	}
- 
--	x.coreInstance, err = core.New(config)
-+	x.coreInstance, err = core.NewWithContext(x.ctx, config)
+-	instance, err := startCore(configContent, tunFd)
++	instance, err := x.startCore(configContent, tunFd)
  	if err != nil {
- 		return fmt.Errorf("core init failed: %w", err)
+ 		return err
  	}
+ 	x.instance = instance
+-	x.probeContext, x.cancelProbes = context.WithCancel(context.Background())
+ 	x.stats, _ = instance.GetFeature(corestats.ManagerType()).(corestats.Manager)
+ 	x.queueNotification(true)
+ 	return nil
+@@ -224,7 +223,7 @@ func ReconcileBrowserDialer(dialerAddr string) {
+ 	browser_dialer.Reload()
+ }
+ 
+-func startCore(configContent string, tunFd int32) (*core.Instance, error) {
++func (x *CoreController) startCore(configContent string, tunFd int32) (*core.Instance, error) {
+ 	coreInitMu.Lock()
+ 	defer coreInitMu.Unlock()
+ 
+@@ -235,16 +234,21 @@ func startCore(configContent string, tunFd int32) (*core.Instance, error) {
+ 
+ 	// Xray reads this process-wide descriptor when starting its TUN inbound.
+ 	setEnvVariable(tunFdKey, strconv.FormatInt(int64(tunFd), 10))
+-	instance, err := core.New(config)
++	// Share the core lifetime with delay probes.
++	ctx, cancel := context.WithCancel(context.Background())
++	instance, err := core.NewWithContext(ctx, config)
+ 	if err != nil {
++		cancel()
+ 		return nil, fmt.Errorf("core init failed: %w", err)
+ 	}
+ 	if err := instance.Start(); err != nil {
++		cancel()
+ 		if closeErr := instance.Close(); closeErr != nil {
+ 			log.Printf("core startup cleanup error: %v", closeErr)
+ 		}
+ 		return nil, fmt.Errorf("startup failed: %w", err)
+ 	}
++	x.probeContext, x.cancelProbes = ctx, cancel
+ 	return instance, nil
+ }
+ 
 diff --git a/libv2ray_utils.go b/libv2ray_utils.go
-index 342e516..03254d6 100644
+index c1e5766..b632c29 100644
 --- a/libv2ray_utils.go
 +++ b/libv2ray_utils.go
-@@ -53,13 +53,21 @@ func (x *CoreController) QueryAllOutboundTrafficStats() string {
+@@ -18,7 +18,7 @@ import (
+ 	coreserial "github.com/xtls/xray-core/infra/conf/serial"
+ )
+ 
+-const delayProbeTimeout = 12 * time.Second
++const delayProbeTimeout = 3 * time.Second
+ 
+ // QueryAllOutboundTrafficStats retrieves and resets all outbound traffic counters.
+ // Returns a single-line text in format: tag,direction,value;tag,direction,value;
+@@ -57,8 +57,8 @@ func (x *CoreController) QueryAllOutboundTrafficStats() string {
  }
  
  // MeasureDelay measures network latency to a specified URL through the current core instance
 -// Uses a 12-second timeout context and returns the round-trip time in milliseconds
 -// An error is returned if the connection fails or returns an unexpected status
-+// Uses a 3-second timeout context bound to the core lifecycle and returns the round-trip time in milliseconds
-+// An error is returned if the core is not running or the connection fails
++// Uses a 3-second timeout bound to the core lifecycle and returns the round-trip time in milliseconds
++// An error is returned if the core is not running, the connection fails, or the response status is unexpected
  func (x *CoreController) MeasureDelay(url string) (int64, error) {
--	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-+	x.coreMutex.Lock()
-+	running, instance, parent := x.IsRunning, x.coreInstance, x.ctx
-+	x.coreMutex.Unlock()
-+
-+	if !running || instance == nil || parent == nil {
-+		return -1, errors.New("core instance is nil")
-+	}
-+
-+	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
- 	defer cancel()
+ 	x.mu.Lock()
+ 	instance := x.instance
+@@ -160,7 +160,7 @@ func measureInstDelay(ctx context.Context, inst *core.Instance, url string) (int
  
--	return measureInstDelay(ctx, x.coreInstance, url)
-+	return measureInstDelay(ctx, instance, url)
- }
+ 	defer tr.CloseIdleConnections()
  
- // MeasureOutboundDelay measures the outbound delay for a given configuration and URL
-@@ -89,7 +97,11 @@ func MeasureOutboundDelay(ConfigureFileContent string, url string) (int64, error
- 		return -1, fmt.Errorf("startup failed: %w", err)
- 	}
- 	defer inst.Close()
--	return measureInstDelay(context.Background(), inst, url)
-+
-+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-+	defer cancel()
-+
-+	return measureInstDelay(ctx, inst, url)
- }
- 
- // measureInstDelay measures the delay for an instance to a given URL
-@@ -113,23 +125,20 @@ func measureInstDelay(ctx context.Context, inst *core.Instance, url string) (int
- 			return core.Dial(ctx, inst, dest)
- 		},
- 	}
-+	defer tr.CloseIdleConnections()
- 
- 	client := &http.Client{
- 		Transport: tr,
--		Timeout:   12 * time.Second,
-+		Timeout:   0,
- 	}
- 
- 	var minDuration int64 = -1
--	success := false
- 	var lastErr error
--
--	defer tr.CloseIdleConnections()
--
 -	const attempts = 2
 +	const attempts = 1
  	for i := 0; i < attempts; i++ {
- 		select {
- 		case <-ctx.Done():
--			if !success {
-+			if minDuration < 0 {
- 				return -1, ctx.Err()
- 			}
- 			return minDuration, nil
-@@ -149,27 +158,23 @@ func measureInstDelay(ctx context.Context, inst *core.Instance, url string) (int
- 			continue
- 		}
- 
--		_, err = io.Copy(io.Discard, resp.Body)
-+		_, readErr := io.Copy(io.Discard, resp.Body)
- 		resp.Body.Close()
--
- 		if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
- 			lastErr = fmt.Errorf("invalid status: %s", resp.Status)
- 			continue
- 		}
--
--		if err != nil {
--			lastErr = fmt.Errorf("failed to read response body: %w", err)
-+		if readErr != nil {
-+			lastErr = fmt.Errorf("failed to read response body: %w", readErr)
- 			continue
- 		}
- 
- 		duration := time.Since(start).Milliseconds()
--		if !success || duration < minDuration {
-+		if minDuration < 0 || duration < minDuration {
- 			minDuration = duration
- 		}
--
--		success = true
- 	}
--	if !success {
-+	if minDuration < 0 {
- 		return -1, lastErr
- 	}
- 	return minDuration, nil
+ 		if ctx.Err() != nil {
+ 			break
