@@ -7,10 +7,10 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +47,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
@@ -68,6 +69,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -210,7 +212,7 @@ internal fun MainPushDrawer(
     val isResumed = lifecycleState == Lifecycle.State.RESUMED
     val drawerInteractive = visible && isResumed
     val homeInteractive = !visible && isResumed
-    val inputMode = LocalInputModeManager.current.inputMode
+    val keyboardInput = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val maxWidth = with(density) { DrawerMaxWidth.toPx() }
@@ -224,20 +226,22 @@ internal fun MainPushDrawer(
     val closeLabel = stringResource(R.string.navigation_drawer_close)
     val paneLabel = stringResource(R.string.navigation_drawer_title)
     var wasVisible by remember { mutableStateOf(false) }
+    var drawerHasFocus by remember { mutableStateOf(false) }
+    var homeHasFocus by remember { mutableStateOf(false) }
 
     // Requesting keyboard focus after a touch leaves Material's focus state layer on menu buttons.
     // Also leave focus to the new destination while this retained home is below RESUMED.
-    LaunchedEffect(visible, isResumed, inputMode) {
-        when (mainDrawerFocusAction(visible, wasVisible, isResumed, inputMode == InputMode.Keyboard)) {
+    LaunchedEffect(visible, isResumed, keyboardInput) {
+        when (mainDrawerFocusAction(visible, wasVisible, isResumed, keyboardInput)) {
             MainDrawerFocusAction.NONE -> Unit
-            MainDrawerFocusAction.CLEAR -> focusManager.clearFocus(force = true)
+            MainDrawerFocusAction.CLEAR -> {
+                if (drawerHasFocus || homeHasFocus) focusManager.clearFocus()
+            }
             MainDrawerFocusAction.DRAWER -> {
-                focusManager.clearFocus(force = true)
-                drawerFocus.requestFocus()
+                if (!drawerHasFocus) drawerFocus.requestFocus()
             }
             MainDrawerFocusAction.HOME -> {
-                focusManager.clearFocus(force = true)
-                homeFocus.requestFocus()
+                if (!homeHasFocus) homeFocus.requestFocus()
             }
         }
         if (isResumed) {
@@ -268,6 +272,7 @@ internal fun MainPushDrawer(
                 }
                 .focusRequester(drawerFocus)
                 .focusProperties { onEnter = { if (!drawerInteractive) cancelFocusChange() } }
+                .onFocusChanged { drawerHasFocus = it.hasFocus }
                 .focusGroup()
                 .focusProperties { if (!drawerInteractive) canFocus = false }
                 .then(
@@ -301,7 +306,8 @@ internal fun MainPushDrawer(
                     .fillMaxSize()
                     .focusRequester(homeFocus)
                     .focusProperties { onEnter = { if (!homeInteractive) cancelFocusChange() } }
-                    .focusRestorer()
+                    .then(if (keyboardInput) Modifier.focusRestorer() else Modifier)
+                    .onFocusChanged { homeHasFocus = it.hasFocus }
                     .focusGroup()
                     .focusProperties { if (!homeInteractive) canFocus = false }
                     .then(if (homeInteractive) Modifier else Modifier.clearAndSetSemantics { })
@@ -313,14 +319,15 @@ internal fun MainPushDrawer(
                 Box(
                     Modifier
                         .matchParentSize()
-                        .clickable(
-                            interactionSource = null,
-                            indication = null,
-                            enabled = isResumed,
-                            onClickLabel = closeLabel,
-                            onClick = close
+                        .pointerInput(drawerInteractive, close) {
+                            if (drawerInteractive) detectTapGestures { close() }
+                        }
+                        .then(
+                            if (drawerInteractive) Modifier.semantics {
+                                contentDescription = closeLabel
+                                onClick(label = closeLabel) { close(); true }
+                            } else Modifier
                         )
-                        .semantics { this.contentDescription = closeLabel }
                 )
             }
         }
