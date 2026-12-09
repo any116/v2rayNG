@@ -20,6 +20,7 @@ import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.dto.ConnectionTestResponse
 import com.v2ray.ang.dto.ConnectionTestResult
+import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.enums.BrowserDialerMode
 import com.v2ray.ang.extension.delay
@@ -77,6 +78,9 @@ object CoreServiceManager {
     // Protected by coreLifecycleMutex, like the core launch/reload itself.
     private var currentSocksPort: Int? = null
 
+    // Protected by coreLifecycleMutex. A handover is not permission to adopt a new DB selection.
+    private var currentConfigContext: CoreConfigContext? = null
+
     private val bgScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error ->
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: Uncaught background failure", error)
@@ -108,7 +112,7 @@ object CoreServiceManager {
 
     fun getRunningServerName() = currentConfig?.remarks.orEmpty()
 
-    fun getCurrentConfig(): ProfileItem? = currentConfig
+    fun getCurrentConfig(): ProfileItem? = currentConfig?.copy()
 
     /** Captures the lifecycle generation when a start request is accepted. */
     fun startRequestToken(): Long = lifecycleGeneration.get()
@@ -192,8 +196,16 @@ object CoreServiceManager {
             ensureStartCurrent(requestToken)
             registerReceiverSafely(service)
         }
+        val profileDao = PlatformDependencies.profileDao(service)
+        val settings = PlatformDependencies.settingsStore(service)
+        val guid = profileDao.selectedGuid()
+            ?: settings.string(SettingsStore.KEY_SELECTED_SERVER)
+            ?: error("No server selected")
+        val configContext = CoreConfigContextBuilder.build(service, guid)
+            ?: error("Failed to build config context")
         currentVpnInterface = vpnInterface
-        launchCore(service, vpnInterface, socksPort, requestToken = requestToken)
+        launchCore(service, vpnInterface, socksPort, configContext, requestToken = requestToken)
+        currentConfigContext = configContext
         currentSocksPort = socksPort
         startNetworkMonitor(service)
     }
@@ -226,29 +238,24 @@ object CoreServiceManager {
     }
 
     @Throws(Exception::class)
-    private suspend fun launchCore(
+    private fun launchCore(
         service: Service,
         vpnInterface: ParcelFileDescriptor?,
         socksPort: Int,
+        configContext: CoreConfigContext,
         isReload: Boolean = false,
         requestToken: Long? = null,
     ) {
-        // Authoritative single-row reads: this is a strong-consistency point, not a snapshot read.
-        // The caller refreshed the SettingsStore snapshot first, so every Prefs.* read below is warm.
-        val profileDao = PlatformDependencies.profileDao(service)
-        val settings = PlatformDependencies.settingsStore(service)
-
-        val guid = profileDao.selectedGuid()
-            ?: settings.string(SettingsStore.KEY_SELECTED_SERVER)
-            ?: error("No server selected")
-        val config = profileDao.findByGuid(guid) ?: error("Failed to decode server config")
+        // Both startup and network reload render the same resolved plan. Only explicit startup
+        // reads SELECTED_SERVER; subscription replacement must not redirect an existing session.
+        val config = configContext.selectedProfile
 
         if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_WARN_INSECURE, "")
         }
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
-        val result = CoreConfigManager.getV2rayConfig(service, guid, socksPort)
+        val result = CoreConfigManager.getV2rayConfig(configContext, socksPort)
         LogUtil.d(AppConfig.TAG, result.content)
         if (!result.status) {
             error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
@@ -340,6 +347,7 @@ object CoreServiceManager {
                             LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop V2Ray loop", e)
                         } finally {
                             currentConfig = null
+                            currentConfigContext = null
                             currentSocksPort = null
                         }
                     }
@@ -375,8 +383,9 @@ object CoreServiceManager {
      * Restarts the core in place after the upstream network changed: service, notification and VPN
      * interface all stay up, so none of this is visible.
      *
-     * The config is rebuilt on purpose — outbound server domains are resolved while building it,
-     * and an address resolved on a network that is gone can be unusable on the new one.
+     * The config is rebuilt from the running session's resolved plan, never the current database
+     * selection. Outbound server domains are still resolved again because addresses from the old
+     * network may be unusable on the new one. Explicit restarts adopt database changes instead.
      */
     private suspend fun reloadCore(generation: Long, sequence: Long): Boolean {
         if (generation != lifecycleGeneration.get()) return false
@@ -391,10 +400,18 @@ object CoreServiceManager {
 
                 val tunFd = currentVpnInterface
                 val socksPort = checkNotNull(currentSocksPort)
-                LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
+                val configContext = checkNotNull(currentConfigContext)
+                LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start for ${configContext.guid}")
                 withContext(NonCancellable) {
                     coreController.stopLoop()
-                    launchCore(service, tunFd, socksPort, isReload = true)
+                    launchCore(
+                        service,
+                        tunFd,
+                        socksPort,
+                        configContext,
+                        isReload = true,
+                        requestToken = generation
+                    )
                 }
                 LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
                 true

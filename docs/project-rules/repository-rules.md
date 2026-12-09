@@ -106,6 +106,9 @@ open class XxxRepository @Inject constructor(
 - 写操作优先用 `@Upsert` / `@Insert(REPLACE)`；跨表一致性用 `@Transaction` 组合方法
   （样板：`ProfileDao.deleteProfiles`、`importGroupBatches`、`SubscriptionDao.removeWithDefault`）。
   投影删除必须同时清理 `profiles` / `profile_stats` / `profile_raw` 三张表。
+- 自动测速后的清理必须经 `ProfileDao.deleteInvalidProfilesExceptSelected`，在同一事务内读取
+  当前选中 GUID、查询失败项并删除，避免切网导致的临时失败触发自动改选。手动删除入口的
+  回退语义不变；不要用进程内设置快照在事务外过滤选中项。
 - `IN (:list)` 参数受 SQLite 变量上限约束，超过 `ProfileDao.SQLITE_VAR_LIMIT`（900）必须先
   `chunked(...)`。
 - 轻量派生列（`dedupeKey`）允许惰性回填：`backfillDedupeKeys` 分批写，避免一次事务中
@@ -127,6 +130,10 @@ open class XxxRepository @Inject constructor(
 - 非替换导入（`append = true`）保留旧配置，但将本次导入作为一个整体放到**所属分组顶部**，
   与手动新建配置一致；同次导入保持暂存流顺序，不能逐批置顶导致批次倒序。“全部”页仍以订阅顺序优先。
   `append = false` 的订阅替换保持源顺序，从 `SORT_STEP` 开始排列，不改变选中项修复规则。
+- 订阅替换使用 `ProfileReplacementIdentity` 匹配选中项：普通节点比较 `duplicateIdentity()`，
+  `CUSTOM` / `CUSTOM_OUTBOUND` 还须比较规范化 raw JSON，不能只凭同地址端口认定同一节点。
+  旧 raw 在删除前读取一次；忽略 JSON 对象键顺序及顶层显示备注/出站标签，保留嵌套路由标签、
+  认证与传输字段。缺失/不可解析的 raw 不视为等价；无匹配时沿用已有选择回退规则。
 - 这里改变的是持久化排序，不是仅反转显示：`findByRemarks` 继续按全局列表顺序解析重名，
   因此同组新导入的重名配置优先，但不会因此直接切换仍有效的选中 GUID。
   同组导入与订阅更新按事务顺序生效；更新仍会替换该组全部旧条目，包含之前手工导入的条目。

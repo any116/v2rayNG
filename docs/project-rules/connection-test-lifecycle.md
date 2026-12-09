@@ -48,6 +48,9 @@
   的 `PagingSource` 失效 → `LazyPagingItems` 自动重取受影响行。
   因此 `MainViewModel.handleServiceEvent` 里 `MeasureConfigSuccess` 是 **no-op**，
   不要再写"批量结果合并刷新"的自定义去抖（当前数据层已经通过 Room 失效通知刷新）。
+- 自动清理经 `AngConfigManager.removeInvalidServer` →
+  `ProfileDao.deleteInvalidProfilesExceptSelected`，事务内保留当前选中项；短暂测速失败不得
+  通过自动删除触发改选。其它失败项仍按用户启用的清理选项处理，手动删除语义不变。
 - 单次写全表会闪屏：写入节流只在写侧做，读侧绝不轮询数据库。
 
 ## 失效点

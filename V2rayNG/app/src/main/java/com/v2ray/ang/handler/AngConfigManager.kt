@@ -744,18 +744,11 @@ object AngConfigManager {
     }
 
     /**
-     * Removes invalid server configurations for a subscription.
-     *
-     * @param subId The subscription ID.
+     * Automatic post-test cleanup keeps the selected profile even if a handover broke its probe.
+     * Selection and deletion are serialized by the DAO transaction, including cross-process writes.
      */
     suspend fun removeInvalidServer(subId: String) {
-        val targets = profileDao.invalidGuids(subId, "")
-        if (targets.isEmpty()) return
-        profileDao.deleteProfiles(targets)
-        settingsStore.poke(
-            SettingsStore.KEY_SELECTED_SERVER,
-            profileDao.selectedGuid(),
-        )
+        profileDao.deleteInvalidProfilesExceptSelected(subId)
     }
 
     /**

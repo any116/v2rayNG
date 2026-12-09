@@ -11,8 +11,6 @@ import com.v2ray.ang.dto.V2rayConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.data.Prefs
-import com.v2ray.ang.data.dao.ProfileDao
-import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
@@ -30,8 +28,6 @@ object CoreConfigManager {
     private var initConfigCache: String? = null
     private var initConfigCacheWithTun: String? = null
 
-    private fun profileDao(context: Context): ProfileDao = PlatformDependencies.profileDao(context)
-
     //region get config function
 
     /**
@@ -46,18 +42,34 @@ object CoreConfigManager {
                     guid = guid,
                     errorMessage = "Failed to build config context"
                 )
-            RootCertificateManager.prepareCoreCertificateFile(context)
-            if (configContext.isCustom) {
-                buildV2rayCustomConfig(context, configContext)
-            } else {
-                val port = socksPort ?: SettingsManager.getSocksPort()
-                toConfigResult(configContext, buildUnifiedConfig(configContext, port))
-            }
+            getV2rayConfig(configContext, socksPort ?: SettingsManager.getSocksPort())
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
             ConfigResult(
                 status = false,
                 guid = guid,
+                errorMessage = "Failed to get V2ray config: ${e.message ?: e.javaClass.simpleName}"
+            )
+        }
+    }
+
+    /**
+     * Rebuild from session-owned inputs without querying the selected guid, profiles or routes.
+     * DNS hosts are resolved anew; caching the previously generated JSON would pin old-network IPs.
+     */
+    internal fun getV2rayConfig(configContext: CoreConfigContext, socksPort: Int): ConfigResult {
+        return try {
+            RootCertificateManager.prepareCoreCertificateFile(configContext.context)
+            if (configContext.isCustom) {
+                buildV2rayCustomConfig(configContext.context, configContext)
+            } else {
+                toConfigResult(configContext, buildUnifiedConfig(configContext, socksPort))
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to rebuild session config", e)
+            ConfigResult(
+                status = false,
+                guid = configContext.guid,
                 errorMessage = "Failed to get V2ray config: ${e.message ?: e.javaClass.simpleName}"
             )
         }
@@ -98,12 +110,12 @@ object CoreConfigManager {
     /**
      * Build configuration for custom profiles.
      */
-    private suspend fun buildV2rayCustomConfig(
+    private fun buildV2rayCustomConfig(
         context: Context,
         configContext: CoreConfigContext,
     ): ConfigResult {
-        // Raw configuration is read from the Room repository.
-        val raw = profileDao(context).raw(configContext.guid)
+        // Read from the session plan even if subscription replacement removed the original row.
+        val raw = configContext.rawConfig
             ?: return ConfigResult(
                 status = false,
                 guid = configContext.guid,
@@ -913,7 +925,8 @@ object CoreConfigManager {
         if (profileItem.configType == EConfigType.CUSTOM_OUTBOUND) {
             return rawConfig?.let { JsonUtil.fromJsonSafe(it, V2rayConfig.OutboundBean::class.java) }
         }
-        return CoreOutboundBuilder.convert(profileItem)
+        // Some protocol builders normalize transport fields in place. Never mutate session inputs.
+        return CoreOutboundBuilder.convert(profileItem.copy())
     }
 
     //endregion

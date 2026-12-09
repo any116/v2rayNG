@@ -11,6 +11,7 @@ import androidx.room3.Upsert
 import androidx.room3.paging.PagingSourceDaoReturnTypeConverter
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.PROFILE_PAYLOAD_VERSION
+import com.v2ray.ang.data.ProfileReplacementIdentity
 import com.v2ray.ang.data.computeDedupeKey
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileMetadataItem
@@ -705,6 +706,18 @@ interface ProfileDao {
     // ---- Cleanup: invalid / duplicate ----
     // Both carry :query so "only act on currently visible rows" keeps the pre-Room semantics.
 
+    /**
+     * Automatic post-test cleanup must not turn a transient network failure into a new selection.
+     * Read the selection and failures inside the deletion transaction, not from a process snapshot.
+     * Explicit user deletions still use deleteProfiles() and retain their existing fallback policy.
+     */
+    @Transaction
+    suspend fun deleteInvalidProfilesExceptSelected(subscriptionId: String): Int {
+        val selected = selectedGuid()
+        val targets = invalidGuids(subscriptionId, "").filter { it != selected }
+        return deleteProfiles(targets)
+    }
+
     suspend fun invalidGuids(subscriptionId: String, query: String): List<String> =
         if (subscriptionId.isEmpty()) invalidGuidsInAll(query) else invalidGuidsInGroup(subscriptionId, query)
 
@@ -925,9 +938,9 @@ interface ProfileDao {
      * dropped first. If the selected profile is among them and the incoming set carries an
      * identical configuration, the selection is
      * repointed inside the same transaction and that guid is returned so the repository can
-     * poke its snapshot. Replacement matching compares duplicateIdentity() objects directly
-     * instead of hashing every incoming profile: both sides are already in memory, so SHA-256
-     * would be pure cost.
+     * poke its snapshot. Replacement matching compares duplicateIdentity() objects directly;
+     * CUSTOM/CUSTOM_OUTBOUND also compare normalized raw JSON, since address/port metadata alone
+     * cannot distinguish credentials, transports or routing. The old raw is read before deletion.
      *
      * groupSortOrder is pre-filled with the owning subscription's sortOrder, read in this same
      * transaction via [groupSortOrderOf] — the exact expression GROUP_ORDER_TRIGGERS compare
@@ -955,8 +968,9 @@ interface ProfileDao {
         if (!append) {
             val old = guidsInGroup(subscriptionId)
             if (selected != null && selected in old) {
-                val identity = findByGuid(selected)?.duplicateIdentity()
-                replacement = profiles.firstOrNull { identity != null && it.duplicateIdentity() == identity }?.guid
+                val identity = findByGuid(selected)?.let { ProfileReplacementIdentity(it, raw(selected)) }
+                val rawByGuid = raws.associate { it.guid to it.content }
+                replacement = profiles.firstOrNull { identity?.matches(it, rawByGuid[it.guid]) == true }?.guid
             }
             old.chunked(SQLITE_VAR_LIMIT).forEach {
                 deleteProfileRows(it)
@@ -1059,7 +1073,8 @@ interface ProfileDao {
         val groupOrder = groupSortOrderOf(subscriptionId) ?: return 0
         val selected = selectedGuid()
         val selectedProfile = if (!append && selected != null) findByGuid(selected) else null
-        val identity = selectedProfile?.takeIf { it.subscriptionId == subscriptionId }?.duplicateIdentity()
+        val identity = selectedProfile?.takeIf { it.subscriptionId == subscriptionId }
+            ?.let { ProfileReplacementIdentity(it, raw(it.guid)) }
         var replacement: String? = null
         val base = importSortBase(subscriptionId, append, profileCount)
         if (!append) {
@@ -1084,7 +1099,7 @@ interface ProfileDao {
                     groupSortOrder = groupOrder,
                     dedupeKey = ""
                 )
-                if (replacement == null && identity != null && profile.duplicateIdentity() == identity) {
+                if (replacement == null && identity?.matches(profile, entry.rawConfig) == true) {
                     replacement = profile.guid
                 }
                 profiles.add(profile)

@@ -13,7 +13,6 @@ import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.isNotNullEmpty
-import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 
@@ -28,18 +27,38 @@ object CoreConfigContextBuilder {
         get() = EConfigType.entries.filter { it.isComplexType() }.map { it.value }
 
     /**
-     * Returns null only when the selected profile cannot be loaded.
+     * Resolves a session's profile and dependencies once. Returns null when the primary profile
+     * cannot be loaded or resolved; network reloads must reuse the returned plan instead.
      */
-    suspend fun build(context: Context, guid: String): CoreConfigContext? {
-        val profileDao = PlatformDependencies.profileDao(context)
+    suspend fun build(context: Context, guid: String): CoreConfigContext? = build(
+        context,
+        guid,
+        PlatformDependencies.profileDao(context),
+        PlatformDependencies.subscriptionDao(context),
+        PlatformDependencies.routingDao(context)
+    )
+
+    internal suspend fun build(
+        context: Context,
+        guid: String,
+        profileDao: ProfileDao,
+        subscriptionDao: SubscriptionDao,
+        routingDao: RoutingDao
+    ): CoreConfigContext? {
         val config = profileDao.findByGuid(guid) ?: return null
 
-        // CUSTOM is handled entirely by CoreConfigManager.
+        // Keep the raw document too: a subscription refresh can remove this guid before a handover.
         if (config.configType == EConfigType.CUSTOM) {
-            return CoreConfigContext(context = context, guid = guid, isCustom = true)
+            return CoreConfigContext(
+                context = context,
+                guid = guid,
+                selectedProfile = config,
+                isCustom = true,
+                rawConfig = profileDao.raw(guid)
+            )
         }
 
-        val scope = ConfigScope(context)
+        val scope = ConfigScope(profileDao, subscriptionDao, routingDao)
         // Loaded once, consumed by both the routing-outbound resolver and the DTO.
         val routingRulesets = scope.routingDao.all()
 
@@ -55,6 +74,7 @@ object CoreConfigContextBuilder {
         return CoreConfigContext(
             context = context,
             guid = guid,
+            selectedProfile = config,
             resolvedOutbounds = resolvedOutbounds,
             routingDomainRules = routingDomainRules,
             routingRulesets = routingRulesets,
@@ -62,11 +82,15 @@ object CoreConfigContextBuilder {
     }
 
     /** Per-build handle on the DAOs, so the private resolvers stay free of Context plumbing. */
-    private class ConfigScope(context: Context) {
-        val profileDao: ProfileDao = PlatformDependencies.profileDao(context)
-        val subscriptionDao: SubscriptionDao = PlatformDependencies.subscriptionDao(context)
-        val routingDao: RoutingDao = PlatformDependencies.routingDao(context)
+    private class ConfigScope(
+        val profileDao: ProfileDao,
+        val subscriptionDao: SubscriptionDao,
+        val routingDao: RoutingDao
+    ) {
         val complexTypes: List<Int> = complexTypeValues
+
+        suspend fun profileByRemarks(remarks: String?): ProfileItem? =
+            remarks?.takeIf { it.isNotEmpty() }?.let { profileDao.findByRemarks(it) }
     }
 
     /**
@@ -130,7 +154,7 @@ object CoreConfigContextBuilder {
         for (tag in candidateTags) {
             if (!processedTags.add(tag)) continue
             try {
-                val profile = SettingsManager.getServerViaRemarks(tag) ?: run {
+                val profile = scope.profileByRemarks(tag) ?: run {
                     LogUtil.w(AppConfig.TAG, "Routing tag '$tag' has no matching profile — falling back to proxy at routing time")
                     continue
                 }
@@ -194,7 +218,7 @@ object CoreConfigContextBuilder {
         return try {
             val resolved = mutableListOf<ProfileItem>()
             for (remark in chain.split(",")) {
-                val profile = SettingsManager.getServerViaRemarks(remark) ?: continue
+                val profile = scope.profileByRemarks(remark) ?: continue
                 if (!profile.server.isNotNullEmpty()) continue
                 if (!(Utils.isPureIpAddress(profile.server!!) || Utils.isValidUrl(profile.server!!))) continue
                 if (profile.configType.isComplexType()) continue
@@ -235,9 +259,9 @@ object CoreConfigContextBuilder {
                 resolved.add(hop)
             }
 
-            addHop(subItem.nextProfile, "exit", SettingsManager.getServerViaRemarks(subItem.nextProfile))
+            addHop(subItem.nextProfile, "exit", scope.profileByRemarks(subItem.nextProfile))
             resolved.add(config)
-            addHop(subItem.prevProfile, "entry", SettingsManager.getServerViaRemarks(subItem.prevProfile))
+            addHop(subItem.prevProfile, "entry", scope.profileByRemarks(subItem.prevProfile))
             resolved
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to resolve proxy chain from group for '${config.remarks}'", e)

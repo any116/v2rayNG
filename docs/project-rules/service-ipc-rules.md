@@ -66,6 +66,22 @@ Room 的跨进程一致性靠 `DatabaseModule` 的 `enableMultiInstanceInvalidat
   以保持 Android 创建 Receiver 所需的 `ContextImpl`；Activity / Service / Tile 才使用
   `AppLocaleManager.localizedContext` 做 locale 包装。
 
+## 3.1 网络切换与运行配置
+
+- 数据库的 `SELECTED_SERVER` 表示下一次启动要采用的选择，不等同于守护进程已经运行的配置。
+  订阅替换会重新分配 GUID，删除/修复也可能改写选择；不能把网络恢复当成显式切换节点。
+- `CoreServiceManager` 在普通启动时构建并保存 `CoreConfigContext`，停止时在
+  `coreLifecycleMutex` 内清空。Wi-Fi/移动数据切换只使用这个运行计划，禁止重读选择、节点、
+  订阅链、策略组成员和路由表。自定义完整配置及出站的 raw JSON 必须包含在计划中，
+  即使数据库原 GUID 已删除也能重载。
+- 重载仍重新生成内核 JSON、重新解析出站域名，不能缓存含旧网络解析结果的 JSON 来代替输入快照。
+  普通启动/显式重启重新读取持久数据；全局设置读取维持既有规则。
+- `ProfileItem` 是可变领域对象，协议构建前须复制，不能让协议规范化污染保留的运行计划；
+  对外的当前配置查询也只返回副本。
+- 网络重载沿用生命周期 generation 检查，停止请求不能被不可取消区内的迟到启动覆盖。
+- 策略组仍按其配置的策略选择成员，本约束不承诺固定某个策略组出口。
+- 回归用例：`CoreConfigSnapshotTest` 覆盖选中项变化、原节点/链/路由目标删除及自定义原文保留。
+
 ## 4. Receiver 规范
 
 - manifest 注册的三个：`BootReceiver`（开机自启）、`TaskerReceiver`（第三方自动化）、
