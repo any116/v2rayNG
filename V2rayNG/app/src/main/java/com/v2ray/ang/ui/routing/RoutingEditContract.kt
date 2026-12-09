@@ -88,7 +88,7 @@ fun RulesetItem?.toRoutingForm(): RoutingForm = RoutingForm(
 fun RulesetItem.applyRoutingForm(form: RoutingForm): RulesetItem = copy(
     remarks = form.remarks,
     locked = form.locked,
-    domain = form.domain.toCsvList(),
+    domain = if (form.domain == domain?.joinToString(",").orEmpty()) domain else form.domain.toCsvList(),
     ip = form.ip.toCsvList(),
     process = form.process.toCsvList(),
     protocol = form.protocol.toCsvList(),
