@@ -60,17 +60,20 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
 
     private val notificationKey = params.id.toString()
     private val notificationId = lazy { NotificationHelper.allocateNotificationId(notificationKey) }
+    private val initialForegroundInfo by lazy { createForegroundInfo() }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = initialForegroundInfo
 
     override suspend fun doWork(): Result {
-        val subIds = inputSubIds()
-        if (subIds.isEmpty()) {
-            LogUtil.w(AppConfig.TAG, "SubscriptionUpdateWorker: no subscription ids")
-            return Result.success()
-        }
-
         return try {
+            val subIds = inputSubIds()
+            if (subIds.isEmpty()) {
+                LogUtil.w(AppConfig.TAG, "SubscriptionUpdateWorker: no subscription ids")
+                return Result.success()
+            }
+
             try {
-                setForeground(createForegroundInfo())
+                setForeground(getForegroundInfo())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

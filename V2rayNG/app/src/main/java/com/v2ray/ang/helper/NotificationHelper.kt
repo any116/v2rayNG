@@ -146,11 +146,13 @@ object NotificationHelper {
     ): ForegroundInfo {
         ensureChannelCreated(channelType, context)
         val builder = buildNotificationBuilder(channelType, context, title, content, action)
+            .setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         synchronized(builderLock) {
             builderCache[notificationId] = builder
         }
         val notification = builder.build()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
                 notificationId,
                 notification,

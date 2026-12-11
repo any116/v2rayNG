@@ -249,6 +249,11 @@
             android:exported="false"
             android:process=":bg" />
 
+        <service
+            android:name="androidx.work.impl.background.systemjob.SystemJobService"
+            android:process=":bg"
+            tools:node="merge" />
+
         <!-- WorkManager owns this foreground service for subscription data synchronization. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
