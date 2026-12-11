@@ -1,17 +1,10 @@
 package com.v2ray.ang.ui.checkupdate
 
 import androidx.compose.runtime.Immutable
+import com.v2ray.ang.dto.UpdateInfo
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseUiState
-
-/** A confirmed, downloadable update. */
-@Immutable
-data class UpdateInfo(
-    val version: String,
-    val releaseNotes: String,
-    val downloadUrl: String
-)
 
 /**
  * The single state of the update-check screen.
@@ -19,6 +12,7 @@ data class UpdateInfo(
 @Immutable
 data class CheckUpdateUiState(
     val checkPreRelease: Boolean = false,
+    val autoCheck: Boolean = false,
     val versionText: String = ""
 ) : BaseUiState
 
@@ -26,6 +20,7 @@ data class CheckUpdateUiState(
 sealed interface CheckUpdateAction : BaseAction {
     data object Back : CheckUpdateAction
     data class TogglePreRelease(val enabled: Boolean) : CheckUpdateAction
+    data class ToggleAutoCheck(val enabled: Boolean) : CheckUpdateAction
     data object CheckNow : CheckUpdateAction
     data class DownloadConfirmed(val url: String) : CheckUpdateAction
 }

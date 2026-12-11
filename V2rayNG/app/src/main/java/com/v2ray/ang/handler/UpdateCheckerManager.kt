@@ -3,18 +3,16 @@ package com.v2ray.ang.handler
 import android.os.Build
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
-import com.v2ray.ang.dto.CheckUpdateResult
 import com.v2ray.ang.dto.GitHubRelease
+import com.v2ray.ang.dto.UpdateInfo
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.extension.concatUrl
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 object UpdateCheckerManager {
-    suspend fun checkForUpdate(includePreRelease: Boolean = false): CheckUpdateResult = withContext(Dispatchers.IO) {
+    internal suspend fun checkForUpdate(includePreRelease: Boolean): UpdateInfo? {
         val url = if (includePreRelease) {
             AppConfig.APP_API_URL
         } else {
@@ -55,23 +53,14 @@ object UpdateCheckerManager {
         }
 
         val latestVersion = latestRelease.tagName.removePrefix("v")
-        LogUtil.i(
-            AppConfig.TAG,
-            "Found new version: $latestVersion (current: ${BuildConfig.VERSION_NAME})"
-        )
+        if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) <= 0) return null
 
-        return@withContext if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) > 0) {
-            val downloadUrl = getDownloadUrl(latestRelease, Build.SUPPORTED_ABIS[0])
-            CheckUpdateResult(
-                hasUpdate = true,
-                latestVersion = latestVersion,
-                releaseNotes = latestRelease.body,
-                downloadUrl = downloadUrl,
-                isPreRelease = latestRelease.prerelease
-            )
-        } else {
-            CheckUpdateResult(hasUpdate = false)
-        }
+        LogUtil.i(AppConfig.TAG, "Found new version: $latestVersion (current: ${BuildConfig.VERSION_NAME})")
+        return UpdateInfo(
+            version = latestVersion,
+            releaseNotes = latestRelease.body.orEmpty(),
+            downloadUrl = getDownloadUrl(latestRelease, Build.SUPPORTED_ABIS[0])
+        )
     }
 
     private fun compareVersions(version1: String, version2: String): Int {
@@ -99,7 +88,7 @@ object UpdateCheckerManager {
             assetsByAbi.firstOrNull { !it.name.contains(fDroid) }
         }
 
-        return asset?.browserDownloadUrl
+        return asset?.browserDownloadUrl?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("No compatible APK found")
     }
 }

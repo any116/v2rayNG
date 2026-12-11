@@ -3,9 +3,9 @@ package com.v2ray.ang.ui.checkupdate
 import com.v2ray.ang.R
 import com.v2ray.ang.data.repository.CheckUpdateRepository
 import com.v2ray.ang.ui.AppRoute
-import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import javax.inject.Inject
@@ -16,89 +16,89 @@ class CheckUpdateViewModel @Inject constructor(
 ) : BaseViewModel<CheckUpdateUiState, CheckUpdateAction>(CheckUpdateUiState()) {
 
     private var checkJob: Job? = null
-    private var checkingPreRelease: Boolean? = null
-    private var preReleaseObserver: Job? = null
+    private var preReleaseWrite: Job? = null
+    private var autoCheckWrite: Job? = null
 
     init {
-        val preRelease = repo.isCheckPreRelease()
-        setState { copy(checkPreRelease = preRelease, versionText = repo.appVersionText()) }
-
-        launch(onError = { /* the version line keeps the short form; launch already logged it */ }) {
+        setState {
+            copy(
+                checkPreRelease = repo.isCheckPreRelease(),
+                autoCheck = repo.isAutoCheckEnabled(),
+                versionText = repo.appVersionText()
+            )
+        }
+        launch(onError = {}) {
             val text = repo.fullVersionText()
             setState { copy(versionText = text) }
         }
-
-        check(preRelease)
     }
 
     override fun onAction(action: CheckUpdateAction) {
         when (action) {
-            CheckUpdateAction.Back -> finishWith(BaseResult.Cancelled)
+            CheckUpdateAction.Back -> finishWith()
             is CheckUpdateAction.TogglePreRelease -> togglePreRelease(action.enabled)
-            CheckUpdateAction.CheckNow -> check(state.checkPreRelease)
+            is CheckUpdateAction.ToggleAutoCheck -> toggleAutoCheck(action.enabled)
+            CheckUpdateAction.CheckNow -> check()
             is CheckUpdateAction.DownloadConfirmed -> download(action.url)
         }
     }
 
     override fun onCleared() {
         checkJob?.cancel()
-        preReleaseObserver?.cancel()
+        preReleaseWrite?.cancel()
+        autoCheckWrite?.cancel()
         super.onCleared()
     }
 
+    private fun toggleAutoCheck(enabled: Boolean) {
+        autoCheckWrite?.cancel()
+        val write = repo.setAutoCheckEnabled(enabled)
+        setState { copy(autoCheck = enabled) }
+        autoCheckWrite = observeWrite(write) {
+            setState { copy(autoCheck = repo.isAutoCheckEnabled()) }
+        }
+    }
+
     private fun togglePreRelease(enabled: Boolean) {
-        preReleaseObserver?.cancel()
+        preReleaseWrite?.cancel()
         val write = repo.setCheckPreRelease(enabled)
         applyPreRelease(enabled)
-        preReleaseObserver = launch(onError = {
-            applyPreRelease(repo.isCheckPreRelease())
-            toastError()
-        }) {
-            try {
-                write.await()
-            } finally {
-                ensureActive()
-            }
-        }
+        preReleaseWrite = observeWrite(write) { applyPreRelease(repo.isCheckPreRelease()) }
     }
 
     private fun applyPreRelease(enabled: Boolean) {
         if (state.checkPreRelease == enabled) return
+        checkJob?.cancel()
         setState { copy(checkPreRelease = enabled) }
-        if (checkJob?.isActive == true) check(enabled)
+    }
+
+    private fun observeWrite(write: Deferred<Unit>, rollback: () -> Unit) = launch(onError = {
+        rollback()
+        toastError()
+    }) {
+        try {
+            write.await()
+        } finally {
+            ensureActive()
+        }
     }
 
     private fun download(url: String) {
         if (url.isEmpty()) toastError() else navigate(AppRoute.OpenUrl(url))
     }
 
-    private fun check(includePreRelease: Boolean) {
-        if (checkJob?.isActive == true && checkingPreRelease == includePreRelease) return
-        checkJob?.cancel()
-        checkingPreRelease = includePreRelease
+    private fun check() {
+        if (checkJob?.isActive == true) return
+        val includePreRelease = state.checkPreRelease
         checkJob = launch(loading = true) {
             toast(R.string.update_checking_for_update)
-            val result = try {
+            val update = try {
                 repo.checkForUpdate(includePreRelease)
             } finally {
                 ensureActive()
             }
-            val url = result.downloadUrl
-            val error = result.error
-            when {
-                result.hasUpdate && !url.isNullOrEmpty() -> platform(
-                    CheckUpdateEvent.UpdateAvailable(
-                        UpdateInfo(
-                            version = result.latestVersion.orEmpty(),
-                            releaseNotes = result.releaseNotes.orEmpty(),
-                            downloadUrl = url
-                        )
-                    )
-                )
-                !error.isNullOrEmpty() -> toastError(error)
-                result.hasUpdate -> toastError()
-                else -> toastSuccess(R.string.update_already_latest_version)
-            }
+            if (update == null) toastSuccess(R.string.update_already_latest_version)
+            else platform(CheckUpdateEvent.UpdateAvailable(update))
         }
     }
 }

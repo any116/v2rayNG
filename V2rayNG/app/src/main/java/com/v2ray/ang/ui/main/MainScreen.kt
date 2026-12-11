@@ -29,15 +29,19 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
+import com.v2ray.ang.dto.UpdateInfo
+import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseScreen
 import com.v2ray.ang.ui.base.LocalPlatformActions
+import com.v2ray.ang.ui.checkupdate.UpdateDialog
 import com.v2ray.ang.ui.components.LocalPredictiveBackProgress
 import com.v2ray.ang.ui.components.ObserveQuery
 import com.v2ray.ang.ui.components.rememberSearchFieldController
@@ -62,11 +66,12 @@ fun MainScreen(
     val predictiveBackState = LocalPredictiveBackProgress.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val drawerState = rememberMainPushDrawerState()
+    val dispatch = remember(viewModel) { viewModel::onAction }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME, lifecycleOwner) {
         predictiveBackState?.onBackFinished()
         drawerState.onDestinationResumed()
+        dispatch(MainAction.CheckForUpdates)
     }
-    val dispatch = remember(viewModel) { viewModel::onAction }
     var fileImportGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     val pickFile = LocalPlatformActions.current.rememberFilePicker { uri ->
         val groupId = fileImportGroupId
@@ -93,6 +98,7 @@ fun MainScreen(
     }
     search.ObserveQuery { dispatch(MainAction.Search(it)) }
     val dialogs = remember(dispatch) { MainDialogHost(dispatch) }
+    var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     val scrollStates = rememberSaveable(saver = GroupScrollStates.Saver) {
         GroupScrollStates(viewModel.initialScrollPositions())
     }
@@ -107,6 +113,7 @@ fun MainScreen(
     }
     var locateTarget by remember { mutableStateOf<LocateTarget?>(null) }
     val bottomState = rememberBottomState(viewModel)
+    val updateVersionState = rememberUpdateVersionState(viewModel)
     var bottomBarHeight by remember { mutableIntStateOf(0) }
     val bottomPadding = with(LocalDensity.current) { bottomBarHeight.toDp() } + ListBottomGap
 
@@ -115,6 +122,7 @@ fun MainScreen(
         gesturesEnabled = !search.isActive && dialogs.current == null,
         drawerContent = {
             MainDrawerContent(
+                updateVersionState = updateVersionState,
                 onAction = { action ->
                     if (lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED &&
                         drawerState.canStartGesture()
@@ -147,6 +155,10 @@ fun MainScreen(
                     }
                     is MainEvent.ScrollAnchorResolved -> {
                         scrollStates.resolveAnchorIndex(event.requestId, event.index)
+                        true
+                    }
+                    is MainEvent.UpdateAvailable -> {
+                        pendingUpdate = event.update
                         true
                     }
                     is MainEvent.PickConfigFile -> {
@@ -187,6 +199,19 @@ fun MainScreen(
                 onAction = dispatch,
                 onRequestRemove = dialogs.requestRemove
             )
+            val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+            if (lifecycleState == Lifecycle.State.RESUMED && dialogs.current == null) {
+                pendingUpdate?.takeIf { it.version == state.updateVersion }?.let { update ->
+                    UpdateDialog(
+                        update = update,
+                        onConfirm = {
+                            pendingUpdate = null
+                            dispatch(MainAction.Navigate(AppRoute.OpenUrl(update.downloadUrl)))
+                        },
+                        onDismiss = { pendingUpdate = null }
+                    )
+                }
+            }
             Box(Modifier.fillMaxSize()) {
                 Box(
                     Modifier
@@ -261,6 +286,15 @@ private fun rememberBottomState(viewModel: MainViewModel): State<MainBottomState
     val initial = remember(viewModel) {
         viewModel.uiState.value.let { MainBottomState(it.status, it.isRunning, it.isTesting) }
     }
+    return flow.collectAsStateWithLifecycle(initialValue = initial)
+}
+
+@Composable
+private fun rememberUpdateVersionState(viewModel: MainViewModel): State<String?> {
+    val flow = remember(viewModel) {
+        viewModel.uiState.map { it.updateVersion }.distinctUntilChanged()
+    }
+    val initial = remember(viewModel) { viewModel.uiState.value.updateVersion }
     return flow.collectAsStateWithLifecycle(initialValue = initial)
 }
 

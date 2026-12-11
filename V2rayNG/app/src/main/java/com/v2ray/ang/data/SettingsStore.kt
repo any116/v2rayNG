@@ -146,8 +146,8 @@ class SettingsStore @Inject constructor(
     fun bool(key: String, default: Boolean = false): Boolean =
         read(key)?.toBooleanStrictOrNull() ?: default
 
-    internal fun boolIncludingQueuedWrites(key: String): Boolean = synchronized(snapshotLock) {
-        queuedBoolWrites[key]?.value ?: bool(key)
+    internal fun boolIncludingQueuedWrites(key: String, default: Boolean = false): Boolean = synchronized(snapshotLock) {
+        queuedBoolWrites[key]?.value ?: bool(key, default)
     }
 
     fun string(key: String, default: String? = null): String? = read(key) ?: default

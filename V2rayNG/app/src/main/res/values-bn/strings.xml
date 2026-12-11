@@ -445,6 +445,7 @@
     <string name="update_new_version_found">নতুন সংস্করণ পাওয়া গেছে: %s</string>
     <string name="update_now">এখনই আপডেট করুন</string>
     <string name="update_check_pre_release">প্রাক্‌-রিলিজ পরীক্ষা করুন</string>
+    <string name="update_auto_check">স্বয়ংক্রিয়ভাবে আপডেট পরীক্ষা করুন</string>
     <string name="update_checking_for_update">আপডেট পরীক্ষা করা হচ্ছে…</string>
 
     <string name="title_policy_group_type">নীতি গ্রুপের ধরন</string>

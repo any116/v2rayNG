@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.main
 
 import android.net.Uri
 import androidx.lifecycle.ViewModelStore
+import com.v2ray.ang.data.repository.CheckUpdateRepository
 import com.v2ray.ang.data.repository.MainRepository
 import com.v2ray.ang.data.repository.MainServiceEvent
 import com.v2ray.ang.data.repository.SubRepository
@@ -35,6 +36,7 @@ class MainRequestViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
+    private val checkUpdateRepo = mock<CheckUpdateRepository>()
     private val repo = mock<MainRepository> {
         on { serviceEvents } doReturn MutableSharedFlow<MainServiceEvent>()
         on { serviceState } doReturn MutableStateFlow<Boolean?>(null)
@@ -121,5 +123,5 @@ class MainRequestViewModelTest {
         verify(repo).importConfigFromUri(uri, "group")
     }
 
-    private fun viewModel(): MainViewModel = MainViewModel(repo, subRepo).also { store.put("main", it) }
+    private fun viewModel(): MainViewModel = MainViewModel(repo, subRepo, checkUpdateRepo).also { store.put("main", it) }
 }

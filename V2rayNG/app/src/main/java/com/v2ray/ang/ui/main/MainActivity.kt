@@ -215,6 +215,7 @@ class MainActivity : BaseHelperActivity() {
         is MainEvent.LocateProfile -> false
         is MainEvent.ScrollToTop -> false
         is MainEvent.ScrollAnchorResolved -> false
+        is MainEvent.UpdateAvailable -> false
     }
 
     private fun startCore(requireVpnPermission: Boolean, requireLocalNetwork: Boolean) {

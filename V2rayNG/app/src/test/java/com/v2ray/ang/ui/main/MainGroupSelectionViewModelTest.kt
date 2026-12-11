@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.main
 
 import androidx.lifecycle.ViewModelStore
+import com.v2ray.ang.data.repository.CheckUpdateRepository
 import com.v2ray.ang.data.repository.MainRepository
 import com.v2ray.ang.data.repository.MainServiceEvent
 import com.v2ray.ang.data.repository.SubRepository
@@ -31,6 +32,7 @@ class MainGroupSelectionViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
+    private val checkUpdateRepo = mock<CheckUpdateRepository>()
     private val groups = MutableStateFlow(listOf(group(""), group("a"), group("b")))
     private val removals = MutableSharedFlow<String>()
     private var savedGroupId = ""
@@ -211,7 +213,7 @@ class MainGroupSelectionViewModelTest {
         assertTrue(restored.uiState.value.isRunning)
     }
 
-    private fun viewModel(): MainViewModel = MainViewModel(repo, subRepo).also { store.put("main", it) }
+    private fun viewModel(): MainViewModel = MainViewModel(repo, subRepo, checkUpdateRepo).also { store.put("main", it) }
 
     private fun group(id: String) = GroupMapItem(id = id, remarks = id)
 }

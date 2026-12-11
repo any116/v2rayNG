@@ -3,10 +3,11 @@ package com.v2ray.ang.ui.main
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.Immutable
-import com.v2ray.ang.dto.SubUpdateOptions
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.ServerScrollPosition
+import com.v2ray.ang.dto.SubUpdateOptions
+import com.v2ray.ang.dto.UpdateInfo
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
@@ -42,7 +43,8 @@ data class MainUiState(
     val doubleColumnDisplay: Boolean = false,
     val isSearchActive: Boolean = false,
     /** Requested SQL filter; the root UI owns the input buffer and selection. */
-    val searchQuery: String = ""
+    val searchQuery: String = "",
+    val updateVersion: String? = null
 ) : BaseUiState {
     val isFiltering: Boolean get() = searchQuery.isNotBlank()
     internal val isUnfilteredAllGroups: Boolean get() = selectedGroupId.isEmpty() && searchQuery.isEmpty()
@@ -50,6 +52,7 @@ data class MainUiState(
 
 sealed interface MainAction : BaseAction {
     data object Initialize : MainAction
+    data object CheckForUpdates : MainAction
 
     /**
      * The first list page has settled (rows, an empty result, or an error) — or the group list
@@ -134,4 +137,5 @@ sealed interface MainEvent : BaseEvent.Platform {
 
     /** Host calls Activity.reportFullyDrawn(); emitted at most once per ViewModel. */
     data object ReportFullyDrawn : MainEvent
+    data class UpdateAvailable(val update: UpdateInfo) : MainEvent
 }

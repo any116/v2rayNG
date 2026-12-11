@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.v2ray.ang.R
+import com.v2ray.ang.data.repository.CheckUpdateRepository
 import com.v2ray.ang.data.repository.MainRepository
 import com.v2ray.ang.data.repository.MainServiceEvent
 import com.v2ray.ang.data.repository.SubRepository
@@ -25,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,7 +52,8 @@ private const val FIRST_PAGE_TIMEOUT_MS = 3_000L
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val repo: MainRepository,
-    private val subRepo: SubRepository
+    private val subRepo: SubRepository,
+    private val checkUpdateRepo: CheckUpdateRepository
 ) : BaseViewModel<MainUiState, MainAction>(
     // Storage may still be bootstrapping: onStorageReady() fills snapshot-backed fields.
     MainUiState(
@@ -157,6 +160,8 @@ class MainViewModel @Inject constructor(
     private var batchGroupId: String? = null
     private var batchStartJob: Job? = null
     private var batchStopJob: Job? = null
+    private var autoUpdateCheckJob: Job? = null
+    private var autoCheckPreRelease: Boolean? = null
 
     private var initialized = false
     private val groupsReady = CompletableDeferred<Unit>()
@@ -216,6 +221,7 @@ class MainViewModel @Inject constructor(
     override fun onAction(action: MainAction) {
         when (action) {
             MainAction.Initialize -> initialize()
+            MainAction.CheckForUpdates -> checkForUpdatesAutomatically()
             MainAction.FirstPageShown -> onFirstPageShown()
             MainAction.RefreshGroups -> repo.refreshGroups()
             MainAction.ToggleService -> if (state.isRunning) platform(MainEvent.StopService) else startCore()
@@ -352,6 +358,32 @@ class MainViewModel @Inject constructor(
             groupsReady.await()
             withTimeoutOrNull(FIRST_PAGE_TIMEOUT_MS) { firstPageShown.await() }
             repo.prepare()
+        }
+    }
+
+    private fun autoCheckChannel(): Boolean? =
+        if (checkUpdateRepo.isAutoCheckEnabled()) checkUpdateRepo.isCheckPreRelease() else null
+
+    private fun checkForUpdatesAutomatically() {
+        val includePreRelease = autoCheckChannel()
+        if (includePreRelease == autoCheckPreRelease) return
+        autoUpdateCheckJob?.cancel()
+        autoCheckPreRelease = includePreRelease
+        setState { copy(updateVersion = null) }
+        if (includePreRelease == null) return
+
+        autoUpdateCheckJob = launch(onError = { autoCheckPreRelease = null }) {
+            val update = try {
+                checkUpdateRepo.checkForUpdate(includePreRelease)
+            } finally {
+                ensureActive()
+            }
+            if (autoCheckChannel() != includePreRelease) {
+                autoCheckPreRelease = null
+            } else if (update != null) {
+                setState { copy(updateVersion = update.version) }
+                platform(MainEvent.UpdateAvailable(update))
+            }
         }
     }
 
@@ -779,6 +811,8 @@ class MainViewModel @Inject constructor(
 
     override fun onCleared() {
         currentTestId = null
+        autoUpdateCheckJob?.cancel()
+        autoUpdateCheckJob = null
         batchTestId = null
         batchGroupId = null
         batchStartJob?.cancel()

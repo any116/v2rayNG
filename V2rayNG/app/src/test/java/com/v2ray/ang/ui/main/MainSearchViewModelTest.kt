@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.main
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModelStore
+import com.v2ray.ang.data.repository.CheckUpdateRepository
 import com.v2ray.ang.data.repository.MainRepository
 import com.v2ray.ang.data.repository.MainServiceEvent
 import com.v2ray.ang.data.repository.SubRepository
@@ -35,6 +36,7 @@ class MainSearchViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
+    private val checkUpdateRepo = mock<CheckUpdateRepository>()
     private val queries = mutableListOf<String>()
     private val repo = mock<MainRepository> {
         on { serviceEvents } doReturn MutableSharedFlow<MainServiceEvent>()
@@ -102,5 +104,5 @@ class MainSearchViewModelTest {
         assertEquals(listOf(""), queries)
     }
 
-    private fun viewModel(): MainViewModel = MainViewModel(repo, subRepo).also { store.put("main", it) }
+    private fun viewModel(): MainViewModel = MainViewModel(repo, subRepo, checkUpdateRepo).also { store.put("main", it) }
 }

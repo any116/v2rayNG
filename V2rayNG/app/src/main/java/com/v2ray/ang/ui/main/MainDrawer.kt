@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -137,7 +138,8 @@ private val drawerMenus = listOf(
 @Composable
 fun MainDrawerContent(
     onAction: (MainAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    updateVersionState: State<String?>? = null
 ) {
     val scrollState = rememberScrollState()
 
@@ -182,7 +184,15 @@ fun MainDrawerContent(
                 if (index > 0) AppDivider()
                 menu.forEach { item ->
                     NavigationDrawerItem(
-                        label = { Text(stringResource(item.labelRes)) },
+                        label = {
+                            val version = if (item.labelRes == R.string.update_check_for_update) {
+                                updateVersionState?.value
+                            } else null
+                            Text(
+                                if (version == null) stringResource(item.labelRes)
+                                else stringResource(R.string.update_new_version_found, version)
+                            )
+                        },
                         selected = false,
                         onClick = { onAction(item.action) },
                         icon = { Icon(painterResource(item.iconRes), contentDescription = null) },

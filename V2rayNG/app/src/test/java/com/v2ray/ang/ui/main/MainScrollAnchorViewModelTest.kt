@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.main
 
 import androidx.lifecycle.ViewModelStore
+import com.v2ray.ang.data.repository.CheckUpdateRepository
 import com.v2ray.ang.data.repository.MainRepository
 import com.v2ray.ang.data.repository.MainServiceEvent
 import com.v2ray.ang.data.repository.SubRepository
@@ -37,6 +38,7 @@ import org.mockito.kotlin.whenever
 class MainScrollAnchorViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
+    private val checkUpdateRepo = mock<CheckUpdateRepository>()
     private val repo = mock<MainRepository> {
         on { serviceEvents } doReturn MutableSharedFlow<MainServiceEvent>()
         on { serviceState } doReturn MutableStateFlow<Boolean?>(null)
@@ -65,7 +67,7 @@ class MainScrollAnchorViewModelTest {
         whenever(repo.scrollPositions()).thenReturn(saved)
         whenever(repo.selectedGroupId()).thenReturn("a")
         whenever(repo.observeGroups()).thenReturn(flowOf(listOf(GroupMapItem("a", "A"), GroupMapItem("b", "B"))))
-        val vm = MainViewModel(repo, subRepo).also { store.put("main", it) }
+        val vm = MainViewModel(repo, subRepo, checkUpdateRepo).also { store.put("main", it) }
         vm.awaitReady()
         runCurrent()
 
@@ -84,7 +86,7 @@ class MainScrollAnchorViewModelTest {
     @Test
     fun requestCapturesItsFilterAndReturnsACorrelatedEventWithoutSelectingAnotherGroup() = runTest(dispatcher) {
         whenever(repo.indexOf("a", "saved-filter", "guid")).thenReturn(64)
-        val vm = MainViewModel(repo, subRepo).also { store.put("main", it) }
+        val vm = MainViewModel(repo, subRepo, checkUpdateRepo).also { store.put("main", it) }
         val events = mutableListOf<BaseEvent>()
         backgroundScope.launch { vm.events.collect { events += it } }
         vm.onAction(MainAction.RestoreScrollAnchor("request", "a", "guid", "saved-filter"))
@@ -100,7 +102,7 @@ class MainScrollAnchorViewModelTest {
     @Test
     fun missingRowReturnsNullSoTheUiCanUseItsNumericFallback() = runTest(dispatcher) {
         whenever(repo.indexOf("a", "", "deleted")).thenReturn(null)
-        val vm = MainViewModel(repo, subRepo).also { store.put("main", it) }
+        val vm = MainViewModel(repo, subRepo, checkUpdateRepo).also { store.put("main", it) }
         val events = mutableListOf<BaseEvent>()
         backgroundScope.launch { vm.events.collect { events += it } }
         vm.onAction(MainAction.RestoreScrollAnchor("request", "a", "deleted", ""))
@@ -112,7 +114,7 @@ class MainScrollAnchorViewModelTest {
     fun cancellingADisposedPagesLookupDoesNotProduceALateScrollEvent() = runTest(dispatcher) {
         val release = CompletableDeferred<Int?>()
         whenever(repo.indexOf("a", "", "guid")).doSuspendableAnswer { release.await() }
-        val vm = MainViewModel(repo, subRepo).also { store.put("main", it) }
+        val vm = MainViewModel(repo, subRepo, checkUpdateRepo).also { store.put("main", it) }
         val events = mutableListOf<BaseEvent>()
         backgroundScope.launch { vm.events.collect { events += it } }
         vm.onAction(MainAction.RestoreScrollAnchor("request", "a", "guid", ""))

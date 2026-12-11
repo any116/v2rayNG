@@ -6,7 +6,7 @@ data class GitHubRelease(
     @SerializedName("tag_name")
     val tagName: String,
     @SerializedName("body")
-    val body: String,
+    val body: String?,
     @SerializedName("assets")
     val assets: List<Asset>,
     @SerializedName("prerelease")
