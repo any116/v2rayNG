@@ -3,17 +3,17 @@ package com.v2ray.ang.enums
 import androidx.core.os.LocaleListCompat
 import java.util.Locale
 
-enum class Language(val code: String, val languageTag: String) {
-    AUTO("auto", ""),
-    ENGLISH("en", "en"),
-    CHINA("zh-rCN", "zh-CN"),
-    TRADITIONAL_CHINESE("zh-rTW", "zh-TW"),
-    VIETNAMESE("vi", "vi"),
-    RUSSIAN("ru", "ru"),
-    PERSIAN("fa", "fa"),
-    ARABIC("ar", "ar"),
-    BANGLA("bn", "bn"),
-    BAKHTIARI("bqi-rIR", "bqi-IR");
+enum class Language(val code: String, val languageTag: String, val displayName: String) {
+    AUTO("auto", "", "auto"),
+    ENGLISH("en", "en", "English"),
+    CHINA("zh-rCN", "zh-CN", "中文简体"),
+    TRADITIONAL_CHINESE("zh-rTW", "zh-TW", "中文繁體"),
+    VIETNAMESE("vi", "vi", "Tiếng Việt"),
+    RUSSIAN("ru", "ru", "Русский"),
+    PERSIAN("fa", "fa", "فارسی"),
+    ARABIC("ar", "ar", "عربي"),
+    BANGLA("bn", "bn", "বাংলা"),
+    BAKHTIARI("bqi-rIR", "bqi-IR", "لۊری بختیاری");
 
     val locale: Locale?
         get() = languageTag.takeIf { it.isNotEmpty() }?.let(Locale::forLanguageTag)

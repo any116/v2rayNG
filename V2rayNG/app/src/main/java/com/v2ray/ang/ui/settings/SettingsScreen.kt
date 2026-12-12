@@ -23,6 +23,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.data.repository.BoolPref
 import com.v2ray.ang.data.repository.StringPref
+import com.v2ray.ang.enums.Language
 import com.v2ray.ang.ui.base.BaseScreen
 import com.v2ray.ang.ui.components.AppBackHandler
 import com.v2ray.ang.ui.components.AppTopBar
@@ -36,6 +37,9 @@ import com.v2ray.ang.ui.components.StringOptions
 import com.v2ray.ang.ui.components.rememberStringOptions
 import com.v2ray.ang.ui.components.toStringOptions
 import com.v2ray.ang.ui.components.verticalScrollbar
+
+private val LanguageEntries = Language.entries.map { it.displayName }.toStringOptions()
+private val LanguageValues = Language.entries.map { it.code }.toStringOptions()
 
 @Composable
 fun SettingsScreen(
@@ -276,8 +280,8 @@ private fun UiSection(state: SettingsUiState, onAction: (SettingsAction) -> Unit
         StringPref.LANGUAGE,
         state[StringPref.LANGUAGE],
         R.string.title_language,
-        rememberStringOptions(R.array.language_select),
-        rememberStringOptions(R.array.language_select_value),
+        LanguageEntries,
+        LanguageValues,
         onAction = onAction
     )
     OptionItem(
