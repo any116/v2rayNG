@@ -1,3 +1,15 @@
+diff --git a/core/xray.go b/core/xray.go
+index e464e4d..109e18f 100644
+--- a/core/xray.go
++++ b/core/xray.go
+@@ -68,6 +68,7 @@ func (s *Instance) DNS() dnstypes.Client               { return s.dns }
+ func (s *Instance) Router() *router.Router             { return s.router }
+ func (s *Instance) OutboundManager() *outbound.Manager { return s.outbound }
+ func (s *Instance) Logger() *log.Instance              { return s.logger }
++func (s *Instance) Stats() *stats.Instance             { return s.stats }
+ 
+ func (s *Instance) proxyDependencies() proxy.Dependencies {
+ 	var dispatch routing.Dispatcher
 diff --git a/transport/internet/finalmask/realm/client.go b/transport/internet/finalmask/realm/client.go
 index b47b9d5..0ac19c4 100644
 --- a/transport/internet/finalmask/realm/client.go

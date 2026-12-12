@@ -1,8 +1,55 @@
 diff --git a/libv2ray_main.go b/libv2ray_main.go
-index 63db8ec..7cfbf09 100644
+index 63db8ec..c5c0559 100644
 --- a/libv2ray_main.go
 +++ b/libv2ray_main.go
-@@ -140,12 +140,11 @@ func (x *CoreController) StartLoop(configContent string, tunFd int32) error {
+@@ -10,9 +10,9 @@ import (
+ 	"sync"
+ 
+ 	coreapplog "github.com/xtls/xray-core/app/log"
++	corestats "github.com/xtls/xray-core/app/stats"
+ 	corecommlog "github.com/xtls/xray-core/common/log"
+ 	core "github.com/xtls/xray-core/core"
+-	corestats "github.com/xtls/xray-core/features/stats"
+ 	coreserial "github.com/xtls/xray-core/infra/conf/serial"
+ 	_ "github.com/xtls/xray-core/main/distro/all"
+ 	browser_dialer "github.com/xtls/xray-core/transport/internet/browser_dialer"
+@@ -33,7 +33,7 @@ type CoreController struct {
+ 	mu            sync.Mutex
+ 	callback      CoreCallbackHandler
+ 	instance      *core.Instance
+-	stats         corestats.Manager
++	stats         *corestats.Instance
+ 	probeContext  context.Context
+ 	cancelProbes  context.CancelFunc
+ 	probes        sync.WaitGroup
+@@ -90,19 +90,15 @@ func InitCoreEnv(envPath string, key string) {
+ 	mobileAssetsEnabled.Store(true)
+ }
+ 
+-// NewCoreController initializes and returns a new CoreController instance
+-// Sets up the console log handler and associates it with the provided callback handler
+-func NewCoreController(s CoreCallbackHandler) *CoreController {
+-	// Register custom logger
+-	if err := coreapplog.RegisterHandlerCreator(
+-		coreapplog.LogType_Console,
+-		func(lt coreapplog.LogType, options coreapplog.HandlerCreatorOptions) (corecommlog.Handler, error) {
+-			return corecommlog.NewLogger(createStdoutLogWriter()), nil
+-		},
+-	); err != nil {
+-		log.Printf("Failed to register log handler: %v", err)
++func init() {
++	// Install the process-wide handler before any core instance can read it.
++	coreapplog.HandlerCreators[coreapplog.LogType_Console] = func(lt coreapplog.LogType, options coreapplog.HandlerCreatorOptions) (corecommlog.Handler, error) {
++		return corecommlog.NewLogger(createStdoutLogWriter()), nil
+ 	}
++}
+ 
++// NewCoreController initializes and returns a new CoreController instance.
++func NewCoreController(s CoreCallbackHandler) *CoreController {
+ 	return &CoreController{callback: s}
+ }
+ 
+@@ -140,13 +136,12 @@ func (x *CoreController) StartLoop(configContent string, tunFd int32) error {
  		return nil
  	}
  
@@ -13,10 +60,12 @@ index 63db8ec..7cfbf09 100644
  	}
  	x.instance = instance
 -	x.probeContext, x.cancelProbes = context.WithCancel(context.Background())
- 	x.stats, _ = instance.GetFeature(corestats.ManagerType()).(corestats.Manager)
+-	x.stats, _ = instance.GetFeature(corestats.ManagerType()).(corestats.Manager)
++	x.stats = instance.Stats()
  	x.queueNotification(true)
  	return nil
-@@ -224,7 +223,7 @@ func ReconcileBrowserDialer(dialerAddr string) {
+ }
+@@ -224,7 +219,7 @@ func ReconcileBrowserDialer(dialerAddr string) {
  	browser_dialer.Reload()
  }
  
@@ -25,7 +74,7 @@ index 63db8ec..7cfbf09 100644
  	coreInitMu.Lock()
  	defer coreInitMu.Unlock()
  
-@@ -235,16 +234,21 @@ func startCore(configContent string, tunFd int32) (*core.Instance, error) {
+@@ -235,16 +230,21 @@ func startCore(configContent string, tunFd int32) (*core.Instance, error) {
  
  	// Xray reads this process-wide descriptor when starting its TUN inbound.
  	setEnvVariable(tunFdKey, strconv.FormatInt(int64(tunFd), 10))
@@ -49,10 +98,18 @@ index 63db8ec..7cfbf09 100644
  }
  
 diff --git a/libv2ray_utils.go b/libv2ray_utils.go
-index c1e5766..b632c29 100644
+index c1e5766..e66d196 100644
 --- a/libv2ray_utils.go
 +++ b/libv2ray_utils.go
-@@ -18,7 +18,7 @@ import (
+@@ -11,14 +11,14 @@ import (
+ 	"strings"
+ 	"time"
+ 
++	corestats "github.com/xtls/xray-core/app/stats"
+ 	corenet "github.com/xtls/xray-core/common/net"
+ 	"github.com/xtls/xray-core/common/serial"
+ 	core "github.com/xtls/xray-core/core"
+-	corestats "github.com/xtls/xray-core/features/stats"
  	coreserial "github.com/xtls/xray-core/infra/conf/serial"
  )
  

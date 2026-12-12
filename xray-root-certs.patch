@@ -1,5 +1,20 @@
+diff --git a/app/dns/nameserver.go b/app/dns/nameserver.go
+index f98a957..c9d2e9f 100644
+--- a/app/dns/nameserver.go
++++ b/app/dns/nameserver.go
+@@ -85,6 +85,10 @@ func newServer(dest net.Destination, u *url.URL, dispatcher routing.Dispatcher,
+ 			return NewDoHNameServer(u, nil, true, disableCache, serveStale, serveExpiredTTL, clientIP), nil
+ 		case strings.EqualFold(u.Scheme, "quic+local"): // DNS-over-QUIC Local mode
+ 			return NewQUICNameServer(u, disableCache, serveStale, serveExpiredTTL, clientIP)
++		case strings.EqualFold(u.Scheme, "tls"), strings.EqualFold(u.Scheme, "dot"): // DNS-over-TLS Remote mode
++			return NewDoTNameServer(u, dispatcher, disableCache, serveStale, serveExpiredTTL, clientIP)
++		case strings.EqualFold(u.Scheme, "tls+local"), strings.EqualFold(u.Scheme, "dot+local"): // DNS-over-TLS Local mode
++			return NewDoTLocalNameServer(u, disableCache, serveStale, serveExpiredTTL, clientIP)
+ 		case strings.EqualFold(u.Scheme, "tcp"): // DNS-over-TCP Remote mode
+ 			if dispatcher == nil {
+ 				return nil, errors.New("remote DNS server requires a dispatcher")
 diff --git a/app/dns/nameserver_doh.go b/app/dns/nameserver_doh.go
-index ed7f184..ab6f48b 100644
+index 8aeb0db..71721a3 100644
 --- a/app/dns/nameserver_doh.go
 +++ b/app/dns/nameserver_doh.go
 @@ -4,6 +4,7 @@ import (
@@ -55,7 +70,7 @@ index ed7f184..ab6f48b 100644
  						return nil, err
  					}
 diff --git a/app/dns/nameserver_quic.go b/app/dns/nameserver_quic.go
-index 058d25b..45fbfe9 100644
+index 25ff680..c980c4a 100644
 --- a/app/dns/nameserver_quic.go
 +++ b/app/dns/nameserver_quic.go
 @@ -3,6 +3,7 @@ package dns
@@ -102,67 +117,8 @@ index 058d25b..45fbfe9 100644
  	log.Record(&log.AccessMessage{
  		From:   "DNS",
  		To:     s.destination,
-diff --git a/app/dns/root_certs.go b/app/dns/root_certs.go
-new file mode 100644
-index 0000000..292e4347
---- /dev/null
-+++ b/app/dns/root_certs.go
-@@ -0,0 +1,38 @@
-+package dns
-+
-+import (
-+	"crypto/x509"
-+	"fmt"
-+	"net/url"
-+	"os"
-+	"strings"
-+)
-+
-+const rootCertFileQuery = "xrayRootCertFile"
-+
-+// loadRootCertPoolFromURL consumes the app-private CA bundle query parameter.
-+// The parameter is removed from the URL before the URL is used for an HTTP request,
-+// so the local file path is never sent to the DNS provider.
-+func loadRootCertPoolFromURL(u *url.URL) (*x509.CertPool, error) {
-+	if u == nil {
-+		return nil, nil
-+	}
-+
-+	query := u.Query()
-+	path := strings.TrimSpace(query.Get(rootCertFileQuery))
-+	if path == "" {
-+		return nil, nil
-+	}
-+	query.Del(rootCertFileQuery)
-+	u.RawQuery = query.Encode()
-+
-+	pemBytes, err := os.ReadFile(path)
-+	if err != nil {
-+		return nil, fmt.Errorf("read root certificate file %q: %w", path, err)
-+	}
-+	pool := x509.NewCertPool()
-+	if !pool.AppendCertsFromPEM(pemBytes) {
-+		return nil, fmt.Errorf("parse root certificate file %q", path)
-+	}
-+	return pool, nil
-+}
-diff --git a/app/dns/nameserver.go b/app/dns/nameserver.go
-index 5112f35..34b0b27 100644
---- a/app/dns/nameserver.go
-+++ b/app/dns/nameserver.go
-@@ -64,6 +64,10 @@ func NewServer(ctx context.Context, dest net.Destination, dispatcher routing.Dis
- 			return NewDoHNameServer(u, nil, true, disableCache, serveStale, serveExpiredTTL, clientIP), nil
- 		case strings.EqualFold(u.Scheme, "quic+local"): // DNS-over-QUIC Local mode
- 			return NewQUICNameServer(u, disableCache, serveStale, serveExpiredTTL, clientIP)
-+		case strings.EqualFold(u.Scheme, "tls"), strings.EqualFold(u.Scheme, "dot"): // DNS-over-TLS Remote mode
-+			return NewDoTNameServer(u, dispatcher, disableCache, serveStale, serveExpiredTTL, clientIP)
-+		case strings.EqualFold(u.Scheme, "tls+local"), strings.EqualFold(u.Scheme, "dot+local"): // DNS-over-TLS Local mode
-+			return NewDoTLocalNameServer(u, disableCache, serveStale, serveExpiredTTL, clientIP)
- 		case strings.EqualFold(u.Scheme, "tcp"): // DNS-over-TCP Remote mode
- 			return NewTCPNameServer(u, dispatcher, disableCache, serveStale, serveExpiredTTL, clientIP)
- 		case strings.EqualFold(u.Scheme, "tcp+local"): // DNS-over-TCP Local mode
 diff --git a/app/dns/nameserver_tcp.go b/app/dns/nameserver_tcp.go
-index 185dbad..2c3324b 100644
+index 22e57ae..9b9eba0 100644
 --- a/app/dns/nameserver_tcp.go
 +++ b/app/dns/nameserver_tcp.go
 @@ -3,6 +3,7 @@ package dns
@@ -253,7 +209,7 @@ index 185dbad..2c3324b 100644
  	if url.Port() != "" {
  		var err error
  		if port, err = net.PortFromString(url.Port()); err != nil {
-@@ -168,6 +228,14 @@ func (s *TCPNameServer) sendQuery(ctx context.Context, noResponseErrCh chan<- er
+@@ -168,6 +232,14 @@ func (s *TCPNameServer) sendQuery(ctx context.Context, noResponseErrCh chan<- er
  				}
  				return
  			}
@@ -268,7 +224,7 @@ index 185dbad..2c3324b 100644
  			defer conn.Close()
  			dnsReqBuf := buf.New()
  			err = binary.Write(dnsReqBuf, binary.BigEndian, uint16(b.Len()))
-@@ -241,6 +309,18 @@ func (s *TCPNameServer) sendQuery(ctx context.Context, noResponseErrCh chan<- er
+@@ -241,6 +313,18 @@ func (s *TCPNameServer) sendQuery(ctx context.Context, noResponseErrCh chan<- er
  	}
  }
  
@@ -287,9 +243,53 @@ index 185dbad..2c3324b 100644
  // QueryIP implements Server.
  func (s *TCPNameServer) QueryIP(ctx context.Context, domain string, option dns_feature.IPOption) ([]net.IP, uint32, error) {
  	return queryIP(ctx, s, domain, option)
+diff --git a/app/dns/root_certs.go b/app/dns/root_certs.go
+new file mode 100644
+index 0000000..292e434
+--- /dev/null
++++ b/app/dns/root_certs.go
+@@ -0,0 +1,38 @@
++package dns
++
++import (
++	"crypto/x509"
++	"fmt"
++	"net/url"
++	"os"
++	"strings"
++)
++
++const rootCertFileQuery = "xrayRootCertFile"
++
++// loadRootCertPoolFromURL consumes the app-private CA bundle query parameter.
++// The parameter is removed from the URL before the URL is used for an HTTP request,
++// so the local file path is never sent to the DNS provider.
++func loadRootCertPoolFromURL(u *url.URL) (*x509.CertPool, error) {
++	if u == nil {
++		return nil, nil
++	}
++
++	query := u.Query()
++	path := strings.TrimSpace(query.Get(rootCertFileQuery))
++	if path == "" {
++		return nil, nil
++	}
++	query.Del(rootCertFileQuery)
++	u.RawQuery = query.Encode()
++
++	pemBytes, err := os.ReadFile(path)
++	if err != nil {
++		return nil, fmt.Errorf("read root certificate file %q: %w", path, err)
++	}
++	pool := x509.NewCertPool()
++	if !pool.AppendCertsFromPEM(pemBytes) {
++		return nil, fmt.Errorf("parse root certificate file %q", path)
++	}
++	return pool, nil
++}
 diff --git a/app/dns/root_certs_test.go b/app/dns/root_certs_test.go
 new file mode 100644
-index 0000000..2e565a99
+index 0000000..2e565a9
 --- /dev/null
 +++ b/app/dns/root_certs_test.go
 @@ -0,0 +1,49 @@
