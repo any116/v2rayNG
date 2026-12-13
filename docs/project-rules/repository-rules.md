@@ -97,7 +97,7 @@ open class XxxRepository @Inject constructor(
   拖拽用中点插入；相邻间隔不足时 `renormalize(subscriptionId)` 在事务内先读顺序再逐行重写，
   按延迟排序同理（`guidsByDelay` + `sortByDelay`）。**不要用“单条 UPDATE 边写边算”的写法**：
   SQLite 不保证相关子查询读到更新前的排名，实测会产出重复 `sortOrder`、破坏拖拽间距。
-  `groupSortOrder` 是订阅顺序的冗余列，由 `data/DatabaseCallbacks.kt` 的
+  `groupSortOrder` 是订阅顺序的冗余列，由 `data/database/DatabaseTriggers.kt` 的
   `GROUP_ORDER_TRIGGERS` 在 SQL 层维护，**不要手写**。导入例外：`ProfileDao.replaceGroup`
   与 `importGroupBatches` 可以预填，且取值必须与触发器 WHEN 子句同源
   （`groupSortOrderOf(subscriptionId) ?: Long.MAX_VALUE`）；触发器仍是最终权威，
@@ -123,7 +123,7 @@ open class XxxRepository @Inject constructor(
 - 来源必须显式指定 `ConfigImportSource`：用户输入导入节点和订阅 URL；订阅响应只消费节点/配置，不递归跟进其中的 URL。
   纯 URL 的订阅响应视为零节点并保留旧订阅。无协议头网址不接受 userinfo；带凭据时必须显式填写 HTTP(S)。
 - 网络订阅流式下载到缓存文件，URI 导入直接提供可重开的 Reader；不得先 `readText()` 再构造全量节点 List。
-- `data/ImportBuffer` 只用于当前导入的临时 JSON-lines 暂存，成功/失败/取消后关闭并删除；不作为持久层或恢复数据源。
+- `data/profile/ImportBuffer` 只用于当前导入的临时 JSON-lines 暂存，成功/失败/取消后关闭并删除；不作为持久层或恢复数据源。
   `AngApplication` 启动时还会清理超过 1 小时的残留导入文件，以覆盖进程被杀的场景。
 - 所有用户配置导入（首页扫码、剪贴板、文件、外部分享 / URL Scheme、独立快捷扫码）必须使用
   `append = true` 保留旧配置；`append = false` 仅用于订阅内容更新，不能用于用户扫码。
@@ -156,7 +156,7 @@ open class XxxRepository @Inject constructor(
 
 ## 4. 设置读取：SettingsStore 与 Prefs
 
-`data/SettingsStore.kt`（`@Singleton`）是标量偏好的**进程内同步快照**：
+`data/settings/SettingsStore.kt`（`@Singleton`）是标量偏好的**进程内同步快照**：
 
 - 读：`bool / string / int / long / float / stringSet`，纯内存，绝不触库；
   `refresh()` 未跑完时返回 `null`（并打 warn）。
@@ -169,7 +169,7 @@ open class XxxRepository @Inject constructor(
   别的进程写入后本进程会 `refresh()`。这是跨进程最终一致，不是强一致。
 - 首次启动由 `SettingsDefaults.ENTRIES` + `seedDefaults()` 写入编码默认值。
 
-`data/Prefs.kt` 是给**无法注入的对象单例**（`handler/`、`core/`、`service/` 里的
+`data/settings/Prefs.kt` 是给**无法注入的对象单例**（`handler/`、`core/`、`service/` 里的
 `object` 与无构造注入的组件）用的同步门面，读写都转发给 `SettingsStore`。
 有构造函数注入的类**必须直接接 `SettingsStore`**，不要绕 `Prefs`。
 
@@ -223,7 +223,7 @@ writeJob = launch {
 
 ## 9. 数据库打开与启动屏障（改数据库前必读）
 
-- 数据库构建在 `di/DatabaseModule.kt`：`BundledSQLiteDriver`、`setQueryCoroutineContext(io)`、
+- 数据库构建在 `data/AppDatabase.kt` 的 `appDatabaseBuilder`：`BundledSQLiteDriver`、`setQueryCoroutineContext(io)`、
   `enableMultiInstanceInvalidation()`（**每个进程都要开**，否则跨进程 Flow/Paging 不失效）、
   `fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)`（只覆盖“用户装回旧版”，
   不覆盖升级路径——升级缺 Migration 就该崩，不能静默丢数据）。
@@ -237,5 +237,5 @@ writeJob = launch {
 - 数据库完整性检查失败时保留原始数据库文件，不移动、不重命名、不删除；失败页提供重试和
   WebDAV 备份恢复入口。
 - 改 schema：改实体后递增 `AppDatabase.version`，提供 `Migration`，
-  重新导出 `app/schemas/**` 并提交；`DatabaseModule` 的 `onCreate/onOpen` 回调负责安装
-  `GROUP_ORDER_TRIGGERS`，新增触发器要同时在 `DatabaseCallbacks.kt` 与回调里可见。
+  重新导出 `app/schemas/**` 并提交；`appDatabaseBuilder` 的 `onCreate/onOpen` 回调负责安装
+  `GROUP_ORDER_TRIGGERS`，新增触发器要同时在 `data/database/DatabaseTriggers.kt` 与回调里可见。

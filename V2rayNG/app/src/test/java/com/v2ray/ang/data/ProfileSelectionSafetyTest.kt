@@ -2,6 +2,7 @@ package com.v2ray.ang.data
 
 import com.v2ray.ang.data.entities.ProfileRaw
 import com.v2ray.ang.data.entities.ServerAffiliationInfo
+import com.v2ray.ang.data.profile.ProfileReplacementIdentity
 import com.v2ray.ang.dto.ProfileImportRecord
 import com.v2ray.ang.enums.EConfigType
 import kotlinx.coroutines.channels.Channel

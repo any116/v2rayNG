@@ -6,8 +6,8 @@ import android.content.Intent
 import android.os.UserManager
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.LauncherManager
-import com.v2ray.ang.data.Prefs
 import com.v2ray.ang.data.StorageBootstrap
+import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException

@@ -14,9 +14,9 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.data.AppDatabase
-import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.appDatabaseBuilder
 import com.v2ray.ang.data.entities.WebDavConfig
+import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.handler.WebDavManager
 import com.v2ray.ang.helper.MessageHelper

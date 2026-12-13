@@ -1,7 +1,7 @@
 package com.v2ray.ang.di
 
-import com.v2ray.ang.data.repository.ThemeRepository
-import com.v2ray.ang.data.repository.ThemeStore
+import com.v2ray.ang.data.repository.theme.ThemeRepository
+import com.v2ray.ang.data.repository.theme.ThemeStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn

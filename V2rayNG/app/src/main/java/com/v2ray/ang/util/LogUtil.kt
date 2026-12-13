@@ -2,7 +2,7 @@ package com.v2ray.ang.util
 
 import android.util.Log
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.data.Prefs
+import com.v2ray.ang.data.settings.Prefs
 import java.util.Locale
 
 object LogUtil {

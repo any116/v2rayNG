@@ -14,6 +14,9 @@ import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.dao.RoutingDao
 import com.v2ray.ang.data.dao.SettingsDao
 import com.v2ray.ang.data.dao.SubscriptionDao
+import com.v2ray.ang.data.database.GROUP_ORDER_TRIGGERS
+import com.v2ray.ang.data.database.MIGRATION_1_2
+import com.v2ray.ang.data.database.MIGRATION_2_3
 import com.v2ray.ang.data.entities.AssetUrlItem
 import com.v2ray.ang.data.entities.ProfileMetadataItem
 import com.v2ray.ang.data.entities.ProfilePayloadItem

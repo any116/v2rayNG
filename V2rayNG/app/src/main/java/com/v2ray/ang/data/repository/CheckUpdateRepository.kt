@@ -3,7 +3,7 @@ package com.v2ray.ang.data.repository
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.core.CoreNativeManager
-import com.v2ray.ang.data.SettingsStore
+import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.UpdateInfo
 import com.v2ray.ang.handler.UpdateCheckerManager

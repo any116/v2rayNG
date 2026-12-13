@@ -9,8 +9,8 @@ import androidx.core.app.NotificationCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreNativeManager
-import com.v2ray.ang.data.Prefs
 import com.v2ray.ang.data.StorageBootstrap
+import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.dto.RealPingEvent

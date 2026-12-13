@@ -5,8 +5,8 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import androidx.paging.map
 import com.v2ray.ang.R
-import com.v2ray.ang.data.repository.LogcatCopyResult
-import com.v2ray.ang.data.repository.LogcatRepository
+import com.v2ray.ang.data.repository.logcat.LogcatCopyResult
+import com.v2ray.ang.data.repository.logcat.LogcatRepository
 import com.v2ray.ang.di.DefaultDispatcher
 import com.v2ray.ang.dto.LogcatRecord
 import com.v2ray.ang.extension.delay

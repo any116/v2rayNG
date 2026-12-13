@@ -5,6 +5,7 @@ import androidx.room3.RoomDatabase
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.data.database.GROUP_ORDER_TRIGGERS
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType

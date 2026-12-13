@@ -4,6 +4,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileRaw
 import com.v2ray.ang.data.entities.ServerAffiliationInfo
+import com.v2ray.ang.data.profile.ImportBuffer
 import com.v2ray.ang.dto.ProfileImportRecord
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel

@@ -42,7 +42,7 @@ open class XxxRepository @Inject constructor(
 | `DispatcherModule` | 两个 dispatcher（unscoped）+ `@ApplicationScope CoroutineScope`（`:@Singleton`） |
 | `DatabaseModule` | `AppDatabase`（`@Singleton`）+ 五个 DAO（unscoped，`db.xxxDao()`） |
 | `NetworkModule` | 复用 `HttpUtil.sharedClient`（`@Singleton`） |
-| `ThemeModule` | `@Binds ThemeRepository → ThemeStore`（`@Singleton`） |
+| `ThemeModule` | `data/repository/theme/` 的 `@Binds ThemeRepository → ThemeStore`（`@Singleton`） |
 | `ServiceEntryPoint` | `@EntryPoint` + `PlatformDependencies` 门面（见 §6） |
 
 - dispatcher 与 DAO 绑定**故意 unscoped**：`Dispatchers.IO` / `Dispatchers.Default`

@@ -7,9 +7,9 @@ import android.net.Uri
 import android.util.Log
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.dao.AssetDao
 import com.v2ray.ang.data.entities.AssetUrlItem
+import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.dto.UrlContentRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher

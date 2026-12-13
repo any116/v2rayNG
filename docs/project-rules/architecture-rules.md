@@ -38,7 +38,7 @@ UI State as single source of truth）与 Room 3 / Paging 3 官方指南。本文
   `ui.components.DropdownOption`（纯数据类），**不要新增同类**；新下拉模型先放进 `dto/`。
 - `data/`、`handler/`、`core/`、`service/` 不得 import `data/repository/` 与 `ui/`。
 - Composable 不得 import `handler/`、`data/repository/`、`core/`
-  （`ui.components.Theme` 对 `ThemeRepository` 的引用是唯一历史例外，不要新增同类）。
+  （`ui.components.Theme` 对 `ThemeStore` 的引用是唯一历史例外，不要新增同类）。
 - Composable 不得 import `Prefs`。
 
 ## 2. 包归属决策（本仓库的最终答案）
@@ -49,9 +49,13 @@ UI State as single source of truth）与 Room 3 / Paging 3 官方指南。本文
 
 | 包 | 放什么 |
 | --- | --- |
-| `data/` | `AppDatabase`、`dao/`（各域 DAO + `DaoModels` 投影）、`SettingsStore`、`Prefs`、`SettingsDefaults`、`DatabaseIntegrity`、`StorageBootstrap`、`DatabaseCallbacks`、`DedupeKey` |
-| `data/entities/` | Room `@Entity`：`ProfileItem`、`ServerAffiliationInfo`、`ProfileRaw`、`SubscriptionItem`、`AssetUrlItem`、`RulesetItem`、`SettingsEntry`（+ `WebDavConfig` 值对象） |
-| `data/repository/` | 每屏一个 Repository（或一组屏共用一个），继承 `BaseRepository` |
+| `data/` | `AppDatabase`、`StorageBootstrap` |
+| `data/database/` | `DatabaseIntegrity`、`DatabaseMigrations`、`DatabaseTriggers` |
+| `data/settings/` | `SettingsStore`、`Prefs`、`SettingsDefaults` |
+| `data/profile/` | `ProfileStorage`、`ProfileIdentity`、`ImportBuffer` |
+| `data/dao/` | 各域 DAO + `DaoModels` 投影 |
+| `data/entities/` | Room 实体（含 `ProfileMetadataItem`、`ProfilePayloadItem`）、完整配置模型 `ProfileItem` 及持久化值对象 |
+| `data/repository/` | 单文件和共享 Repository；多文件功能按 `logcat/`、`perappproxy/`、`theme/` 分组 |
 | `dto/` | 跨层传递的**不可变**数据类。UI 直接消费的行模型（`ServerRowItem`、`GroupMapItem`、`ConnectionTestResult`）也在这里 |
 | `ui/<feature>/XxxContract.kt` | **只有这一屏用**的 UI 模型（`MainStatus`、`MainPagerArgs` 等） |
 

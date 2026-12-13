@@ -15,8 +15,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.contracts.IDialerService
 import com.v2ray.ang.contracts.ServiceControl
-import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.dto.ConnectionTestResponse
 import com.v2ray.ang.dto.ConnectionTestResult

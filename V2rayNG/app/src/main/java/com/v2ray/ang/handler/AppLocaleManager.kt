@@ -12,8 +12,8 @@ import android.os.LocaleList
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.data.Prefs
 import com.v2ray.ang.data.StorageBootstrap
+import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.enums.Language
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil

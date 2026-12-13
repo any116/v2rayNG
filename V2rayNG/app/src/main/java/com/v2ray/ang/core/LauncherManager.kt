@@ -9,8 +9,8 @@ import androidx.annotation.MainThread
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.data.Prefs
 import com.v2ray.ang.data.StorageBootstrap
+import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.MessageHelper

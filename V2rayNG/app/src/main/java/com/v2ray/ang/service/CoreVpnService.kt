@@ -21,7 +21,7 @@ import com.v2ray.ang.contracts.Tun2SocksControl
 import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.core.CoreStartup
 import com.v2ray.ang.core.LauncherManager
-import com.v2ray.ang.data.Prefs
+import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.NotificationManager

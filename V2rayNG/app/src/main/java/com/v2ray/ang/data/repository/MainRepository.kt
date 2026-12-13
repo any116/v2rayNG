@@ -17,11 +17,11 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.AppDatabase
+import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.dao.ServerRowProjection
-import com.v2ray.ang.data.SettingsStore
-import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.data.dao.SubscriptionDao
+import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.ConnectionTestResponse
 import com.v2ray.ang.dto.ConnectionTestResult

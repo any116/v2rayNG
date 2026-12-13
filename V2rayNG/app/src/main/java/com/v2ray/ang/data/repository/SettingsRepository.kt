@@ -2,8 +2,9 @@ package com.v2ray.ang.data.repository
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.VPN
-import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.entities.SettingsEntry
+import com.v2ray.ang.data.repository.theme.ThemeStore
+import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.enums.AppThemeMode
 import com.v2ray.ang.enums.RootCertificateProvider

@@ -10,11 +10,11 @@ import androidx.work.WorkerParameters
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreNativeManager
-import com.v2ray.ang.data.Prefs
 import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.dao.SubscriptionDao
 import com.v2ray.ang.data.entities.SubscriptionItem
+import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.dto.RealPingEvent

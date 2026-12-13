@@ -134,17 +134,18 @@ core/                  # 与 Xray 内核交互（跨进程，无 UI 依赖）
   CoreServiceManager / CoreConfigManager / CoreNativeManager / CoreStartup
   CoreOutboundBuilder / CoreConfigContextBuilder / LauncherManager
 data/                  # 唯一持久层（Room 3，数据库 v2rayng.db）
-  AppDatabase / dao/（Profile/Subscription/Asset/Routing/Settings 五个 DAO + 投影模型）
-  SettingsStore（进程内同步快照）/ Prefs（给无注入点的 object 的同步门面）
-  SettingsDefaults / DatabaseIntegrity / StorageBootstrap
-  DatabaseCallbacks / DedupeKey
+  AppDatabase / StorageBootstrap
+  database/            # DatabaseIntegrity / DatabaseMigrations / DatabaseTriggers
+  settings/            # SettingsStore（进程内同步快照）/ Prefs（同步门面）/ SettingsDefaults
+  profile/             # ProfileStorage / ProfileIdentity / ImportBuffer
+  dao/                 # Profile/Subscription/Asset/Routing/Settings 五个 DAO + 投影模型
   entities/            # @Entity：ProfileMetadataItem / ProfilePayloadItem / ProfileRaw /
                         # ServerAffiliationInfo / SubscriptionItem / AssetUrlItem /
                         # RulesetItem / SettingsEntry；ProfileItem 是完整领域模型
   repository/          # UI 进程的数据层门面，ViewModel 唯一可依赖的数据入口
-                       # BaseRepository + Main/Server/Sub/Settings/Routing/PerAppProxy/
-                       # UserAsset/Backup/Logcat/Scanner/Shortcut/UrlScheme/AppList/
-                       # CheckUpdate/About/Theme
+                       # BaseRepository + Main/Server/Sub/Settings/Routing/UserAsset/
+                       # Backup/Scanner/Shortcut/UrlScheme/AppList/CheckUpdate/About
+    logcat/ perappproxy/ theme/
 di/                    # Hilt 接缝：Qualifiers / DispatcherModule / NetworkModule /
                        # DatabaseModule / ThemeModule / ServiceEntryPoint
 service/               # 前台服务（跑在 :daemon / :tasks）

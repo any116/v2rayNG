@@ -28,7 +28,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AngApplication
-import com.v2ray.ang.data.repository.ThemeStore
+import com.v2ray.ang.data.repository.theme.ThemeStore
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.enums.AppThemeMode
 import kotlinx.coroutines.flow.StateFlow

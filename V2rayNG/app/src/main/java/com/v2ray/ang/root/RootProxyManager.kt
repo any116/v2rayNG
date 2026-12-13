@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Process
 import android.util.AtomicFile
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.data.Prefs
+import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.root.RootProxyManager.TABLE
 import com.v2ray.ang.root.RootProxyManager.TUN

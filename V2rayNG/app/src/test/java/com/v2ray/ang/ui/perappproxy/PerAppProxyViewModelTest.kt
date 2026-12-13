@@ -2,8 +2,8 @@ package com.v2ray.ang.ui.perappproxy
 
 import android.util.Log
 import androidx.lifecycle.ViewModelStore
-import com.v2ray.ang.data.repository.PerAppProxyPreferences
-import com.v2ray.ang.data.repository.PerAppProxyRepository
+import com.v2ray.ang.data.repository.perappproxy.PerAppProxyPreferences
+import com.v2ray.ang.data.repository.perappproxy.PerAppProxyRepository
 import com.v2ray.ang.dto.AppInfo
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseResult

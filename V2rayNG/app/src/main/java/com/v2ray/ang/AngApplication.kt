@@ -8,10 +8,10 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.v2ray.ang.AppConfig.ANG_PACKAGE
-import com.v2ray.ang.data.DatabaseIntegrity
-import com.v2ray.ang.data.ImportBuffer
-import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.StorageBootstrap
+import com.v2ray.ang.data.database.DatabaseIntegrity
+import com.v2ray.ang.data.profile.ImportBuffer
+import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.ApplicationScope
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.SettingsManager

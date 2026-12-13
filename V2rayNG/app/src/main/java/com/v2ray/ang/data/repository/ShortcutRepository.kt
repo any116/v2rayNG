@@ -2,9 +2,9 @@ package com.v2ray.ang.data.repository
 
 import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.core.LauncherManager
-import com.v2ray.ang.data.PROFILE_PAYLOAD_VERSION
 import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.data.dao.ProfileDao
+import com.v2ray.ang.data.profile.PROFILE_PAYLOAD_VERSION
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.TaskerProfile
 import com.v2ray.ang.handler.SettingsManager

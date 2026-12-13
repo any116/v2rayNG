@@ -1,5 +1,8 @@
 package com.v2ray.ang.data
 
+import com.v2ray.ang.data.profile.PROFILE_PAYLOAD_VERSION
+import com.v2ray.ang.data.profile.toMetadataItem
+import com.v2ray.ang.data.profile.toPayloadItem
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

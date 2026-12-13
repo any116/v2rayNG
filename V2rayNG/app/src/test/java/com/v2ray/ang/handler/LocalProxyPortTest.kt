@@ -2,8 +2,8 @@ package com.v2ray.ang.handler
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.AppDatabase
-import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.inMemoryDatabase
+import com.v2ray.ang.data.settings.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach

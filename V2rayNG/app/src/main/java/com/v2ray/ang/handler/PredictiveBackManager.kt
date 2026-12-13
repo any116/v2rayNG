@@ -2,7 +2,7 @@ package com.v2ray.ang.handler
 
 import android.os.Build
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.data.Prefs
+import com.v2ray.ang.data.settings.Prefs
 
 /** Resolves the user opt-out for Android's predictive-back dispatcher. */
 object PredictiveBackManager {

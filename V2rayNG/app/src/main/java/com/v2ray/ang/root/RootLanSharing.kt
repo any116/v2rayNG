@@ -2,7 +2,7 @@ package com.v2ray.ang.root
 
 import android.content.Context
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.data.Prefs
+import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException

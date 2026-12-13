@@ -5,9 +5,9 @@ import com.v2ray.ang.data.dao.AssetDao
 import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.dao.RoutingDao
 import com.v2ray.ang.data.dao.SettingsDao
-import com.v2ray.ang.data.SettingsStore
 import com.v2ray.ang.data.dao.SubscriptionDao
-import com.v2ray.ang.data.repository.ThemeStore
+import com.v2ray.ang.data.repository.theme.ThemeStore
+import com.v2ray.ang.data.settings.SettingsStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors

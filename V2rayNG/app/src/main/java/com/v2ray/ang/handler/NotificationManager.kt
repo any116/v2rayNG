@@ -15,8 +15,8 @@ import androidx.annotation.RequiresApi
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreServiceManager
-import com.v2ray.ang.data.Prefs
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.toSpeedString
