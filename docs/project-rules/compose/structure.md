@@ -23,7 +23,7 @@ ui/components/ 跨屏共享组件与主题
   TextEditorState.kt          UI-owned TextFieldState 集合、一次初始化及 foundation Saver
   SearchFieldController.kt    四个列表屏共用的搜索 TextFieldState 生命周期、清空与单向查询观察
   SettingsItem.kt             CollapsiblePreferenceGroupHeader、SettingsSwitchItem/ListItem/EditItem/MenuItem
-  Menu.kt                     AppDropdownMenuItems
+  DropdownMenuItems.kt        AppDropdownMenuItems
   Scrollbar.kt                verticalScrollbar / horizontalScrollbar（Material3 原生滚动条，无额外抓手）
   SnackBar.kt                 AppSnackbarController / AppSnackbarHost / AppSnackbarManager / ToastType
 ui/<feature>/  该屏专属
