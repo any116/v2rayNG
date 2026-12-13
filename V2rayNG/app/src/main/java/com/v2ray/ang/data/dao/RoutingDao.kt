@@ -18,6 +18,17 @@ interface RoutingDao {
     @Query("SELECT * FROM routing_rules ORDER BY sortOrder, id")
     suspend fun all(): List<RulesetItem>
 
+    @Query("UPDATE routing_rules SET id = :newId WHERE id = ''")
+    suspend fun repairEmptyId(newId: String): Int
+
+    @Transaction
+    suspend fun repairedRules(): List<RulesetItem> {
+        val rows = all()
+        if (rows.none { it.id.isEmpty() }) return rows
+        check(repairEmptyId(UUID.randomUUID().toString()) == 1)
+        return all()
+    }
+
     @Query("SELECT * FROM routing_rules WHERE enabled = 1 ORDER BY sortOrder, id")
     suspend fun enabled(): List<RulesetItem>
 

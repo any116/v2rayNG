@@ -124,30 +124,14 @@ open class ServerRepository @Inject constructor(
      */
     open suspend fun saveProfile(guid: String, profile: ProfileItem, rawContent: String? = null): String = withIO {
         val targetGuid = guid.ifEmpty { profile.guid.ifEmpty { Utils.getUuid() } }
-        val existing = profileDao.findByGuid(targetGuid)
-        val subId = existing?.subscriptionId?.takeIf { it.isNotEmpty() }
-            ?: profile.subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
-        if (subscriptionDao.find(subId) == null) {
-            subscriptionDao.ensureDefault(AppConfig.DEFAULT_SUBSCRIPTION_REMARKS)
-        }
-
-        val saved = profile.copy(
-            guid = targetGuid,
-            subscriptionId = subId,
-            sortOrder = existing?.sortOrder ?: (profileDao.minSortOrder(subId) - ProfileItem.SORT_STEP),
-            dedupeKey = "",
-        )
-        if (rawContent == null) profileDao.upsert(saved) else profileDao.upsertWithRaw(saved, rawContent)
-        if (profileDao.selectedGuid().isNullOrEmpty()) {
-            profileDao.writeSelectedGuid(targetGuid)
-            settings.poke(SettingsStore.KEY_SELECTED_SERVER, targetGuid)
-        }
+        profileDao.saveManualProfile(profile.copy(guid = targetGuid), rawContent, subscriptionDao, guid.isNotEmpty())
+        settings.refreshSelection()
         targetGuid
     }
 
     open suspend fun removeProfile(guid: String) = withIO {
         profileDao.deleteProfiles(listOf(guid))
-        settings.poke(SettingsStore.KEY_SELECTED_SERVER, profileDao.selectedGuid())
+        settings.refreshSelection()
     }
 
     // ---- Derived text ----

@@ -198,7 +198,7 @@ object SettingsManager {
      */
     suspend fun removeSubscriptionWithDefault(subid: String) {
         SubscriptionUpdater.cancelOne(subId = subid)
-        subscriptionDao.removeWithDefault(subid, AppConfig.DEFAULT_SUBSCRIPTION_REMARKS)
+        subscriptionDao.removeWithDefault(subid, AppConfig.DEFAULT_SUBSCRIPTION_REMARKS, profileDao)
     }
 
     // ---------------- ports ----------------

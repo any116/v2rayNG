@@ -15,6 +15,7 @@ import com.v2ray.ang.data.entities.ProfileMetadataItem
 import com.v2ray.ang.data.entities.ProfilePayloadItem
 import com.v2ray.ang.data.entities.ProfileRaw
 import com.v2ray.ang.data.entities.ServerAffiliationInfo
+import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.data.profile.PROFILE_PAYLOAD_VERSION
 import com.v2ray.ang.data.profile.ProfileReplacementIdentity
 import com.v2ray.ang.data.profile.computeDedupeKey
@@ -24,6 +25,7 @@ import com.v2ray.ang.data.profile.toPayloadItem
 import com.v2ray.ang.dto.ProfileImportRecord
 import com.v2ray.ang.dto.TaskerProfile
 import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -90,7 +92,7 @@ interface ProfileDao {
      * No subscriptions JOIN: the badge is only rendered in "All"
      * (MainRepository.toRowItem drops subscriptionInitial whenever groupId is non-empty).
      * Besides saving the join, this removes `subscriptions` from the table set Room watches
-     * for this PagingSource, so SubscriptionDao.touch(lastUpdated) during a subscription
+     * for this PagingSource, so markImported(lastUpdated) during a subscription
      * update no longer invalidates every group page.
      *
      * CAST(NULL AS TEXT), not a bare NULL: a NULL literal has no type affinity, and Room's
@@ -262,20 +264,24 @@ interface ProfileDao {
      */
     @Query(
         """
-        SELECT * FROM profiles
-         WHERE remarks = :remarks
-         ORDER BY groupSortOrder, sortOrder, guid
-        """
+        SELECT p.* FROM profiles AS p
+          JOIN profile_payload AS payload ON payload.guid = p.guid
+         WHERE p.remarks = :remarks AND payload.payloadVersion = $PROFILE_PAYLOAD_VERSION
+        """ + LIST_ORDER + "LIMIT 1 OFFSET :offset"
     )
-    suspend fun findMetadataByRemarks(remarks: String): List<ProfileMetadataItem>
+    suspend fun remarkCandidate(remarks: String, offset: Int): ProfileMetadataItem?
 
     @Transaction
-    suspend fun findByRemarks(remarks: String): ProfileItem? =
-        findMetadataByRemarks(remarks).firstNotNullOfOrNull { metadata ->
-            metadata.mergeOrNull(findPayloadByGuid(metadata.guid)).also { profile ->
-                if (profile == null) logDroppedPayload(metadata.guid)
-            }
+    suspend fun findByRemarks(remarks: String): ProfileItem? {
+        var offset = 0
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val metadata = remarkCandidate(remarks, offset++) ?: return null
+            val profile = metadata.mergeOrNull(findPayloadByGuid(metadata.guid))
+            if (profile != null) return profile
+            logDroppedPayload(metadata.guid)
         }
+    }
 
     @Query(
         """
@@ -324,29 +330,39 @@ interface ProfileDao {
     @Query("SELECT guid FROM profiles ORDER BY groupSortOrder, sortOrder, guid LIMIT 1")
     suspend fun firstGuid(): String?
 
-    /** First profile with a readable-version payload; selection fallbacks must not pick metadata-only rows. */
     @Query(
-        """
-        SELECT p.guid FROM profiles AS p
-        JOIN profile_payload AS payload ON payload.guid = p.guid
-        WHERE p.subscriptionId = :subscriptionId
-          AND payload.payloadVersion = $PROFILE_PAYLOAD_VERSION
-        ORDER BY p.groupSortOrder, p.sortOrder, p.guid
-        LIMIT 1
-        """
+        "SELECT p.guid FROM profiles AS p JOIN profile_payload AS payload ON payload.guid = p.guid " +
+            "WHERE p.subscriptionId = :group AND payload.payloadVersion = $PROFILE_PAYLOAD_VERSION " +
+            LIST_ORDER + "LIMIT 1 OFFSET :offset"
     )
-    suspend fun firstCompleteGuidInGroup(subscriptionId: String): String?
+    suspend fun groupCandidate(group: String, offset: Int): String?
 
     @Query(
-        """
-        SELECT p.guid FROM profiles AS p
-        JOIN profile_payload AS payload ON payload.guid = p.guid
-        WHERE payload.payloadVersion = $PROFILE_PAYLOAD_VERSION
-        ORDER BY p.groupSortOrder, p.sortOrder, p.guid
-        LIMIT 1
-        """
+        "SELECT p.guid FROM profiles AS p JOIN profile_payload AS payload ON payload.guid = p.guid " +
+            "WHERE payload.payloadVersion = $PROFILE_PAYLOAD_VERSION " + LIST_ORDER + "LIMIT 1 OFFSET :offset"
     )
-    suspend fun firstCompleteGuid(): String?
+    suspend fun globalCandidate(offset: Int): String?
+
+    private suspend fun isReadableProfile(guid: String): Boolean {
+        val metadata = findMetadataByGuid(guid) ?: return false
+        val profile = metadata.mergeOrNull(findPayloadByGuid(guid)) ?: return false
+        if (profile.persistedConfigType != null) return false
+        return when (profile.configType) {
+            EConfigType.CUSTOM, EConfigType.CUSTOM_OUTBOUND -> JsonUtil.parseString(raw(guid)) != null
+            else -> true
+        }
+    }
+
+    suspend fun firstReadableGuid(group: String? = null): String? {
+        var offset = 0
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val guid = if (group == null) globalCandidate(offset) else groupCandidate(group, offset)
+            if (guid == null) return null
+            if (guid.isNotBlank() && isReadableProfile(guid)) return guid
+            offset++
+        }
+    }
 
     /**
      * Profiles of one scope, complex types excluded. Replaces the pre-Room
@@ -383,15 +399,14 @@ interface ProfileDao {
     suspend fun profilesOfAll(complexTypes: List<Int>): List<ProfileItem> =
         hydrate(profilesOfAllMetadata(complexTypes))
 
-    private suspend fun hydrate(rows: List<ProfileMetadataItem>): List<ProfileItem> {
-        if (rows.isEmpty()) return emptyList()
-        val payloads = rows.map { it.guid }
-            .chunked(SQLITE_VAR_LIMIT)
-            .flatMap { findPayloads(it) }
-            .associateBy { it.guid }
-        return rows.mapNotNull { metadata ->
-            metadata.mergeOrNull(payloads[metadata.guid]).also { profile ->
-                if (profile == null) logDroppedPayload(metadata.guid)
+    private suspend fun hydrate(rows: List<ProfileMetadataItem>): List<ProfileItem> = buildList(rows.size) {
+        for (start in rows.indices step HYDRATION_BATCH) {
+            currentCoroutineContext().ensureActive()
+            val chunk = rows.subList(start, minOf(start + HYDRATION_BATCH, rows.size))
+            val payloads = findPayloads(chunk.map { it.guid }).associateBy { it.guid }
+            for (metadata in chunk) {
+                val profile = metadata.mergeOrNull(payloads[metadata.guid])
+                if (profile == null) logDroppedPayload(metadata.guid) else add(profile)
             }
         }
     }
@@ -471,6 +486,31 @@ interface ProfileDao {
             .forEach { deleteRawRows(it) }
     }
 
+    @Transaction
+    suspend fun saveManualProfile(
+        profile: ProfileItem,
+        rawContent: String?,
+        subscriptions: SubscriptionDao,
+        editing: Boolean
+    ) {
+        require(profile.guid.isNotBlank())
+        val existing = findMetadataByGuid(profile.guid)
+        check((existing != null) == editing)
+        val group = existing?.subscriptionId?.takeIf { it.isNotEmpty() }
+            ?: profile.subscriptionId.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
+        if (groupSortOrderOf(group) == null) {
+            check(group == AppConfig.DEFAULT_SUBSCRIPTION_ID)
+            subscriptions.ensureDefaultForced(AppConfig.DEFAULT_SUBSCRIPTION_REMARKS)
+        }
+        val saved = profile.copy(
+            subscriptionId = group,
+            sortOrder = existing?.sortOrder ?: (importSortBase(group, true, 1) + ProfileItem.SORT_STEP),
+            dedupeKey = ""
+        )
+        if (rawContent == null) upsert(saved) else upsertWithRaw(saved, rawContent)
+        if (selectedGuid().isNullOrEmpty()) check(selectProfile(saved.guid))
+    }
+
     /** Writes one aggregate while avoiding a profiles UPDATE for payload-only edits. */
     @Transaction
     suspend fun upsert(profile: ProfileItem) {
@@ -525,9 +565,11 @@ interface ProfileDao {
         if (guid.isNullOrBlank()) clearSelectedGuid() else putSelectedGuid(guid)
     }
 
+    suspend fun selectTaskerProfile(guid: String): Boolean = selectProfile(guid)
+
     @Transaction
-    suspend fun selectTaskerProfile(guid: String): Boolean {
-        if (findByGuid(guid) == null) return false
+    suspend fun selectProfile(guid: String): Boolean {
+        if (guid.isBlank() || !isReadableProfile(guid)) return false
         putSelectedGuid(guid)
         return true
     }
@@ -672,7 +714,7 @@ interface ProfileDao {
         }
 
         if (group != null) {
-            writeSelectedGuid(firstCompleteGuidInGroup(group) ?: firstCompleteGuid())
+            writeSelectedGuid(firstReadableGuid(group) ?: firstReadableGuid())
         }
         return guids.size
     }
@@ -769,6 +811,7 @@ interface ProfileDao {
               JOIN profile_payload AS payload ON payload.guid = p.guid
              WHERE p.configType NOT IN (:complexTypes)
                AND payload.dedupeKey <> ''
+               AND payload.payloadVersion = $PROFILE_PAYLOAD_VERSION
                AND p.subscriptionId = :subscriptionId
                AND """ + MATCH_P + """
         ) WHERE rn > 1
@@ -792,6 +835,7 @@ interface ProfileDao {
               JOIN profile_payload AS payload ON payload.guid = p.guid
              WHERE p.configType NOT IN (:complexTypes)
                AND payload.dedupeKey <> ''
+               AND payload.payloadVersion = $PROFILE_PAYLOAD_VERSION
                AND """ + MATCH_P + """
         ) WHERE rn > 1
         """
@@ -802,21 +846,29 @@ interface ProfileDao {
 
     @Query(
         """
-        SELECT p.* FROM profiles AS p
-        JOIN profile_payload AS payload ON payload.guid = p.guid
-        WHERE payload.dedupeKey = '' AND p.subscriptionId = :subscriptionId LIMIT :limit
+        SELECT p.* FROM profile_payload AS payload
+        JOIN profiles AS p ON p.guid = payload.guid
+        WHERE payload.dedupeKey = '' AND payload.payloadVersion = $PROFILE_PAYLOAD_VERSION
+          AND payload.guid > :after AND p.subscriptionId = :subscriptionId
+        ORDER BY payload.guid LIMIT :limit
         """
     )
-    suspend fun profilesMissingDedupeKeyInGroup(subscriptionId: String, limit: Int): List<ProfileMetadataItem>
+    suspend fun profilesMissingDedupeKeyInGroup(
+        subscriptionId: String,
+        after: String,
+        limit: Int
+    ): List<ProfileMetadataItem>
 
     @Query(
         """
-        SELECT p.* FROM profiles AS p
-        JOIN profile_payload AS payload ON payload.guid = p.guid
-        WHERE payload.dedupeKey = '' LIMIT :limit
+        SELECT p.* FROM profile_payload AS payload
+        JOIN profiles AS p ON p.guid = payload.guid
+        WHERE payload.dedupeKey = '' AND payload.payloadVersion = $PROFILE_PAYLOAD_VERSION
+          AND payload.guid > :after
+        ORDER BY payload.guid LIMIT :limit
         """
     )
-    suspend fun profilesMissingDedupeKeyInAll(limit: Int): List<ProfileMetadataItem>
+    suspend fun profilesMissingDedupeKeyInAll(after: String, limit: Int): List<ProfileMetadataItem>
 
     @Query("UPDATE profile_payload SET dedupeKey = :key WHERE guid = :guid")
     suspend fun setDedupeKey(guid: String, key: String)
@@ -830,27 +882,32 @@ interface ProfileDao {
      * concurrent edit slip in between read and write and persist a stale key.
      */
     @Transaction
-    suspend fun backfillDedupeKeyBatch(subscriptionId: String, limit: Int): Int {
+    suspend fun backfillDedupeKeyBatch(subscriptionId: String, after: String, limit: Int): DedupeProgress {
+        require(limit > 0)
         val rows = if (subscriptionId.isEmpty()) {
-            profilesMissingDedupeKeyInAll(limit)
+            profilesMissingDedupeKeyInAll(after, limit)
         } else {
-            profilesMissingDedupeKeyInGroup(subscriptionId, limit)
+            profilesMissingDedupeKeyInGroup(subscriptionId, after, limit)
         }
         val profiles = hydrate(rows)
         profiles.forEach {
+            currentCoroutineContext().ensureActive()
             val key = it.computeDedupeKey()
             check(key.isNotEmpty()) { "Computed empty dedupe key for ${it.guid}" }
             setDedupeKey(it.guid, key)
         }
-        return profiles.size
+        return DedupeProgress(profiles.size, if (rows.size == limit) rows.last().guid else null)
     }
 
     suspend fun backfillDedupeKeys(subscriptionId: String, batch: Int = DEDUPE_BATCH): Int {
+        require(batch > 0)
         var total = 0
+        var after = ""
         while (true) {
-            val done = backfillDedupeKeyBatch(subscriptionId, batch)
-            total += done
-            if (done < batch) return total
+            currentCoroutineContext().ensureActive()
+            val progress = backfillDedupeKeyBatch(subscriptionId, after, batch)
+            total += progress.written
+            after = progress.nextGuid ?: return total
         }
     }
 
@@ -966,18 +1023,12 @@ interface ProfileDao {
         val selected = selectedGuid()
 
         if (!append) {
-            val old = guidsInGroup(subscriptionId)
-            if (selected != null && selected in old) {
+            if (selected != null && subscriptionIdOf(selected) == subscriptionId) {
                 val identity = findByGuid(selected)?.let { ProfileReplacementIdentity(it, raw(selected)) }
                 val rawByGuid = raws.associate { it.guid to it.content }
                 replacement = profiles.firstOrNull { identity?.matches(it, rawByGuid[it.guid]) == true }?.guid
             }
-            old.chunked(SQLITE_VAR_LIMIT).forEach {
-                deleteProfileRows(it)
-                deletePayloadRows(it)
-                deleteStatRows(it)
-                deleteRawRows(it)
-            }
+            deleteGroupRows(subscriptionId)
         }
 
         val base = importSortBase(subscriptionId, append, profiles.size)
@@ -994,10 +1045,10 @@ interface ProfileDao {
         )
         if (raws.isNotEmpty()) putRaws(raws)
 
-        if (replacement != null) {
+        if (replacement != null && isReadableProfile(replacement)) {
             writeSelectedGuid(replacement)
         } else if (selected != null && !profileExists(selected)) {
-            writeSelectedGuid(firstGuidInGroup(subscriptionId) ?: firstGuid())
+            writeSelectedGuid(firstReadableGuid(subscriptionId) ?: firstReadableGuid())
         }
         return replacement
     }
@@ -1013,6 +1064,14 @@ interface ProfileDao {
 
     @Query("DELETE FROM profiles WHERE subscriptionId = :subscriptionId")
     suspend fun deleteGroupProfiles(subscriptionId: String)
+
+    @Transaction
+    suspend fun deleteGroupRows(subscriptionId: String) {
+        deleteGroupStats(subscriptionId)
+        deleteGroupRaws(subscriptionId)
+        deleteGroupPayloads(subscriptionId)
+        deleteGroupProfiles(subscriptionId)
+    }
 
     /**
      * Replays validated staging files in bounded batches. All deletes/inserts/selection repair
@@ -1044,17 +1103,35 @@ interface ProfileDao {
         }
     }
 
-    /** Bounded channel adapter with the same ordering and count contract as [importGroupBatches]. */
+    @Query("SELECT * FROM subscriptions WHERE guid = :id")
+    suspend fun importTarget(id: String): SubscriptionItem?
+
+    @Query("UPDATE subscriptions SET lastUpdated = :time WHERE guid = :id")
+    suspend fun markImported(id: String, time: Long): Int
+
     @Transaction
     suspend fun importGroupBatchesPrefetched(
         subscriptionId: String,
         batches: ReceiveChannel<List<ProfileImportRecord>>,
         append: Boolean,
-        profileCount: Int
-    ): Int = importGroupBatchesInternal(subscriptionId, append, profileCount) {
-        val result = batches.receiveCatching()
-        result.exceptionOrNull()?.let { throw it }
-        result.getOrNull()
+        profileCount: Int,
+        expected: SubscriptionItem? = null
+    ): Int {
+        if (expected != null) {
+            require(!append && expected.guid == subscriptionId)
+            val current = importTarget(subscriptionId) ?: return 0
+            if (!current.enabled || current.copy(sortOrder = expected.sortOrder) != expected) return 0
+        }
+        val count = importGroupBatchesInternal(subscriptionId, append, profileCount) {
+            val result = batches.receiveCatching()
+            result.exceptionOrNull()?.let { throw it }
+            result.getOrNull()
+        }
+        if (count > 0 && expected != null) {
+            val timestamp = maxOf(System.currentTimeMillis(), expected.lastUpdated + 1L)
+            check(markImported(subscriptionId, timestamp) == 1)
+        }
+        return count
     }
 
     private suspend fun importGroupBatchesInternal(
@@ -1077,12 +1154,7 @@ interface ProfileDao {
             ?.let { ProfileReplacementIdentity(it, raw(it.guid)) }
         var replacement: String? = null
         val base = importSortBase(subscriptionId, append, profileCount)
-        if (!append) {
-            deleteGroupStats(subscriptionId)
-            deleteGroupRaws(subscriptionId)
-            deleteGroupPayloads(subscriptionId)
-            deleteGroupProfiles(subscriptionId)
-        }
+        if (!append) deleteGroupRows(subscriptionId)
         var count = 0
         while (batch != null) {
             currentCoroutineContext().ensureActive()
@@ -1111,10 +1183,10 @@ interface ProfileDao {
             while (batch != null && batch.isEmpty()) batch = nextBatch()
         }
         check(count == profileCount) { "Staged profile count does not match imported rows" }
-        if (replacement != null) {
+        if (replacement != null && isReadableProfile(replacement)) {
             writeSelectedGuid(replacement)
         } else if (selected != null && !profileExists(selected)) {
-            writeSelectedGuid(firstGuidInGroup(subscriptionId) ?: firstGuid())
+            writeSelectedGuid(firstReadableGuid(subscriptionId) ?: firstReadableGuid())
         }
         return count
     }
@@ -1122,6 +1194,7 @@ interface ProfileDao {
     companion object {
         /** SQLITE_MAX_VARIABLE_NUMBER defaults to 999; leave headroom. */
         const val SQLITE_VAR_LIMIT = 900
+        private const val HYDRATION_BATCH = 128
         const val DEDUPE_BATCH = 300
     }
 }

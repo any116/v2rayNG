@@ -12,6 +12,7 @@ import androidx.paging.map
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.dao.SubscriptionDao
+import com.v2ray.ang.data.entities.SettingsEntry
 import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
@@ -100,21 +101,17 @@ open class SubRepository @Inject constructor(
 
     open suspend fun save(subId: String, item: SubscriptionItem) = withIO {
         val targetGuid = subId.ifEmpty { item.guid.ifEmpty { Utils.getUuid() } }
-        val existing = subscriptionDao.find(targetGuid)
-        if (existing == null) {
+        if (subId.isEmpty()) {
             subscriptionDao.insertAtEnd(item.copy(guid = targetGuid))
         } else {
-            subscriptionDao.upsert(item.copy(guid = targetGuid, sortOrder = existing.sortOrder))
+            subscriptionDao.updateEditable(item.copy(guid = targetGuid))
         }
         SubscriptionUpdater.syncOne(subId = targetGuid)
         SettingsChangeManager.makeSetupGroupTab()
     }
 
     open suspend fun updateItem(subId: String, item: SubscriptionItem) = withIO {
-        val existing = subscriptionDao.find(subId)
-        subscriptionDao.upsert(
-            item.copy(guid = subId, sortOrder = existing?.sortOrder ?: item.sortOrder)
-        )
+        if (subscriptionDao.setEnabled(subId, item.enabled) == 0) return@withIO false
         SubscriptionUpdater.syncOne(app, subId)
     }
 
@@ -126,8 +123,8 @@ open class SubRepository @Inject constructor(
 
     open suspend fun remove(subId: String) = withIO {
         SubscriptionUpdater.cancelOne(subId = subId)
-        subscriptionDao.removeWithDefault(subId, AppConfig.DEFAULT_SUBSCRIPTION_REMARKS)
-        settings.poke(SettingsStore.KEY_SELECTED_SERVER, profileDao.selectedGuid())
+        subscriptionDao.removeWithDefault(subId, AppConfig.DEFAULT_SUBSCRIPTION_REMARKS, profileDao)
+        settings.refreshSelection()
         SettingsChangeManager.makeSetupGroupTab()
         _groupRemoved.tryEmit(subId)
     }
@@ -138,10 +135,15 @@ open class SubRepository @Inject constructor(
     }
 
     open suspend fun saveUpdateOptions(options: SubUpdateOptions) = withIO {
-        settings.putBool(AppConfig.PREF_UPDATE_SUBSCRIPTION, options.updateSubscription)
-        settings.putBool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, options.autoTestAfterUpdate)
-        settings.putBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, options.autoRemoveInvalid)
-        settings.putBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, options.autoSortAfterTest)
+        fun entry(key: String, value: Boolean) = SettingsEntry(key, value.toString(), SettingsStore.KIND_BOOL)
+        settings.putAll(
+            listOf(
+                entry(AppConfig.PREF_UPDATE_SUBSCRIPTION, options.updateSubscription),
+                entry(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, options.autoTestAfterUpdate),
+                entry(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, options.autoRemoveInvalid),
+                entry(AppConfig.PREF_AUTO_SORT_AFTER_TEST, options.autoSortAfterTest)
+            )
+        )
     }
 
     // ---- Update ----
@@ -167,7 +169,7 @@ open class SubRepository @Inject constructor(
     open suspend fun updateOne(subId: String): SubscriptionUpdateResult = withIO {
         val result = AngConfigManager.updateConfigViaSubId(subId)
         if (result.successCount > 0) {
-            SubscriptionUpdater.updateLastUpdatedAndReschedule(app, subId)
+            SubscriptionUpdater.syncOne(app, subId)
         }
         result
     }

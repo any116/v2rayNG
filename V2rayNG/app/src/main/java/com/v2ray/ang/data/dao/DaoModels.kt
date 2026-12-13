@@ -26,3 +26,5 @@ data class RemarkRow(val remarks: String)
 data class SortAnchor(val guid: String, val sortOrder: Long)
 
 data class DefaultGroupRepair(val createdDefault: Boolean, val adoptedProfiles: Int)
+
+data class DedupeProgress(val written: Int, val nextGuid: String?)

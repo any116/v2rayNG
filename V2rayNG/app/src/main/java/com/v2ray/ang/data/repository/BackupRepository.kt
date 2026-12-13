@@ -20,7 +20,6 @@ import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.handler.WebDavManager
 import com.v2ray.ang.helper.MessageHelper
-import com.v2ray.ang.ui.main.MainActivity
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.ZipUtil
@@ -144,18 +143,29 @@ open class BackupRepository @Inject constructor(
             val staged = File.createTempFile("restore-", ".db", dbDir)
             try {
                 stageDatabase(incoming, staged)
-                withContext(NonCancellable) {
+                withContext<Boolean>(NonCancellable) {
+                    val restart = restartIntent()
                     stopSiblingProcesses()
-                    db.close()
-                    replaceDatabase(dbPath, staged)
-                    zip.delete()
-                    target.deleteRecursively()
-                    scheduleSelfRestart()
+                    try {
+                        db.close()
+                        replaceDatabase(dbPath, staged)
+                        true
+                    } catch (error: Exception) {
+                        LogUtil.e(AppConfig.TAG, "Database restore failed after shutdown", error)
+                        false
+                    } finally {
+                        try {
+                            staged.delete()
+                            zip.delete()
+                            target.deleteRecursively()
+                        } finally {
+                            restartProcess(restart)
+                        }
+                    }
                 }
             } finally {
                 staged.delete()
             }
-            true
         } finally {
             target.deleteRecursively()
         }
@@ -236,20 +246,28 @@ open class BackupRepository @Inject constructor(
         rollbackRoot.listFiles()?.filter { it != rollback }?.forEach { it.deleteRecursively() }
     }
 
-    private fun scheduleSelfRestart() {
-        val intent = Intent(app, MainActivity::class.java)
+    private fun restartIntent(): PendingIntent {
+        val intent = checkNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        val pending = PendingIntent.getActivity(
+        return PendingIntent.getActivity(
             app, RESTART_REQUEST_CODE, intent,
-            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
         )
-        val alarm = app.getSystemService(AlarmManager::class.java)
-        alarm?.set(
-            AlarmManager.ELAPSED_REALTIME,
-            android.os.SystemClock.elapsedRealtime() + RESTART_DELAY_MS,
-            pending,
-        )
-        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
+    private fun restartProcess(pending: PendingIntent) {
+        try {
+            checkNotNull(app.getSystemService(AlarmManager::class.java)).set(
+                AlarmManager.ELAPSED_REALTIME,
+                android.os.SystemClock.elapsedRealtime() + RESTART_DELAY_MS,
+                pending
+            )
+        } catch (error: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to schedule restart", error)
+        } finally {
+            android.os.Process.killProcess(android.os.Process.myPid())
+            kotlin.system.exitProcess(0)
+        }
     }
 
     // ---- WebDAV transfer ----

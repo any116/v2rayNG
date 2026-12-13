@@ -27,12 +27,10 @@ import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.UUID
 import javax.inject.Inject
@@ -48,19 +46,17 @@ open class RoutingRepository @Inject constructor(
     // ----- Rule loading with id deduplication -----
 
     open suspend fun loadRuleRows(): List<RoutingRuleRow> = withIO {
-        repairedRulesets().toRuleRows()
+        routingDao.repairedRules().toRuleRows()
     }
 
     /**
      * One IO pass for the whole edit screen so the ViewModel can publish a single state.
      *
-     * Goes through [repairedRulesets] on purpose: [updateRule] re-assigns duplicated ids, an
-     * editor holding a pre-repair id could later update the wrong rule or fail to find it.
      * Throws on storage failure - the caller must distinguish "not found" from "cannot read".
      */
     open suspend fun loadEditData(ruleId: String): RoutingEditData = withIO {
         RoutingEditData(
-            ruleset = if (ruleId.isEmpty()) null else repairedRulesets().find { it.id == ruleId },
+            ruleset = if (ruleId.isEmpty()) null else routingDao.repairedRules().find { it.id == ruleId },
             canUseProcess = SettingsManager.canUseProcessRouting(),
         )
     }
@@ -174,34 +170,6 @@ open class RoutingRepository @Inject constructor(
         if (list.isEmpty()) return@runIO false
         Utils.setClipboard(app, JsonUtil.toJson(list))
         true
-    }
-
-    // ----- Internals -----
-
-    /**
-     * Reads the rulesets, giving every item a unique id.
-     *
-     * Room's primary key already forbids duplicate ids, so in practice only a blank id can reach
-     * the repair branch. The seen-set is kept so a row that somehow slips through does not
-     * silently share a key with another item.
-     */
-    private suspend fun repairedRulesets(): List<RulesetItem> {
-        val list = routingDao.all()
-        val seen = HashSet<String>(list.size)
-        val toReinsert = mutableListOf<RulesetItem>()
-        for (item in list) {
-            if (item.id.isEmpty() || !seen.add(item.id)) {
-                item.id = UUID.randomUUID().toString()
-                seen.add(item.id)
-                toReinsert.add(item)
-            }
-        }
-        if (toReinsert.isNotEmpty()) {
-            withContext(NonCancellable) {
-                toReinsert.forEach { routingDao.upsert(it) }
-            }
-        }
-        return list
     }
 
     private companion object {

@@ -17,13 +17,13 @@ open class CheckUpdateRepository @Inject constructor(
 ) : BaseRepository(io) {
 
     open fun isCheckPreRelease(): Boolean =
-        settings.boolIncludingQueuedWrites(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE)
+        settings.bool(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE)
 
     open fun setCheckPreRelease(enabled: Boolean): Deferred<Unit> =
         settings.enqueueBoolWrite(AppConfig.PREF_CHECK_UPDATE_PRE_RELEASE, enabled)
 
     open fun isAutoCheckEnabled(): Boolean = with(BoolPref.AUTO_CHECK_UPDATE) {
-        settings.boolIncludingQueuedWrites(key, default)
+        settings.bool(key, default)
     }
 
     open fun setAutoCheckEnabled(enabled: Boolean): Deferred<Unit> =

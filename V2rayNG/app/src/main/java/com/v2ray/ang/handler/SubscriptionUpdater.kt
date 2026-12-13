@@ -203,23 +203,6 @@ object SubscriptionUpdater {
     }
 
     /**
-     * Update the last updated timestamp and reschedule the task.
-     * This is used to reset the periodic timer and prevent rapid rescheduling loops.
-     */
-    suspend fun updateLastUpdatedAndReschedule(
-        context: Context = AngApplication.application,
-        subId: String
-    ): Boolean {
-        val subItem = subscriptionDao.find(subId) ?: return false
-        val now = System.currentTimeMillis()
-        if (subscriptionDao.touch(subId, now) == 0) return false
-        // Reschedule from the value just written rather than re-reading the row.
-        val scheduled = scheduleOne(context, subItem.copy(lastUpdated = now), ExistingPeriodicWorkPolicy.REPLACE)
-        if (!scheduled) enqueueSync(context)
-        return scheduled
-    }
-
-    /**
      * Rebuilds the periodic request without touching lastUpdated.
      *
      * The Worker calls this after [AngConfigManager.updateConfigViaSub] has already persisted the

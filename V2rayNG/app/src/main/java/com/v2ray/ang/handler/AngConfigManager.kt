@@ -234,8 +234,10 @@ object AngConfigManager {
         openReader: () -> Reader,
         subid: String,
         append: Boolean,
-        source: ConfigImportSource
+        source: ConfigImportSource,
+        expected: SubscriptionItem? = null
     ): Pair<Int, Int> {
+        require((source == ConfigImportSource.SUBSCRIPTION_RESPONSE) == (expected != null))
         return try {
             val context = currentCoroutineContext()
             val targetSubId = subid.ifEmpty { AppConfig.DEFAULT_SUBSCRIPTION_ID }
@@ -248,7 +250,7 @@ object AngConfigManager {
                     ImportBuffer(cache, ProfileImportRecord::class.java).use { v2rayn ->
                         ImportBuffer(cache, String::class.java).use { urls ->
                             stageContent(content, targetSubId, profiles, v2rayn, urls, source)
-                            val count = commitProfiles(profiles, v2rayn, targetSubId, append)
+                            val count = commitProfiles(profiles, v2rayn, targetSubId, append, expected)
                             val importedSubIds = urls.openReader().use { reader ->
                                 parseBatchSubscription(urls.entries(reader), alreadyDistinct = true)
                             }
@@ -485,11 +487,12 @@ object AngConfigManager {
         profiles: ImportBuffer<ProfileImportRecord>,
         v2rayn: ImportBuffer<ProfileImportRecord>,
         subid: String,
-        append: Boolean
+        append: Boolean,
+        expected: SubscriptionItem?
     ): Int {
         val profileCount = profiles.count + v2rayn.count
         if (profileCount == 0) return 0
-        if (subid == AppConfig.DEFAULT_SUBSCRIPTION_ID) {
+        if (expected == null && subid == AppConfig.DEFAULT_SUBSCRIPTION_ID) {
             subscriptionDao.ensureDefaultForced(AppConfig.DEFAULT_SUBSCRIPTION_REMARKS)
         }
         val count = profiles.openReader().use { normalReader ->
@@ -511,7 +514,7 @@ object AngConfigManager {
                         }
                     }
                     try {
-                        profileDao.importGroupBatchesPrefetched(subid, batches, append, profileCount)
+                        profileDao.importGroupBatchesPrefetched(subid, batches, append, profileCount, expected)
                     } finally {
                         producer.cancelAndJoin()
                         batches.cancel()
@@ -519,7 +522,7 @@ object AngConfigManager {
                 }
             }
         }
-        settingsStore.poke(SettingsStore.KEY_SELECTED_SERVER, profileDao.selectedGuid())
+        settingsStore.refreshSelection()
         return count
     }
 
@@ -621,7 +624,9 @@ object AngConfigManager {
      * @param it The subscription item.
      * @return Subscription update result.
      */
-    suspend fun updateConfigViaSub(it: SubscriptionItem): SubscriptionUpdateResult {
+    suspend fun updateConfigViaSub(it: SubscriptionItem): SubscriptionUpdateResult = updateSnapshot(it.copy())
+
+    private suspend fun updateSnapshot(it: SubscriptionItem): SubscriptionUpdateResult {
         try {
             // Check if disabled
             if (!it.enabled) {
@@ -672,7 +677,7 @@ object AngConfigManager {
                 }
                 importConfig(
                     { download.bufferedReader() }, it.guid,
-                    append = false, source = ConfigImportSource.SUBSCRIPTION_RESPONSE
+                    append = false, source = ConfigImportSource.SUBSCRIPTION_RESPONSE, expected = it
                 ).first
             } finally {
                 runCatching {
@@ -680,14 +685,6 @@ object AngConfigManager {
                 }.onFailure { LogUtil.e(AppConfig.TAG, "Failed to clean subscription download", it) }
             }
             if (count > 0) {
-                if (subscriptionDao.touch(it.guid, System.currentTimeMillis()) == 0) {
-                    LogUtil.w(AppConfig.TAG, "Subscription disappeared during update: ${it.guid}")
-                    // The normal delete path already removes these rows transactionally. Keep
-                    // this defensive cleanup for legacy/direct row deletions so a successful
-                    // import can never leave profiles behind without an owning subscription.
-                    subscriptionDao.deleteProfilesOf(it.guid)
-                    return SubscriptionUpdateResult(skipCount = 1)
-                }
                 LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.remarks}, $count configs")
                 return SubscriptionUpdateResult(
                     configCount = count,

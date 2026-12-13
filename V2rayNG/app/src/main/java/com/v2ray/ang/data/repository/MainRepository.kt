@@ -228,7 +228,11 @@ open class MainRepository @Inject constructor(
 
     open fun selectedGuid(): String? = settings.string(SettingsStore.KEY_SELECTED_SERVER).nullIfBlank()
 
-    open suspend fun setSelectedGuid(guid: String) = settings.putString(SettingsStore.KEY_SELECTED_SERVER, guid)
+    open suspend fun setSelectedGuid(guid: String): Boolean = withIO {
+        val accepted = profileDao.selectProfile(guid)
+        syncSelectedSnapshot()
+        accepted
+    }
 
     open fun confirmRemove(): Boolean = settings.bool(AppConfig.PREF_CONFIRM_REMOVE, false)
     open fun doubleColumnDisplay(): Boolean = settings.bool(AppConfig.PREF_DOUBLE_COLUMN_DISPLAY, false)
@@ -322,7 +326,6 @@ open class MainRepository @Inject constructor(
     open suspend fun moveServer(groupId: String, query: String, movedGuid: String, toIndex: Int) =
         withIO {
             profileDao.moveProfileToIndex(groupId, query.trim().normalizeLike(), movedGuid, toIndex)
-            syncSelectedSnapshot()
         }
 
     // ---- Mutations ----
@@ -358,7 +361,7 @@ open class MainRepository @Inject constructor(
 
     /** ProfileDao repoints SELECTED_SERVER inside its own transactions; realign this process. */
     private suspend fun syncSelectedSnapshot() {
-        settings.poke(SettingsStore.KEY_SELECTED_SERVER, profileDao.selectedGuid())
+        settings.refreshSelection()
     }
 
     // ---- Import / subscription ----

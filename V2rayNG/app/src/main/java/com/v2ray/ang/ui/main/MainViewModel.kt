@@ -168,6 +168,7 @@ class MainViewModel @Inject constructor(
     private val firstPageShown = CompletableDeferred<Unit>()
     private var selectionSeeded = false
     private var groupSelectionWriteJob: Job? = null
+    private var serverSelectionWriteJob: Job? = null
     private val scrollAnchorJobs = ConcurrentHashMap<String, Job>()
     private var savedScrollPositions: ServerScrollPositions? = null
     private var scrollPositionsWriteJob: Job? = null
@@ -582,11 +583,16 @@ class MainViewModel @Inject constructor(
     }
 
     private fun selectServer(guid: String) {
-        if (guid == state.selectedGuid) return
-        launch(onError = {}) {
-            withContext(NonCancellable) { repo.setSelectedGuid(guid) }
-            setState { copy(selectedGuid = guid) }
-            if (state.isRunning) restartCore()
+        val previous = serverSelectionWriteJob
+        if (guid == state.selectedGuid && previous?.isActive != true) return
+        serverSelectionWriteJob = launch {
+            val accepted = withContext(NonCancellable) {
+                previous?.join()
+                repo.setSelectedGuid(guid)
+            }
+            refreshSelection()
+            if (!accepted) return@launch toastError()
+            if (state.isRunning && state.selectedGuid == guid) restartCore()
         }
     }
 
@@ -818,6 +824,8 @@ class MainViewModel @Inject constructor(
         batchStartJob?.cancel()
         batchStartJob = null
         batchStopJob = null
+        serverSelectionWriteJob?.cancel()
+        serverSelectionWriteJob = null
         groupSelectionWriteJob?.cancel()
         groupSelectionWriteJob = null
         scrollPositionsWriteJob = null

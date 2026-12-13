@@ -18,8 +18,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,7 +29,7 @@ import javax.inject.Singleton
  * In-process synchronous snapshot of scalar preferences.
  *
  * Reads are synchronous, non blocking and never touch the database; refresh() must have run
- * first. Writes are suspend and poke the local snapshot immediately. Cross process consistency
+ * first. Queued writes overlay the last committed snapshot. Cross process consistency
  * is eventual: other processes catch up through the settings table invalidation. Paths that
  * need a strong guarantee (core startup) call refresh() explicitly as their first step.
  *
@@ -50,27 +51,15 @@ class SettingsStore @Inject constructor(
     @IoDispatcher private val io: CoroutineDispatcher,
 ) {
 
-    private val snapshot = ConcurrentHashMap<String, String>()
+    private val snapshot = HashMap<String, String>()
     private val ready = AtomicBoolean(false)
 
-    /**
-     * Guards multi-step operations on [snapshot]: refresh()'s putAll+retainAll pair, and poke().
-     *
-     * Single reads against the ConcurrentHashMap are still safe on their own, but a write that
-     * lands between putAll and retainAll would be silently dropped by the retainAll — that is
-     * exactly the window writeAsync opens when it pokes first and persists later.
-     */
     private val snapshotLock = Any()
+    private val storageLock = Mutex()
+    private val pending = mutableMapOf<String, PendingValue>()
+    private val tails = mutableMapOf<String, Deferred<Unit>>()
 
-    /**
-     * Keys whose asynchronous write has not reached the database yet. refresh() must not
-     * discard them: a dao.all() taken before the write lands would otherwise erase the value
-     * that writeAsync already poked into the snapshot.
-     */
-    private val pendingWrites: MutableSet<String> = ConcurrentHashMap.newKeySet()
-    private val queuedBoolWrites = mutableMapOf<String, QueuedBoolWrite>()
-
-    private class QueuedBoolWrite(val value: Boolean, val job: Deferred<Unit>)
+    private class PendingValue(val value: String?, val owner: Deferred<Unit>)
 
     /** Completed by the first refresh(), success or failure; awaitReady() suspends on it. */
     private val readySignal = CompletableDeferred<Unit>()
@@ -87,13 +76,14 @@ class SettingsStore @Inject constructor(
 
     suspend fun refresh() {
         try {
-            val rows = dao.all()
-            val fresh = HashMap<String, String>(rows.size)
-            rows.forEach { row -> row.value?.let { fresh[row.key] = it } }
-            synchronized(snapshotLock) {
-                snapshot.putAll(fresh)
-                val keep = if (pendingWrites.isEmpty()) fresh.keys else fresh.keys + pendingWrites
-                snapshot.keys.retainAll(keep)
+            storageLock.withLock {
+                val rows = dao.all()
+                val fresh = HashMap<String, String>(rows.size)
+                rows.forEach { row -> row.value?.let { fresh[row.key] = it } }
+                synchronized(snapshotLock) {
+                    snapshot.putAll(fresh)
+                    snapshot.keys.retainAll(fresh.keys)
+                }
             }
         } catch (t: Throwable) {
             LogUtil.e(AppConfig.TAG, "SettingsStore.refresh failed; running on coded defaults", t)
@@ -108,7 +98,7 @@ class SettingsStore @Inject constructor(
      * Keeps this process' snapshot aligned with writes made by any other process.
      */
     fun observe(scope: CoroutineScope): Job = scope.launch(io) {
-        db.invalidationTracker.createFlow(TABLE, emitInitialState = false)
+        db.invalidationTracker.createFlow(TABLE, emitInitialState = true)
             .conflate()
             .collect {
                 try {
@@ -127,9 +117,7 @@ class SettingsStore @Inject constructor(
     suspend fun seedDefaults() {
         val missing = SettingsDefaults.ENTRIES.filter { read(it.key).isNullOrBlank() }
         if (missing.isEmpty()) return
-        dao.upsertAll(missing.map { SettingsEntry(it.key, it.value, it.kind) })
-        // Go through poke so the snapshot lock is respected, matching refresh()'s contract.
-        missing.forEach { poke(it.key, it.value) }
+        putAll(missing.map { SettingsEntry(it.key, it.value, it.kind) })
     }
 
     private fun read(key: String): String? {
@@ -137,7 +125,10 @@ class SettingsStore @Inject constructor(
             LogUtil.w(AppConfig.TAG, "SettingsStore read before refresh(): $key")
             return null
         }
-        return snapshot[key]
+        return synchronized(snapshotLock) {
+            val queued = pending[key]
+            if (queued != null) queued.value else snapshot[key]
+        }
     }
 
     // ---- Synchronous reads from the in-process Room snapshot ----
@@ -146,10 +137,6 @@ class SettingsStore @Inject constructor(
 
     fun bool(key: String, default: Boolean = false): Boolean =
         read(key)?.toBooleanStrictOrNull() ?: default
-
-    internal fun boolIncludingQueuedWrites(key: String, default: Boolean = false): Boolean = synchronized(snapshotLock) {
-        queuedBoolWrites[key]?.value ?: bool(key, default)
-    }
 
     fun string(key: String, default: String? = null): String? = read(key) ?: default
 
@@ -182,57 +169,59 @@ class SettingsStore @Inject constructor(
     suspend fun putStringSet(key: String, value: Set<String>?) =
         put(key, value?.let { JsonUtil.toJson(it.toList()) }, KIND_SET)
 
-    private suspend fun put(key: String, value: String?, kind: String) = withContext(io) {
-        if (value == null) dao.delete(key) else dao.upsert(SettingsEntry(key, value, kind))
-        poke(key, value)
+    private suspend fun put(key: String, value: String?, kind: String) {
+        enqueue(listOf(SettingsEntry(key, value, kind)), optimistic = false).await()
     }
 
-    internal suspend fun putAll(entries: List<SettingsEntry>) = withContext(io) {
-        dao.upsertAll(entries)
-        synchronized(snapshotLock) {
-            entries.forEach { poke(it.key, it.value) }
-        }
+    internal suspend fun putAll(entries: List<SettingsEntry>) {
+        if (entries.isNotEmpty()) enqueue(entries.toList(), optimistic = false).await()
     }
 
-    internal fun enqueueBoolWrite(key: String, value: Boolean): Deferred<Unit> = synchronized(snapshotLock) {
-        val previous = queuedBoolWrites[key]?.job
-        val job = writeScope.async(start = CoroutineStart.LAZY) {
-            try {
-                previous?.join()
-                putBool(key, value)
-            } finally {
-                synchronized<Unit>(snapshotLock) {
-                    if (queuedBoolWrites[key]?.job === coroutineContext[Job]) {
-                        queuedBoolWrites.remove(key)
+    internal fun enqueueBoolWrite(key: String, value: Boolean): Deferred<Unit> =
+        enqueue(listOf(SettingsEntry(key, value.toString(), KIND_BOOL)), optimistic = true)
+
+    fun writeAsync(key: String, value: String?, kind: String): Job =
+        enqueue(listOf(SettingsEntry(key, value, kind)), optimistic = true)
+
+    private fun enqueue(entries: List<SettingsEntry>, optimistic: Boolean): Deferred<Unit> {
+        val keys = entries.map { it.key }.distinct()
+        val job = synchronized(snapshotLock) {
+            val previous = keys.mapNotNull { tails[it] }.distinct()
+            val task = writeScope.async(start = CoroutineStart.LAZY) {
+                try {
+                    previous.forEach { it.join() }
+                    storageLock.withLock {
+                        val single = entries.singleOrNull()
+                        when {
+                            single == null -> dao.upsertAll(entries)
+                            single.value == null -> dao.delete(single.key)
+                            else -> dao.upsert(single)
+                        }
+                        synchronized(snapshotLock) {
+                            entries.forEach { patch(it.key, it.value) }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Failed to persist settings", e)
+                    throw e
+                }
+            }
+            keys.forEach { tails[it] = task }
+            if (optimistic) entries.forEach { pending[it.key] = PendingValue(it.value, task) }
+            task.invokeOnCompletion {
+                synchronized(snapshotLock) {
+                    for (key in keys) {
+                        if (tails[key] === task) tails.remove(key)
+                        if (pending[key]?.owner === task) pending.remove(key)
                     }
                 }
             }
+            task
         }
-        queuedBoolWrites[key] = QueuedBoolWrite(value, job)
         job.start()
-        job
-    }
-
-    // ---- Fire and forget writes ----
-
-    /**
-     * For object singletons that persist a preference from a non suspend callback (locale
-     * handoff, widget state). The snapshot is updated before the coroutine is scheduled, so a
-     * synchronous read right after this call already sees the new value.
-     */
-    fun writeAsync(key: String, value: String?, kind: String): Job {
-        synchronized(snapshotLock) {
-            pendingWrites.add(key)
-            if (value == null) snapshot.remove(key) else snapshot[key] = value
-        }
-        return writeScope.launch {
-            try {
-                runCatching { put(key, value, kind) }
-                    .onFailure { LogUtil.e(AppConfig.TAG, "Failed to persist setting $key", it) }
-            } finally {
-                pendingWrites.remove(key)
-            }
-        }
+        return job
     }
 
     fun setBoolAsync(key: String, value: Boolean) = writeAsync(key, value.toString(), KIND_BOOL)
@@ -243,11 +232,15 @@ class SettingsStore @Inject constructor(
 
     fun setLongAsync(key: String, value: Long) = writeAsync(key, value.toString(), KIND_LONG)
 
-    /** Memory only patch, for writes that happen inside another DAO transaction. */
-    fun poke(key: String, value: String?) {
-        synchronized(snapshotLock) {
-            if (value == null) snapshot.remove(key) else snapshot[key] = value
+    internal suspend fun refreshSelection() = withContext(io) {
+        storageLock.withLock {
+            val selected = dao.value(KEY_SELECTED_SERVER)
+            synchronized(snapshotLock) { patch(KEY_SELECTED_SERVER, selected) }
         }
+    }
+
+    private fun patch(key: String, value: String?) {
+        if (value == null) snapshot.remove(key) else snapshot[key] = value
     }
 
     companion object {
