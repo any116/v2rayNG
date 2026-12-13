@@ -286,12 +286,16 @@ private fun UserAssetDialogs(
     onAction: (UserAssetAction) -> Unit
 ) {
     when (dialog) {
-        is UserAssetDialog.ConfirmRemove -> DeleteConfirmDialog(
-            message = stringResource(R.string.confirm_delete_asset_file, dialog.remarks),
-            targetName = dialog.remarks.ifBlank { dialog.guid },
-            onConfirm = { onAction(UserAssetAction.DialogConfirm) },
-            onDismiss = { onAction(UserAssetAction.DialogDismiss) }
-        )
+        is UserAssetDialog.ConfirmRemove -> {
+            val targetName = dialog.remarks.ifBlank { dialog.guid }
+            DeleteConfirmDialog(
+                message = stringResource(R.string.confirm_delete_asset_file, targetName),
+                targetName = targetName,
+                messageIncludesTarget = true,
+                onConfirm = { onAction(UserAssetAction.DialogConfirm) },
+                onDismiss = { onAction(UserAssetAction.DialogDismiss) }
+            )
+        }
 
         null -> Unit
     }

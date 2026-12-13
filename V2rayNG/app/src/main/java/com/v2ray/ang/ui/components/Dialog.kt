@@ -73,6 +73,7 @@ fun ConfirmDialog(
     confirmIcon: @Composable (() -> Unit)? = null,
     confirmContentDescription: String? = null
 ) {
+    var confirmed by remember(message, title) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = title?.let { { Text(it) } },
@@ -85,7 +86,14 @@ fun ConfirmDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(); onDismiss() },
+                onClick = {
+                    if (!confirmed) {
+                        confirmed = true
+                        onConfirm()
+                        onDismiss()
+                    }
+                },
+                enabled = !confirmed,
                 modifier = Modifier.semantics {
                     if (confirmContentDescription != null) contentDescription = confirmContentDescription
                 }
@@ -104,21 +112,21 @@ fun ConfirmDialog(
     )
 }
 
-/** Keeps the target readable in the dialog and on its confirmation button, even with large text. */
+/** Keeps the target readable without repeating names already embedded in localized messages. */
 @Composable
 fun DeleteConfirmDialog(
     message: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    targetName: String? = null
+    targetName: String? = null,
+    messageIncludesTarget: Boolean = false
 ) {
     val target = targetName?.takeIf { it.isNotBlank() }
     val deleteText = stringResource(R.string.action_delete)
     ConfirmDialog(
-        message = if (target == null) message else "$target\n\n$message",
+        message = if (target == null || messageIncludesTarget) message else "$target\n\n$message",
         onConfirm = onConfirm,
         onDismiss = onDismiss,
-        title = deleteText,
         confirmText = deleteText,
         confirmContentDescription = target?.let {
             stringResource(R.string.acc_action_target, deleteText, it)
