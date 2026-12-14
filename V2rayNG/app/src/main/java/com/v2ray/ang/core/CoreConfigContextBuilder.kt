@@ -9,9 +9,8 @@ import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.dto.core.CoreConfigContext
-import com.v2ray.ang.enums.CoreResolvedType
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.enums.core.CoreResolvedType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -24,9 +23,6 @@ import kotlinx.coroutines.ensureActive
  * sequence, never on the main thread.
  */
 object CoreConfigContextBuilder {
-
-    private val complexTypeValues: List<Int>
-        get() = EConfigType.entries.filter { it.isComplexType() }.map { it.value }
 
     /**
      * Resolves a session's profile and dependencies once. Returns null when the primary profile
@@ -86,8 +82,6 @@ object CoreConfigContextBuilder {
         val subscriptionDao: SubscriptionDao,
         val routingDao: RoutingDao
     ) {
-        val complexTypes: List<Int> = complexTypeValues
-
         suspend fun profileByRemarks(remarks: String?): ProfileItem? =
             remarks?.takeIf { it.isNotEmpty() }?.let { profileDao.findByRemarks(it) }
     }
@@ -184,7 +178,8 @@ object CoreConfigContextBuilder {
             null
         }
         val context = currentCoroutineContext()
-        return scope.profileDao.profilesOfScope(config.policyGroupSubscriptionId.orEmpty(), scope.complexTypes)
+        return scope.profileDao
+            .profilesOfScope(config.policyGroupSubscriptionId.orEmpty(), EConfigType.complexTypeValues)
             .filter { profile ->
                 context.ensureActive()
                 val server = profile.server ?: return@filter false
@@ -200,7 +195,7 @@ object CoreConfigContextBuilder {
             currentCoroutineContext().ensureActive()
             val profile = scope.profileByRemarks(remark.trim()) ?: return null
             val server = profile.server ?: return null
-            if (profile.configType.isComplexType() || !(Utils.isPureIpAddress(server) || Utils.isValidUrl(server))) {
+            if (profile.configType.isComplex || !(Utils.isPureIpAddress(server) || Utils.isValidUrl(server))) {
                 return null
             }
             profile
@@ -223,7 +218,7 @@ object CoreConfigContextBuilder {
                 LogUtil.w(AppConfig.TAG, "Subscription $role proxy '$remarks' has no matching profile, skipping")
                 return
             }
-            if (hop.configType.isComplexType()) {
+            if (hop.configType.isComplex) {
                 LogUtil.w(AppConfig.TAG, "Subscription $role proxy '$remarks' is a complex type, skipping")
                 return
             }

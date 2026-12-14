@@ -3,8 +3,8 @@ package com.v2ray.ang.util
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileMultiplex
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.enums.NetworkType
+import com.v2ray.ang.enums.profile.EConfigType
+import com.v2ray.ang.enums.profile.NetworkType
 
 /** Pure compatibility boundary between legacy app defaults and Xray's native Multiplex pools. */
 object MultiplexPolicy {

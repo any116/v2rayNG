@@ -16,7 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.R
-import com.v2ray.ang.enums.PermissionType
+import com.v2ray.ang.enums.platform.PermissionType
 import com.v2ray.ang.extension.toast
 
 /**
@@ -76,5 +76,5 @@ internal fun rememberPermissionRequest(type: PermissionType, onResult: (Boolean)
 }
 
 private fun Context.showPermissionDenied(type: PermissionType) {
-    toast(getString(R.string.toast_permission_denied_for, getString(type.getLabelRes())))
+    toast(getString(R.string.toast_permission_denied_for, getString(type.labelRes)))
 }

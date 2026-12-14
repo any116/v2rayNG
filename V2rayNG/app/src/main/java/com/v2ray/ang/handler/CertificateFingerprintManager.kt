@@ -5,7 +5,7 @@ import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.dto.network.CertSha256Request
 import com.v2ray.ang.dto.network.CertSha256Result
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil

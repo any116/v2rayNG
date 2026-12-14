@@ -25,8 +25,8 @@ import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_TEMPLATE
 import com.v2ray.ang.AppConfig.REALITY
 import com.v2ray.ang.AppConfig.TLS
 import com.v2ray.ang.R
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.enums.NetworkType
+import com.v2ray.ang.enums.profile.EConfigType
+import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.ui.components.FormTextField
 import com.v2ray.ang.ui.components.SettingsSwitchItem
 import com.v2ray.ang.ui.components.StringOptions

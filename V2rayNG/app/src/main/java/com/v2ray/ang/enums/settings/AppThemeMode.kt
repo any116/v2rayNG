@@ -1,4 +1,4 @@
-package com.v2ray.ang.enums
+package com.v2ray.ang.enums.settings
 
 enum class AppThemeMode(val value: String) {
     System("0"),

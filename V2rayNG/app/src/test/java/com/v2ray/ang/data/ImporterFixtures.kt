@@ -8,7 +8,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.database.GROUP_ORDER_TRIGGERS
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.SubscriptionItem
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import kotlinx.coroutines.Dispatchers
 
 internal fun inMemoryDatabase(): AppDatabase = Room.inMemoryDatabaseBuilder<AppDatabase>()

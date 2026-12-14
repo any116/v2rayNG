@@ -4,7 +4,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.v2ray.ang.enums.PermissionType
+import com.v2ray.ang.enums.platform.PermissionType
 import com.v2ray.ang.helper.PermissionHelper
 import com.v2ray.ang.helper.rememberPermissionRequest
 import com.v2ray.ang.helper.rememberFileChooser

@@ -1,7 +1,7 @@
 package com.v2ray.ang.data.settings
 
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.enums.RootCertificateProvider
+import com.v2ray.ang.enums.network.RootCertificateProvider
 
 /**
  * Coded defaults written once at first launch, replacing

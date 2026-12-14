@@ -20,9 +20,9 @@ import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.dto.core.V2rayConfig
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.enums.RoutingType
-import com.v2ray.ang.enums.VpnInterfaceAddressConfig
+import com.v2ray.ang.enums.network.VpnInterfaceAddressConfig
+import com.v2ray.ang.enums.profile.EConfigType
+import com.v2ray.ang.enums.routing.RoutingType
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -313,11 +313,10 @@ object SettingsManager {
         return value.coerceIn(1, 128)
     }
 
-    fun getCurrentVpnInterfaceAddressConfig(): VpnInterfaceAddressConfig {
-        val selectedIndex = Prefs.string(AppConfig.PREF_VPN_INTERFACE_ADDRESS_CONFIG_INDEX, "0")
-            ?.toIntOrNull() ?: 0
-        return VpnInterfaceAddressConfig.getConfigByIndex(selectedIndex)
-    }
+    fun getCurrentVpnInterfaceAddressConfig(): VpnInterfaceAddressConfig =
+        VpnInterfaceAddressConfig.fromIndex(
+            Prefs.string(AppConfig.PREF_VPN_INTERFACE_ADDRESS_CONFIG_INDEX)?.toIntOrNull()
+        )
 
     fun getVpnMtu(): Int = Utils.parseInt(Prefs.string(AppConfig.PREF_VPN_MTU), AppConfig.VPN_MTU)
 

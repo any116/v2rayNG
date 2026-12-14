@@ -6,8 +6,8 @@ import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.data.entities.ProfilePayloadItem
 import com.v2ray.ang.data.inMemoryDatabase
 import com.v2ray.ang.data.profile
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.enums.NetworkType
+import com.v2ray.ang.enums.profile.EConfigType
+import com.v2ray.ang.enums.profile.NetworkType
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

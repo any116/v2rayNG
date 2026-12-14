@@ -3,7 +3,7 @@ package com.v2ray.ang.util
 import android.util.Base64
 import android.util.Base64InputStream
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.enums.ConfigImportSource
+import com.v2ray.ang.enums.profile.ConfigImportSource
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.BufferedReader
 import java.io.Closeable

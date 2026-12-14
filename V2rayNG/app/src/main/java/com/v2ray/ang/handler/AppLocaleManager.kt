@@ -14,7 +14,7 @@ import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.data.settings.Prefs
-import com.v2ray.ang.enums.Language
+import com.v2ray.ang.enums.settings.Language
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
@@ -92,7 +92,7 @@ object AppLocaleManager {
         LocaleContextWrapper(context, Language.fromCode(languageCode))
 
     private fun storedLanguage(): Language =
-        Language.fromCode(Prefs.string(AppConfig.PREF_LANGUAGE) ?: Language.AUTO.code)
+        Language.fromCode(Prefs.string(AppConfig.PREF_LANGUAGE))
 
     private fun Language.toAndroidLocaleList(): LocaleList =
         locale?.let { LocaleList(it) } ?: LocaleList.getEmptyLocaleList()

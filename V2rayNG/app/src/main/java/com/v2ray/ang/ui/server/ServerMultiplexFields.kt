@@ -11,8 +11,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.enums.NetworkType
+import com.v2ray.ang.enums.profile.EConfigType
+import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.ui.components.FieldHorizontalPad
 import com.v2ray.ang.util.MultiplexPolicy
 

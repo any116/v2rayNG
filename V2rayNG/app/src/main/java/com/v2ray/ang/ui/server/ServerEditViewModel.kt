@@ -7,8 +7,7 @@ import androidx.paging.cachedIn
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.data.entities.ProfileItem
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.data.repository.ServerRepository
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseEditViewModel
@@ -141,9 +140,7 @@ class ServerEditViewModel @Inject constructor(
         } else {
             ServerForm.from(data.profile)
         }
-        val rawContent = if (
-            configType == EConfigType.CUSTOM || configType == EConfigType.CUSTOM_OUTBOUND
-        ) data.rawContent else ""
+        val rawContent = if (configType.requiresRawConfig) data.rawContent else ""
 
         setState {
             copy(
@@ -339,7 +336,7 @@ class ServerEditViewModel @Inject constructor(
         val invalid = members.filter { remarks ->
             if (',' in remarks) return@filter true
             val profile = repository.findProfileByRemarks(remarks)
-            profile == null || profile.configType.isComplexType()
+            profile == null || profile.configType.isComplex
         }
         if (invalid.isNotEmpty()) {
             return fail(

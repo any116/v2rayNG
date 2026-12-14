@@ -1,6 +1,6 @@
 package com.v2ray.ang.data.repository.theme
 
-import com.v2ray.ang.enums.AppThemeMode
+import com.v2ray.ang.enums.settings.AppThemeMode
 import kotlinx.coroutines.flow.StateFlow
 
 /**

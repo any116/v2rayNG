@@ -75,7 +75,7 @@
     <init>(...);
     !static !transient <fields>;
 }
--keep enum com.v2ray.ang.enums.EConfigType { *; }
+-keep enum com.v2ray.ang.enums.profile.EConfigType { *; }
 -keep class com.v2ray.ang.data.entities.RulesetItem {
     <init>(...);
     !static !transient <fields>;

@@ -35,7 +35,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.extension.delay
-import com.v2ray.ang.enums.PermissionType
+import com.v2ray.ang.enums.platform.PermissionType
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.AppNavHost
 import com.v2ray.ang.ui.ExternalEntry

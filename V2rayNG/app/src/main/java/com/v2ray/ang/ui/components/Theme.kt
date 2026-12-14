@@ -30,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AngApplication
 import com.v2ray.ang.data.repository.theme.ThemeStore
 import com.v2ray.ang.di.PlatformDependencies
-import com.v2ray.ang.enums.AppThemeMode
+import com.v2ray.ang.enums.settings.AppThemeMode
 import kotlinx.coroutines.flow.StateFlow
 
 // Light color scheme with color comments

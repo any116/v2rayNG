@@ -21,8 +21,7 @@ import com.v2ray.ang.dto.subscription.SubChainValidation
 import com.v2ray.ang.dto.subscription.SubEditData
 import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.extension.normalizeLike
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.SettingsChangeManager
@@ -88,7 +87,9 @@ open class SubRepository @Inject constructor(
                 prefetchDistance = PREFETCH_DISTANCE,
                 enablePlaceholders = false,
             ),
-            pagingSourceFactory = { profileDao.pageRemarks(COMPLEX_EXCLUDED, query.trim().normalizeLike()) }
+            pagingSourceFactory = {
+                profileDao.pageRemarks(EConfigType.complexTypeValues, query.trim().normalizeLike())
+            }
         ).flow.map { data ->
             data.map { DropdownOption(it.remarks, DropdownOption.Source.PROFILE) }
         }
@@ -206,8 +207,5 @@ open class SubRepository @Inject constructor(
         const val PAGE_SIZE = 40
         const val INITIAL_LOAD_SIZE = 80
         const val PREFETCH_DISTANCE = 20
-
-        val COMPLEX_EXCLUDED: List<Int> =
-            EConfigType.entries.filter { it.isComplexType() }.map { it.value }
     }
 }

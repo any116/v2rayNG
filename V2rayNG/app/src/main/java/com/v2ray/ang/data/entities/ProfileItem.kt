@@ -1,7 +1,7 @@
 package com.v2ray.ang.data.entities
 
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.util.Utils
 import kotlin.jvm.Transient
 

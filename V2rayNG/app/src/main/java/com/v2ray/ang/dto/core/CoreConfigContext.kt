@@ -3,7 +3,7 @@ package com.v2ray.ang.dto.core
 import android.content.Context
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.RulesetItem
-import com.v2ray.ang.enums.CoreResolvedType
+import com.v2ray.ang.enums.core.CoreResolvedType
 
 /**
  * Session-owned configuration inputs. Network handovers rebuild from this plan, not from live

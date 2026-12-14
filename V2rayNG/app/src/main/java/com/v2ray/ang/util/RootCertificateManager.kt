@@ -11,7 +11,7 @@ import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.dto.core.V2rayConfig
-import com.v2ray.ang.enums.RootCertificateProvider
+import com.v2ray.ang.enums.network.RootCertificateProvider
 import okhttp3.OkHttpClient
 import java.io.File
 import java.security.KeyStore

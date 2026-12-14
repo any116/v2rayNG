@@ -8,8 +8,7 @@ import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.dto.connection.RealPingEvent
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
@@ -229,7 +228,7 @@ class RealPingWorkerService(
         val retFailure = -1L
 
         val config = profileDao.findByGuid(guid) ?: return retFailure
-        if (!config.configType.isComplexType()
+        if (!config.configType.isComplex
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
             && config.configType != EConfigType.MASQUE
@@ -260,7 +259,7 @@ class RealPingWorkerService(
         val retFailure = -1L
 
         val config = profileDao.findByGuid(guid) ?: return retFailure
-        if (!config.configType.isComplexType()
+        if (!config.configType.isComplex
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
             && config.configType != EConfigType.MASQUE

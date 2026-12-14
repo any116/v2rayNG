@@ -10,7 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.ForegroundInfo
 import com.v2ray.ang.R
-import com.v2ray.ang.enums.NotificationChannelType
+import com.v2ray.ang.enums.platform.NotificationChannelType
 
 /**
  * Unified notification helper for different notification channels.

@@ -8,7 +8,7 @@ import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.profile.PROFILE_PAYLOAD_VERSION
 import com.v2ray.ang.data.profile.ProfilePayloadCodec
 import com.v2ray.ang.data.profile.persistedTypeOf
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 
 /** Adds the Xray WireGuard options without rewriting existing profile rows. */
 val MIGRATION_1_2 = Migration(1, 2) { connection ->

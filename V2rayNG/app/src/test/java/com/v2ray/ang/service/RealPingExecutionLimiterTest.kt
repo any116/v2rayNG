@@ -1,6 +1,6 @@
 package com.v2ray.ang.service
 
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll

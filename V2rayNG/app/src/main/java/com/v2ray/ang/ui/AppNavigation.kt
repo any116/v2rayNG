@@ -31,7 +31,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.enums.PermissionType
+import com.v2ray.ang.enums.platform.PermissionType
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.ui.about.AboutScreen

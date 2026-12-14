@@ -1,4 +1,4 @@
-package com.v2ray.ang.enums
+package com.v2ray.ang.enums.routing
 
 /**
  * Load-balancing strategy types supported by xray balancer.
@@ -14,15 +14,15 @@ enum class BalancerStrategyType(
     val policyGroupTypeValue: String,
     val requiresBurstObservatory: Boolean = false,
     val requiresObservatory: Boolean = false,
-    val supportsObservatory: Boolean = false,
+    val supportsObservatory: Boolean = false
 ) {
     LEAST_LOAD("leastLoad", "1", requiresBurstObservatory = true),
     RANDOM("random", "2", supportsObservatory = true),
     ROUND_ROBIN("roundRobin", "3", supportsObservatory = true),
-    LEAST_PING("leastPing", "", requiresObservatory = true); // default / else
+    LEAST_PING("leastPing", "", requiresObservatory = true);
 
     companion object {
-        fun from(policyGroupType: String?): BalancerStrategyType =
-            entries.firstOrNull { it.policyGroupTypeValue == policyGroupType } ?: LEAST_PING
+        fun from(value: String?): BalancerStrategyType =
+            entries.firstOrNull { it.policyGroupTypeValue == value } ?: LEAST_PING
     }
 }

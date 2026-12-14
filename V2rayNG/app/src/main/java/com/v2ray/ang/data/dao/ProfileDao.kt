@@ -24,7 +24,6 @@ import com.v2ray.ang.data.profile.toMetadataItem
 import com.v2ray.ang.data.profile.toPayloadItem
 import com.v2ray.ang.dto.profile.ProfileImportRecord
 import com.v2ray.ang.dto.profile.TaskerProfile
-import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -347,10 +346,7 @@ interface ProfileDao {
         val metadata = findMetadataByGuid(guid) ?: return false
         val profile = metadata.mergeOrNull(findPayloadByGuid(guid)) ?: return false
         if (profile.persistedConfigType != null) return false
-        return when (profile.configType) {
-            EConfigType.CUSTOM, EConfigType.CUSTOM_OUTBOUND -> JsonUtil.parseString(raw(guid)) != null
-            else -> true
-        }
+        return !profile.configType.requiresRawConfig || JsonUtil.parseString(raw(guid)) != null
     }
 
     suspend fun firstReadableGuid(group: String? = null): String? {
@@ -478,9 +474,7 @@ interface ProfileDao {
                 profile.copy(dedupeKey = "").toPayloadItem()
             }
         )
-        profiles.filter {
-            it.configType != EConfigType.CUSTOM && it.configType != EConfigType.CUSTOM_OUTBOUND
-        }
+        profiles.filterNot { it.configType.requiresRawConfig }
             .map { it.guid }
             .chunked(SQLITE_VAR_LIMIT)
             .forEach { deleteRawRows(it) }
@@ -521,7 +515,7 @@ interface ProfileDao {
             "Cannot rewrite unsupported payload version ${existing?.payloadVersion} for ${profile.guid}"
         }
         upsertPayload(profile.copy(dedupeKey = "").toPayloadItem(existing?.content))
-        if (profile.configType != EConfigType.CUSTOM && profile.configType != EConfigType.CUSTOM_OUTBOUND) {
+        if (!profile.configType.requiresRawConfig) {
             deleteRaw(profile.guid)
         }
     }
@@ -542,9 +536,7 @@ interface ProfileDao {
                 profile.copy(dedupeKey = "").toPayloadItem(existingPayloads[profile.guid]?.content)
             }
         )
-        profiles.filter {
-            it.configType != EConfigType.CUSTOM && it.configType != EConfigType.CUSTOM_OUTBOUND
-        }
+        profiles.filterNot { it.configType.requiresRawConfig }
             .map { it.guid }
             .chunked(SQLITE_VAR_LIMIT)
             .forEach { deleteRawRows(it) }

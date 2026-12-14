@@ -3,7 +3,7 @@ package com.v2ray.ang.handler
 import android.content.Context
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.settings.Prefs
-import com.v2ray.ang.enums.WidgetRunState
+import com.v2ray.ang.enums.platform.WidgetRunState
 import com.v2ray.ang.helper.MessageHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

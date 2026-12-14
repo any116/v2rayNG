@@ -1,7 +1,7 @@
 package com.v2ray.ang.util
 
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.enums.ConfigImportSource
+import com.v2ray.ang.enums.profile.ConfigImportSource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue

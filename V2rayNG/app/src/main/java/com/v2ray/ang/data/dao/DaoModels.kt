@@ -1,6 +1,6 @@
 package com.v2ray.ang.data.dao
 
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 
 // ---- Projections: list queries never touch profile_raw ----
 

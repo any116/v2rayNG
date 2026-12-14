@@ -35,7 +35,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.enums.WidgetRunState
+import com.v2ray.ang.enums.platform.WidgetRunState
 import com.v2ray.ang.handler.WidgetStateManager
 import com.v2ray.ang.receiver.WidgetProvider
 import com.v2ray.ang.ui.components.colorFabActive

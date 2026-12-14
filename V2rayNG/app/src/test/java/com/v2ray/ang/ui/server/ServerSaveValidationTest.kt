@@ -1,7 +1,7 @@
 package com.v2ray.ang.ui.server
 
 import com.v2ray.ang.R
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
 import org.junit.jupiter.api.Assertions.assertEquals

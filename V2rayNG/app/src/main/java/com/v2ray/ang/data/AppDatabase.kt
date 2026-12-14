@@ -25,7 +25,7 @@ import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.data.entities.ServerAffiliationInfo
 import com.v2ray.ang.data.entities.SettingsEntry
 import com.v2ray.ang.data.entities.SubscriptionItem
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.util.JsonUtil
 import kotlinx.coroutines.CoroutineDispatcher
 

@@ -1,4 +1,4 @@
-package com.v2ray.ang.enums
+package com.v2ray.ang.enums.platform
 
 /** Switch state rendered by the home screen widget. */
 enum class WidgetRunState {

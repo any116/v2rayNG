@@ -1,7 +1,7 @@
 package com.v2ray.ang.ui
 
 import androidx.annotation.StringRes
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.ui.base.BaseRoute
 import kotlinx.serialization.Serializable
 

@@ -8,8 +8,8 @@ import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.dto.core.V2rayConfig.OutboundBean
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.enums.NetworkType
+import com.v2ray.ang.enums.profile.EConfigType
+import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.util.HttpUtil

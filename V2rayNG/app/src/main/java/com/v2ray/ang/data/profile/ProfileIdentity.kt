@@ -3,7 +3,7 @@ package com.v2ray.ang.data.profile
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 import com.v2ray.ang.data.entities.ProfileItem
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.util.JsonUtil
 import java.security.MessageDigest
 
@@ -25,8 +25,7 @@ fun ProfileItem.computeDedupeKey(): String {
  */
 internal class ProfileReplacementIdentity(profile: ProfileItem, rawConfig: String?) {
     private val identity = profile.duplicateIdentity()
-    private val requiresRaw = profile.configType == EConfigType.CUSTOM ||
-        profile.configType == EConfigType.CUSTOM_OUTBOUND
+    private val requiresRaw = profile.configType.requiresRawConfig
     private val rawIdentity = if (requiresRaw) normalizeRaw(rawConfig) else null
 
     fun matches(profile: ProfileItem, rawConfig: String?): Boolean {

@@ -6,8 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.ui.components.AppDropdownMenuItems
 import com.v2ray.ang.ui.components.SelectListDialog
 
@@ -95,7 +94,7 @@ fun ShareMethodDialog(
     onAction: (MainAction) -> Unit,
     onRequestRemove: () -> Unit,
 ) {
-    val isComplex = configType.isComplexType()
+    val isComplex = configType.isComplex
     val items = ServerMenuItem.entries.filter { item ->
         (includeManagement || item.isShareAction) && (!isComplex || item.supportsComplexProfiles)
     }

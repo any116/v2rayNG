@@ -1,7 +1,7 @@
 package com.v2ray.ang.dto.profile
 
 import androidx.compose.runtime.Immutable
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 
 @Immutable
 data class ServerRowItem(

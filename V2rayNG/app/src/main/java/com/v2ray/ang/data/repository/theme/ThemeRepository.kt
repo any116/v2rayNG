@@ -3,7 +3,7 @@ package com.v2ray.ang.data.repository.theme
 import android.os.Build
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.settings.SettingsStore
-import com.v2ray.ang.enums.AppThemeMode
+import com.v2ray.ang.enums.settings.AppThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

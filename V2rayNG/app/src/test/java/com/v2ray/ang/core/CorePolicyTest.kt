@@ -8,7 +8,7 @@ import com.v2ray.ang.data.profile
 import com.v2ray.ang.data.subscription
 import com.v2ray.ang.dto.core.OutboundTrafficStat
 import com.v2ray.ang.dto.core.V2rayConfig.RoutingBean.RulesBean
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

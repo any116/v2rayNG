@@ -2,7 +2,7 @@ package com.v2ray.ang.ui.routing
 
 import androidx.compose.runtime.Immutable
 import com.v2ray.ang.dto.routing.RoutingRuleRow
-import com.v2ray.ang.enums.RoutingType
+import com.v2ray.ang.enums.routing.RoutingType
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseResult

@@ -9,7 +9,7 @@ import androidx.glance.appwidget.updateAll
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.data.StorageBootstrap
-import com.v2ray.ang.enums.WidgetRunState
+import com.v2ray.ang.enums.platform.WidgetRunState
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.WidgetStateManager
 import com.v2ray.ang.ui.ExternalEntry

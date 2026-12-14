@@ -16,7 +16,7 @@ import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.dto.connection.RealPingEvent
 import com.v2ray.ang.dto.connection.TestNotification
 import com.v2ray.ang.dto.connection.TestServiceMessage
-import com.v2ray.ang.enums.NotificationChannelType
+import com.v2ray.ang.enums.platform.NotificationChannelType
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.AppLocaleManager

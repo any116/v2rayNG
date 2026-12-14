@@ -8,7 +8,7 @@ import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.dao.ServerRowProjection
 import com.v2ray.ang.data.entities.ProfileRaw
 import com.v2ray.ang.data.entities.ServerAffiliationInfo
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.extension.normalizeLike
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest

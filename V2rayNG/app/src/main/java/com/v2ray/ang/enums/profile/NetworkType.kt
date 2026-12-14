@@ -1,4 +1,4 @@
-package com.v2ray.ang.enums
+package com.v2ray.ang.enums.profile
 
 enum class NetworkType(val type: String) {
     TCP("tcp"),
@@ -10,12 +10,10 @@ enum class NetworkType(val type: String) {
     H2("h2"),
     XDRIVE("xdrive"),
     MASQUE("masque"),
-
-    //QUIC("quic"),
     GRPC("grpc"),
     HYSTERIA("hysteria");
 
     companion object {
-        fun fromString(type: String?) = entries.find { it.type == type } ?: TCP
+        fun fromString(type: String?): NetworkType = entries.firstOrNull { it.type == type } ?: TCP
     }
 }

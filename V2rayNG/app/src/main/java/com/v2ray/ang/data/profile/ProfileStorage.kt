@@ -3,7 +3,7 @@ package com.v2ray.ang.data.profile
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileMetadataItem
 import com.v2ray.ang.data.entities.ProfilePayloadItem
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.util.JsonUtil
 
 internal const val PROFILE_PAYLOAD_VERSION = 1

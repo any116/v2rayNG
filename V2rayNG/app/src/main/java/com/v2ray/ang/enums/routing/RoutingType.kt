@@ -1,4 +1,4 @@
-package com.v2ray.ang.enums
+package com.v2ray.ang.enums.routing
 
 enum class RoutingType(val fileName: String) {
     WHITE("custom_routing_white"),

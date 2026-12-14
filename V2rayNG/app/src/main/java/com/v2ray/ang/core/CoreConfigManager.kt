@@ -13,10 +13,10 @@ import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.dto.core.ConfigResult
 import com.v2ray.ang.dto.core.CoreConfigContext
 import com.v2ray.ang.dto.core.V2rayConfig
-import com.v2ray.ang.enums.BalancerStrategyType
-import com.v2ray.ang.enums.CoreResolvedType
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.enums.NetworkType
+import com.v2ray.ang.enums.core.CoreResolvedType
+import com.v2ray.ang.enums.profile.EConfigType
+import com.v2ray.ang.enums.profile.NetworkType
+import com.v2ray.ang.enums.routing.BalancerStrategyType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil

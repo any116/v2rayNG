@@ -1,4 +1,4 @@
-package com.v2ray.ang.enums
+package com.v2ray.ang.enums.profile
 
 import com.v2ray.ang.AppConfig
 
@@ -10,8 +10,6 @@ enum class EConfigType(val value: Int, val protocolScheme: String) {
     VLESS(5, AppConfig.VLESS),
     TROJAN(6, AppConfig.TROJAN),
     WIREGUARD(7, AppConfig.WIREGUARD),
-
-    //    TUIC(8, AppConfig.TUIC),
     HYSTERIA2(9, AppConfig.HYSTERIA2),
     HYSTERIA(900, AppConfig.HYSTERIA),
     HTTP(10, AppConfig.HTTP),
@@ -20,7 +18,15 @@ enum class EConfigType(val value: Int, val protocolScheme: String) {
     PROXYCHAIN(102, AppConfig.CUSTOM),
     CUSTOM_OUTBOUND(103, AppConfig.CUSTOM);
 
+    val requiresRawConfig: Boolean get() = this == CUSTOM || this == CUSTOM_OUTBOUND
+
+    val isComplex: Boolean get() = requiresRawConfig || this == POLICYGROUP || this == PROXYCHAIN
+
     companion object {
-        fun fromInt(value: Int) = entries.firstOrNull { it.value == value }
+        val complexTypeValues: List<Int> = entries.filter { it.isComplex }.map { it.value }
+
+        private val byValue = entries.associateBy { it.value }
+
+        fun fromInt(value: Int): EConfigType? = byValue[value]
     }
 }

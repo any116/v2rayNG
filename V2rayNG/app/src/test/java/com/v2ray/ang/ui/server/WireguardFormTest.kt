@@ -1,7 +1,7 @@
 package com.v2ray.ang.ui.server
 
 import com.v2ray.ang.data.entities.ProfileItem
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test

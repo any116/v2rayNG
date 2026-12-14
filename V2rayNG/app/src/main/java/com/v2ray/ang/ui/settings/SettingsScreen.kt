@@ -23,7 +23,10 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.data.repository.BoolPref
 import com.v2ray.ang.data.repository.StringPref
-import com.v2ray.ang.enums.Language
+import com.v2ray.ang.enums.network.RootCertificateProvider
+import com.v2ray.ang.enums.network.VpnInterfaceAddressConfig
+import com.v2ray.ang.enums.settings.AppThemeMode
+import com.v2ray.ang.enums.settings.Language
 import com.v2ray.ang.ui.base.BaseScreen
 import com.v2ray.ang.ui.components.AppBackHandler
 import com.v2ray.ang.ui.components.AppTopBar
@@ -40,6 +43,10 @@ import com.v2ray.ang.ui.components.verticalScrollbar
 
 private val LanguageEntries = Language.entries.map { it.displayName }.toStringOptions()
 private val LanguageValues = Language.entries.map { it.code }.toStringOptions()
+private val ThemeModeValues = AppThemeMode.entries.map { it.value }.toStringOptions()
+private val RootCertificateValues = RootCertificateProvider.entries.map { it.value }.toStringOptions()
+private val VpnAddressEntries = VpnInterfaceAddressConfig.entries.map { it.displayName }.toStringOptions()
+private val VpnAddressValues = VpnInterfaceAddressConfig.entries.map { it.index.toString() }.toStringOptions()
 
 @Composable
 fun SettingsScreen(
@@ -289,7 +296,7 @@ private fun UiSection(state: SettingsUiState, onAction: (SettingsAction) -> Unit
         state[StringPref.UI_MODE_NIGHT],
         R.string.title_pref_ui_mode_night,
         rememberStringOptions(R.array.ui_mode_night),
-        rememberStringOptions(R.array.ui_mode_night_value),
+        ThemeModeValues,
         onAction = onAction
     )
 }
@@ -358,8 +365,8 @@ private fun VpnSection(state: SettingsUiState, onAction: (SettingsAction) -> Uni
         StringPref.VPN_INTERFACE_ADDRESS,
         state[StringPref.VPN_INTERFACE_ADDRESS],
         R.string.title_pref_vpn_interface_address,
-        rememberStringOptions(R.array.vpn_interface_address),
-        rememberStringOptions(R.array.vpn_interface_address_value),
+        VpnAddressEntries,
+        VpnAddressValues,
         enabled = isVpn,
         onAction = onAction
     )
@@ -699,7 +706,7 @@ private fun AdvancedSection(state: SettingsUiState, onAction: (SettingsAction) -
         state[StringPref.ROOT_CERTIFICATE_PROVIDER],
         R.string.title_pref_root_certificate_provider,
         rememberStringOptions(R.array.root_certificate_provider_entries),
-        rememberStringOptions(R.array.root_certificate_provider_values),
+        RootCertificateValues,
         onAction = onAction
     )
 }

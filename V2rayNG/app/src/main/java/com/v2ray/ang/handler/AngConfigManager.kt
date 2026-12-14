@@ -22,9 +22,8 @@ import com.v2ray.ang.dto.profile.ProfileImportRecord
 import com.v2ray.ang.dto.share.V2rayNShareItem
 import com.v2ray.ang.dto.subscription.SubChainValidation
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
-import com.v2ray.ang.enums.ConfigImportSource
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.enums.profile.ConfigImportSource
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
@@ -730,7 +729,7 @@ object AngConfigManager {
             .distinct()
             .forEach { remarks ->
                 val profile = profileDao.findByRemarks(remarks)
-                if (profile == null || profile.configType.isComplexType()) {
+                if (profile == null || profile.configType.isComplex) {
                     missing.add(remarks)
                 }
             }

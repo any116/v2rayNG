@@ -17,8 +17,7 @@ import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.DropdownOption
 import com.v2ray.ang.dto.profile.ServerEditData
 import com.v2ray.ang.dto.subscription.SubscriptionOption
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.extension.normalizeLike
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
@@ -88,7 +87,7 @@ open class ServerRepository @Inject constructor(
         val escapedQuery = query.trim().normalizeLike()
         return Pager(
             config = pagingConfig(),
-            pagingSourceFactory = { profileDao.pageRemarks(CHAIN_EXCLUDED, escapedQuery) }
+            pagingSourceFactory = { profileDao.pageRemarks(EConfigType.complexTypeValues, escapedQuery) }
         ).flow.map { data ->
             data.map { DropdownOption(it.remarks, DropdownOption.Source.PROFILE) }
         }
@@ -176,9 +175,6 @@ open class ServerRepository @Inject constructor(
     }
 
     private companion object {
-        val CHAIN_EXCLUDED: List<Int> =
-            EConfigType.entries.filter { it.isComplexType() }.map { it.value }
-
         val FALLBACK_EXCLUDED: List<Int> =
             listOf(EConfigType.CUSTOM, EConfigType.POLICYGROUP).map { it.value }
 

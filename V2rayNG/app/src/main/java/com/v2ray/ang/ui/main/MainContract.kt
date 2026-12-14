@@ -8,7 +8,7 @@ import com.v2ray.ang.dto.profile.GroupMapItem
 import com.v2ray.ang.dto.profile.ServerScrollPosition
 import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.dto.update.UpdateInfo
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseResult

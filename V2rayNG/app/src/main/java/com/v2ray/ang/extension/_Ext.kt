@@ -3,7 +3,6 @@ package com.v2ray.ang.extension
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import com.v2ray.ang.enums.EConfigType
 import java.io.Serializable
 import java.net.URI
 import java.util.Locale
@@ -58,27 +57,6 @@ inline fun <reified T : Serializable> Bundle.serializable(key: String): T? = whe
 inline fun <reified T : Serializable> Intent.serializable(key: String): T? = when {
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> getSerializableExtra(key, T::class.java)
     else -> @Suppress("DEPRECATION") getSerializableExtra(key) as? T
-}
-
-/**
- * Checks if the config type is a group type (PolicyGroup or ProxyChain).
- *
- * @return True if the config type is PolicyGroup or ProxyChain, false otherwise.
- */
-fun EConfigType.isGroupType(): Boolean {
-    return this == EConfigType.POLICYGROUP || this == EConfigType.PROXYCHAIN
-}
-
-/**
- * Checks if the config type is a complex type (Custom, CustomOutbound, PolicyGroup, or ProxyChain).
- *
- * @return True if the config type is Custom, CustomOutbound, PolicyGroup, or ProxyChain, false otherwise.
- */
-fun EConfigType.isComplexType(): Boolean {
-    return this == EConfigType.CUSTOM_OUTBOUND ||
-        this == EConfigType.CUSTOM ||
-        this == EConfigType.POLICYGROUP ||
-        this == EConfigType.PROXYCHAIN
 }
 
 /**

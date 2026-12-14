@@ -47,7 +47,7 @@ import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.profile.ServerRowItem
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.ui.components.ItemDivider
 import com.v2ray.ang.ui.components.LocalAppColors
 import com.v2ray.ang.ui.components.ReorderableGridItem

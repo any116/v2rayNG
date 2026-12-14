@@ -6,8 +6,10 @@ import com.v2ray.ang.data.entities.SettingsEntry
 import com.v2ray.ang.data.repository.theme.ThemeStore
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
-import com.v2ray.ang.enums.AppThemeMode
-import com.v2ray.ang.enums.RootCertificateProvider
+import com.v2ray.ang.enums.network.RootCertificateProvider
+import com.v2ray.ang.enums.network.VpnInterfaceAddressConfig
+import com.v2ray.ang.enums.settings.AppThemeMode
+import com.v2ray.ang.enums.settings.Language
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.util.MultiplexPolicy
@@ -53,12 +55,15 @@ enum class BoolPref(val key: String, val default: Boolean) {
 
 /** String-valued preferences (plain text, number text or single-choice list). */
 enum class StringPref(val key: String, val default: String) {
-    LANGUAGE(AppConfig.PREF_LANGUAGE, "auto"),
-    UI_MODE_NIGHT(AppConfig.PREF_UI_MODE_NIGHT, "0"),
+    LANGUAGE(AppConfig.PREF_LANGUAGE, Language.AUTO.code),
+    UI_MODE_NIGHT(AppConfig.PREF_UI_MODE_NIGHT, AppThemeMode.System.value),
 
     VPN_DNS(AppConfig.PREF_VPN_DNS, ""),
     VPN_BYPASS_LAN(AppConfig.PREF_VPN_BYPASS_LAN, "0"),
-    VPN_INTERFACE_ADDRESS(AppConfig.PREF_VPN_INTERFACE_ADDRESS_CONFIG_INDEX, "0"),
+    VPN_INTERFACE_ADDRESS(
+        AppConfig.PREF_VPN_INTERFACE_ADDRESS_CONFIG_INDEX,
+        VpnInterfaceAddressConfig.OPTION_1.index.toString()
+    ),
     VPN_MTU(AppConfig.PREF_VPN_MTU, ""),
     HEV_LOGLEVEL(AppConfig.PREF_HEV_TUNNEL_LOGLEVEL, AppConfig.HEVTUN_LOGLEVEL),
     HEV_RW_TIMEOUT(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, ""),

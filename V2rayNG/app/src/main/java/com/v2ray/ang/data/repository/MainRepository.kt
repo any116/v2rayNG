@@ -32,9 +32,8 @@ import com.v2ray.ang.dto.profile.ServerRowItem
 import com.v2ray.ang.dto.profile.ServerScrollPosition
 import com.v2ray.ang.dto.profile.ServerScrollPositions
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
-import com.v2ray.ang.enums.ConfigImportSource
-import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.enums.profile.ConfigImportSource
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.extension.normalizeLike
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.extension.serializable
@@ -340,8 +339,7 @@ open class MainRepository @Inject constructor(
 
     open suspend fun removeDuplicateServers(groupId: String, query: String): Int = withIO {
         profileDao.backfillDedupeKeys(groupId)
-        val complex = EConfigType.entries.filter { it.isComplexType() }.map { it.value }
-        val targets = profileDao.duplicateGuids(groupId, query.trim().normalizeLike(), complex)
+        val targets = profileDao.duplicateGuids(groupId, query.trim().normalizeLike(), EConfigType.complexTypeValues)
         profileDao.deleteProfiles(targets).also { syncSelectedSnapshot() }
     }
 
@@ -467,7 +465,7 @@ open class MainRepository @Inject constructor(
 }
 
 private fun protocolDescription(row: ServerRowProjection): String {
-    if (row.configType.isComplexType()) return row.configType.name
+    if (row.configType.isComplex) return row.configType.name
     val parts = mutableListOf(row.configType.name)
     val network = row.network
     // Hysteria/Hysteria2 store their own scheme name as the transport, so repeating it printed the

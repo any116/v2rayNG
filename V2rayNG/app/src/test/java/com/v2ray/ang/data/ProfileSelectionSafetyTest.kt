@@ -4,7 +4,7 @@ import com.v2ray.ang.data.entities.ProfileRaw
 import com.v2ray.ang.data.entities.ServerAffiliationInfo
 import com.v2ray.ang.data.profile.ProfileReplacementIdentity
 import com.v2ray.ang.dto.profile.ProfileImportRecord
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals

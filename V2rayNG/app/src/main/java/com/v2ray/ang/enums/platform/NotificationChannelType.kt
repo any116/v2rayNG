@@ -1,5 +1,6 @@
-package com.v2ray.ang.enums
+package com.v2ray.ang.enums.platform
 
+import androidx.annotation.StringRes
 import com.v2ray.ang.R
 
 /**
@@ -8,7 +9,7 @@ import com.v2ray.ang.R
  */
 enum class NotificationChannelType(
     val channelId: String,
-    val channelNameRes: Int,
+    @StringRes val channelNameRes: Int,
     val notificationId: Int
 ) {
     SUBSCRIPTION_UPDATE(

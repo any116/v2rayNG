@@ -22,7 +22,7 @@ import com.v2ray.ang.dto.connection.ConnectionTestResponse
 import com.v2ray.ang.dto.connection.ConnectionTestResult
 import com.v2ray.ang.dto.core.CoreConfigContext
 import com.v2ray.ang.dto.core.OutboundTrafficStat
-import com.v2ray.ang.enums.BrowserDialerMode
+import com.v2ray.ang.enums.core.BrowserDialerMode
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager

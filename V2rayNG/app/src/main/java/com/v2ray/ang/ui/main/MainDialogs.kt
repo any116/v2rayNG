@@ -7,7 +7,7 @@ import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.profile.ServerRowItem
 import com.v2ray.ang.dto.subscription.SubUpdateOptions
-import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.ui.components.DeleteConfirmDialog
 import com.v2ray.ang.ui.components.QRCodeDialog
 import com.v2ray.ang.ui.components.SubUpdateOptionsDialog
