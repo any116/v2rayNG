@@ -10,9 +10,9 @@ import com.v2ray.ang.R
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.data.settings.Prefs
-import com.v2ray.ang.dto.ConfigResult
-import com.v2ray.ang.dto.CoreConfigContext
-import com.v2ray.ang.dto.V2rayConfig
+import com.v2ray.ang.dto.core.ConfigResult
+import com.v2ray.ang.dto.core.CoreConfigContext
+import com.v2ray.ang.dto.core.V2rayConfig
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType

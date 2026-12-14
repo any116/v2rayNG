@@ -5,9 +5,9 @@ import com.v2ray.ang.data.repository.CheckUpdateRepository
 import com.v2ray.ang.data.repository.MainRepository
 import com.v2ray.ang.data.repository.MainServiceEvent
 import com.v2ray.ang.data.repository.SubRepository
-import com.v2ray.ang.dto.GroupMapItem
-import com.v2ray.ang.dto.ServerScrollPosition
-import com.v2ray.ang.dto.ServerScrollPositions
+import com.v2ray.ang.dto.profile.GroupMapItem
+import com.v2ray.ang.dto.profile.ServerScrollPosition
+import com.v2ray.ang.dto.profile.ServerScrollPositions
 import com.v2ray.ang.ui.base.BaseEvent
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

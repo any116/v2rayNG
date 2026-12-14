@@ -17,11 +17,11 @@ import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.data.profile.ImportBuffer
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.PlatformDependencies
-import com.v2ray.ang.dto.ProfileImportRecord
-import com.v2ray.ang.dto.SubChainValidation
-import com.v2ray.ang.dto.SubscriptionUpdateResult
-import com.v2ray.ang.dto.UrlContentRequest
-import com.v2ray.ang.dto.V2rayNShareItem
+import com.v2ray.ang.dto.network.UrlContentRequest
+import com.v2ray.ang.dto.profile.ProfileImportRecord
+import com.v2ray.ang.dto.share.V2rayNShareItem
+import com.v2ray.ang.dto.subscription.SubChainValidation
+import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
 import com.v2ray.ang.enums.ConfigImportSource
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType

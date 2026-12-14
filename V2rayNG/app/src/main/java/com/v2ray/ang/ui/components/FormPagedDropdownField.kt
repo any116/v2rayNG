@@ -34,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -71,6 +70,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.DropdownOption
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -87,12 +87,6 @@ private val PagedDropdownElevation = 3.dp
 private const val QueryDebounceMillis = 250L
 
 private const val DropdownOptionContentType = "dropdown-option"
-
-@Immutable
-data class DropdownOption(val value: String, val source: Source) {
-    enum class Source { BUILTIN, PROFILE }
-    val key: String get() = "${source.name}:$value"
-}
 
 /** Recheck live metadata after the delay, including a same-text pick with no text emission. */
 internal suspend fun debounceDropdownQuery(

@@ -11,8 +11,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
-import com.v2ray.ang.dto.ServerRowItem
-import com.v2ray.ang.dto.ServerScrollPosition
+import com.v2ray.ang.dto.profile.ServerRowItem
+import com.v2ray.ang.dto.profile.ServerScrollPosition
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.filterNotNull

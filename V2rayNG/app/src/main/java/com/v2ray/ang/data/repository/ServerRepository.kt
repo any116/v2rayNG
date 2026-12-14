@@ -14,8 +14,9 @@ import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
-import com.v2ray.ang.dto.ServerEditData
-import com.v2ray.ang.dto.SubscriptionOption
+import com.v2ray.ang.dto.DropdownOption
+import com.v2ray.ang.dto.profile.ServerEditData
+import com.v2ray.ang.dto.subscription.SubscriptionOption
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.normalizeLike
@@ -23,7 +24,6 @@ import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.CertificateFingerprintManager
-import com.v2ray.ang.ui.components.DropdownOption
 import com.v2ray.ang.util.MultiplexPolicy
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineDispatcher

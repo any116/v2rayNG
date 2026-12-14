@@ -6,8 +6,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.inMemoryDatabase
 import com.v2ray.ang.data.profile
 import com.v2ray.ang.data.subscription
-import com.v2ray.ang.dto.OutboundTrafficStat
-import com.v2ray.ang.dto.V2rayConfig.RoutingBean.RulesBean
+import com.v2ray.ang.dto.core.OutboundTrafficStat
+import com.v2ray.ang.dto.core.V2rayConfig.RoutingBean.RulesBean
 import com.v2ray.ang.enums.EConfigType
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals

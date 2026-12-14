@@ -9,8 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.paging.PagingData
-import com.v2ray.ang.dto.ServerRowItem
-import com.v2ray.ang.dto.ServerScrollPositions
+import com.v2ray.ang.dto.profile.ServerRowItem
+import com.v2ray.ang.dto.profile.ServerScrollPositions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow

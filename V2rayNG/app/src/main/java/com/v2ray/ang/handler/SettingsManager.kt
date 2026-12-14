@@ -19,7 +19,7 @@ import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.PlatformDependencies
-import com.v2ray.ang.dto.V2rayConfig
+import com.v2ray.ang.dto.core.V2rayConfig
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.RoutingType
 import com.v2ray.ang.enums.VpnInterfaceAddressConfig

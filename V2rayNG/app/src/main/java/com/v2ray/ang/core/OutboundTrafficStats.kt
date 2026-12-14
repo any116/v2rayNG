@@ -1,7 +1,7 @@
 package com.v2ray.ang.core
 
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.dto.OutboundTrafficStat
+import com.v2ray.ang.dto.core.OutboundTrafficStat
 import java.net.URLDecoder
 
 private const val ENCODED_STATS_PREFIX = ";v2;"

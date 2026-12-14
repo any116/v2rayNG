@@ -10,11 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
-import com.v2ray.ang.dto.SubUpdateOptions
+import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.ui.components.DeleteConfirmDialog
 import com.v2ray.ang.ui.components.QRCodeDialog
-import com.v2ray.ang.ui.components.SubUpdateOptionsDialog
 import com.v2ray.ang.ui.components.SelectListDialog
+import com.v2ray.ang.ui.components.SubUpdateOptionsDialog
 
 sealed interface SubDialog {
     @Immutable

@@ -37,8 +37,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
-import com.v2ray.ang.data.repository.TranslatorGroup
-import com.v2ray.ang.data.repository.TranslatorRow
+import com.v2ray.ang.dto.about.TranslatorGroup
+import com.v2ray.ang.dto.about.TranslatorRow
 import com.v2ray.ang.ui.base.BaseScreen
 import com.v2ray.ang.ui.components.AppBackHandler
 import com.v2ray.ang.ui.components.AppTheme

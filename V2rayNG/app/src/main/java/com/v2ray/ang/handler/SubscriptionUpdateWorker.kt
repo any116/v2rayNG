@@ -17,7 +17,7 @@ import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.di.PlatformDependencies
-import com.v2ray.ang.dto.RealPingEvent
+import com.v2ray.ang.dto.connection.RealPingEvent
 import com.v2ray.ang.enums.NotificationChannelType
 import com.v2ray.ang.helper.NotificationHelper
 import com.v2ray.ang.service.RealPingWorkerService

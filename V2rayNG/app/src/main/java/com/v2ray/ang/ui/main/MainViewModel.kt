@@ -8,9 +8,9 @@ import com.v2ray.ang.data.repository.CheckUpdateRepository
 import com.v2ray.ang.data.repository.MainRepository
 import com.v2ray.ang.data.repository.MainServiceEvent
 import com.v2ray.ang.data.repository.SubRepository
-import com.v2ray.ang.dto.ConnectionTestResult
-import com.v2ray.ang.dto.ServerRowItem
-import com.v2ray.ang.dto.ServerScrollPositions
+import com.v2ray.ang.dto.connection.ConnectionTestResult
+import com.v2ray.ang.dto.profile.ServerRowItem
+import com.v2ray.ang.dto.profile.ServerScrollPositions
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseText

@@ -2,7 +2,7 @@ package com.v2ray.ang.core
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.RulesetItem
-import com.v2ray.ang.dto.CoreConfigContext.RoutingDomainRule
+import com.v2ray.ang.dto.core.CoreConfigContext.RoutingDomainRule
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test

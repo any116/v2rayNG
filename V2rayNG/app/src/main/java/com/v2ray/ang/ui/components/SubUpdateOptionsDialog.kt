@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
-import com.v2ray.ang.dto.SubUpdateOptions
+import com.v2ray.ang.dto.subscription.SubUpdateOptions
 
 /** Shared manual-update options; persistence and the captured target scope belong to the caller. */
 @Composable

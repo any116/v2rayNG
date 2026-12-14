@@ -6,25 +6,13 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.di.IoDispatcher
-import com.v2ray.ang.dto.TranslatorsParser
+import com.v2ray.ang.dto.about.TranslatorGroup
+import com.v2ray.ang.dto.about.TranslatorRow
+import com.v2ray.ang.dto.about.TranslatorsCredit
+import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Inject
-
-/**
- * One contributor line, already resolved for display.
- */
-data class TranslatorRow(
-    val id: String,
-    val displayName: String,
-    val url: String?
-)
-
-/** One language block of the translators page. */
-data class TranslatorGroup(
-    val language: String,
-    val members: List<TranslatorRow>
-)
 
 /**
  * Data layer of the about screen: build metadata, the native core version, the static link table
@@ -67,7 +55,10 @@ open class AboutRepository @Inject constructor(
      * Reads and projects `translators.json`.
      */
     open suspend fun loadTranslators(): List<TranslatorGroup> = runIO(emptyList()) {
-        TranslatorsParser.parse(Utils.readTextFromAssets(app, TRANSLATORS_ASSET))
+        val json = Utils.readTextFromAssets(app, TRANSLATORS_ASSET)
+        JsonUtil.fromJson(json, Array<TranslatorsCredit>::class.java).orEmpty()
+            .filter { it.language.isNotBlank() && it.contributors.isNotEmpty() }
+            .distinctBy { it.language }
             .map { credit ->
                 TranslatorGroup(
                     language = credit.language,
@@ -82,7 +73,6 @@ open class AboutRepository @Inject constructor(
                     }
                 )
             }
-            .filter { it.members.isNotEmpty() }
     }
 
     private companion object {

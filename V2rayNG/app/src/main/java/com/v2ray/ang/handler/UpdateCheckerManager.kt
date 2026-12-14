@@ -3,9 +3,9 @@ package com.v2ray.ang.handler
 import android.os.Build
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
-import com.v2ray.ang.dto.GitHubRelease
-import com.v2ray.ang.dto.UpdateInfo
-import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.dto.network.UrlContentRequest
+import com.v2ray.ang.dto.update.GitHubRelease
+import com.v2ray.ang.dto.update.UpdateInfo
 import com.v2ray.ang.extension.concatUrl
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil

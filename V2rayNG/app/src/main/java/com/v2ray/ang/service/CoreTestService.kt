@@ -13,9 +13,9 @@ import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.di.PlatformDependencies
-import com.v2ray.ang.dto.RealPingEvent
-import com.v2ray.ang.dto.TestNotification
-import com.v2ray.ang.dto.TestServiceMessage
+import com.v2ray.ang.dto.connection.RealPingEvent
+import com.v2ray.ang.dto.connection.TestNotification
+import com.v2ray.ang.dto.connection.TestServiceMessage
 import com.v2ray.ang.enums.NotificationChannelType
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AngConfigManager

@@ -5,7 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.data.repository.RoutingRepository
-import com.v2ray.ang.dto.RoutingEditData
+import com.v2ray.ang.dto.routing.RoutingEditData
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseEvent
 import kotlinx.coroutines.CompletableDeferred

@@ -1,7 +1,7 @@
 package com.v2ray.ang.util
 
 import android.util.Log
-import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.dto.network.UrlContentRequest
 import kotlinx.coroutines.CancellationException
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals

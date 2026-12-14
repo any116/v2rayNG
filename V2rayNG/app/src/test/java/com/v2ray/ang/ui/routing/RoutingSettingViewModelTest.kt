@@ -2,7 +2,7 @@ package com.v2ray.ang.ui.routing
 
 import androidx.lifecycle.ViewModelStore
 import com.v2ray.ang.data.repository.RoutingRepository
-import com.v2ray.ang.dto.RoutingRuleRow
+import com.v2ray.ang.dto.routing.RoutingRuleRow
 import com.v2ray.ang.enums.RoutingType
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseResult

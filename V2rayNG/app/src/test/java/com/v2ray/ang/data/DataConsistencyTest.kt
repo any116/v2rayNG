@@ -5,7 +5,7 @@ import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.data.profile.toPayloadItem
 import com.v2ray.ang.data.settings.SettingsStore
-import com.v2ray.ang.dto.ProfileImportRecord
+import com.v2ray.ang.dto.profile.ProfileImportRecord
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest

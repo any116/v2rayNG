@@ -5,12 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
-import com.v2ray.ang.dto.SubUpdateOptions
-import com.v2ray.ang.ui.components.SubUpdateOptionsDialog
-import com.v2ray.ang.dto.ServerRowItem
+import com.v2ray.ang.dto.profile.ServerRowItem
+import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.components.DeleteConfirmDialog
 import com.v2ray.ang.ui.components.QRCodeDialog
+import com.v2ray.ang.ui.components.SubUpdateOptionsDialog
 
 @Immutable
 sealed interface MainDialog {

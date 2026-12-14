@@ -27,8 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.PagingData
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.DropdownOption
 import com.v2ray.ang.enums.BalancerStrategyType
-import com.v2ray.ang.ui.components.DropdownOption
 import com.v2ray.ang.ui.components.FormPagedDropdownField
 import com.v2ray.ang.ui.components.FormTextField
 import com.v2ray.ang.ui.components.ReorderableListItem

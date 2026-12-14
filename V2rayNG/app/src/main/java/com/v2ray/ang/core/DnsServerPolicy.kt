@@ -1,8 +1,8 @@
 package com.v2ray.ang.core
 
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.dto.CoreConfigContext.RoutingDomainRule
-import com.v2ray.ang.dto.V2rayConfig.DnsBean.ServersBean
+import com.v2ray.ang.dto.core.CoreConfigContext.RoutingDomainRule
+import com.v2ray.ang.dto.core.V2rayConfig.DnsBean.ServersBean
 
 /**
  * Keep DNS policy priority in routing-rule order. Hoisting regional groups above earlier proxy

@@ -6,8 +6,8 @@ import androidx.lifecycle.ViewModelStore
 import com.v2ray.ang.R
 import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.data.repository.SubRepository
-import com.v2ray.ang.dto.SubChainValidation
-import com.v2ray.ang.dto.SubEditData
+import com.v2ray.ang.dto.subscription.SubChainValidation
+import com.v2ray.ang.dto.subscription.SubEditData
 import com.v2ray.ang.ui.AppRoute
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

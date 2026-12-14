@@ -35,9 +35,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import com.v2ray.ang.R
-import com.v2ray.ang.dto.ConnectionTestResult
-import com.v2ray.ang.dto.GroupMapItem
-import com.v2ray.ang.dto.UpdateInfo
+import com.v2ray.ang.dto.connection.ConnectionTestResult
+import com.v2ray.ang.dto.profile.GroupMapItem
+import com.v2ray.ang.dto.update.UpdateInfo
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseScreen
 import com.v2ray.ang.ui.base.LocalPlatformActions

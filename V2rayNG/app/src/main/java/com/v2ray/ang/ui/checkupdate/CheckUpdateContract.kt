@@ -1,7 +1,7 @@
 package com.v2ray.ang.ui.checkupdate
 
 import androidx.compose.runtime.Immutable
-import com.v2ray.ang.dto.UpdateInfo
+import com.v2ray.ang.dto.update.UpdateInfo
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseUiState

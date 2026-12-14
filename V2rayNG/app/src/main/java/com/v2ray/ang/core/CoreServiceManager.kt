@@ -18,10 +18,10 @@ import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.PlatformDependencies
-import com.v2ray.ang.dto.ConnectionTestResponse
-import com.v2ray.ang.dto.ConnectionTestResult
-import com.v2ray.ang.dto.CoreConfigContext
-import com.v2ray.ang.dto.OutboundTrafficStat
+import com.v2ray.ang.dto.connection.ConnectionTestResponse
+import com.v2ray.ang.dto.connection.ConnectionTestResult
+import com.v2ray.ang.dto.core.CoreConfigContext
+import com.v2ray.ang.dto.core.OutboundTrafficStat
 import com.v2ray.ang.enums.BrowserDialerMode
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.handler.NotificationManager

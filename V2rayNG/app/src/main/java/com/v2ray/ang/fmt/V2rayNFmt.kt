@@ -2,7 +2,10 @@ package com.v2ray.ang.fmt
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
-import com.v2ray.ang.dto.V2rayNShareItem
+import com.v2ray.ang.dto.share.V2rayNShareItem
+import com.v2ray.ang.enums.BalancerStrategyType
+import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
@@ -22,23 +25,18 @@ object V2rayNFmt : FmtBase() {
             return true
         }
 
-        fun profile(item: V2rayNShareItem, subId: String): ProfileItem = item.toProfileItem().apply {
-            val proto = item.ProtoExtraObj
-            policyGroupSubscriptionId = if (proto?.SubChildItems == "self") {
-                subId
-            } else {
-                null
-            }
-            proto?.ChildItems?.takeIf { it.isNotNullEmpty() }?.let { ids ->
+        fun profile(item: V2rayNShareItem, subId: String): ProfileItem = item.toProfileItem(subId).apply {
+            item.ProtoExtraObj?.ChildItems?.takeIf { it.isNotNullEmpty() }?.let { ids ->
                 val remarks = ids.splitToSequence(",")
                     .mapNotNull { remarksById[it] }
                     .filter { it.isNotNullEmpty() }
                     .iterator()
                 if (remarks.hasNext()) {
-                    when (item.ConfigType) {
-                        101 -> policyGroupFilter = remarks.asSequence()
+                    when (configType) {
+                        EConfigType.POLICYGROUP -> policyGroupFilter = remarks.asSequence()
                             .joinToString("|", "^(", ")$") { Regex.escape(it) }
-                        102 -> proxyChainProfiles = remarks.asSequence().joinToString(",")
+                        EConfigType.PROXYCHAIN -> proxyChainProfiles = remarks.asSequence().joinToString(",")
+                        else -> Unit
                     }
                 }
             }
@@ -51,4 +49,95 @@ object V2rayNFmt : FmtBase() {
         LogUtil.e(AppConfig.TAG, "Failed to parse V2rayN share item", e)
         null
     }
+}
+
+internal fun V2rayNShareItem.toProfileItem(subId: String = "self"): ProfileItem {
+    val configType = when (ConfigType) {
+        1 -> EConfigType.VMESS
+        2 -> EConfigType.CUSTOM
+        3 -> EConfigType.SHADOWSOCKS
+        4 -> EConfigType.SOCKS
+        5 -> EConfigType.VLESS
+        6 -> EConfigType.TROJAN
+        7 -> EConfigType.HYSTERIA2
+        9 -> EConfigType.WIREGUARD
+        10 -> EConfigType.HTTP
+        14 -> EConfigType.MASQUE
+        101 -> EConfigType.POLICYGROUP
+        102 -> EConfigType.PROXYCHAIN
+        else -> error("Unknown ConfigType: $ConfigType")
+    }
+    val network = when {
+        configType == EConfigType.HYSTERIA2 -> "hysteria"
+        configType == EConfigType.MASQUE -> NetworkType.MASQUE.type
+        else -> when (Network) {
+            "raw", NetworkType.MASQUE.type -> NetworkType.TCP.type
+            else -> NetworkType.fromString(Network).type
+        }
+    }
+    return ProfileItem(
+        guid = Utils.getUuid(),
+        configType = configType,
+        remarks = Remarks.orEmpty(),
+        server = Address.orEmpty(),
+        serverPort = Port.toString(),
+        password = Password.orEmpty(),
+        method = when (configType) {
+            EConfigType.VMESS -> ProtoExtraObj?.VmessSecurity.orEmpty()
+            EConfigType.SHADOWSOCKS -> ProtoExtraObj?.SsMethod.orEmpty()
+            EConfigType.VLESS -> ProtoExtraObj?.VlessEncryption.orEmpty()
+            else -> null
+        },
+        flow = ProtoExtraObj?.Flow.orEmpty(),
+        username = Username.orEmpty(),
+        network = network,
+        headerType = when (network) {
+            NetworkType.TCP.type -> TransportExtraObj?.RawHeaderType
+            NetworkType.KCP.type -> TransportExtraObj?.KcpHeaderType
+            else -> null
+        },
+        host = TransportExtraObj?.Host,
+        path = if (configType == EConfigType.MASQUE) ProtoExtraObj?.MasquePath else TransportExtraObj?.Path,
+        masqueHeaders = ProtoExtraObj?.MasqueHeaders,
+        seed = TransportExtraObj?.KcpSeed,
+        kcpMtu = TransportExtraObj?.KcpMtu,
+        mode = TransportExtraObj?.GrpcMode,
+        serviceName = TransportExtraObj?.GrpcServiceName,
+        authority = TransportExtraObj?.GrpcAuthority,
+        xhttpMode = TransportExtraObj?.XhttpMode,
+        xhttpExtra = TransportExtraObj?.XhttpExtra,
+        finalMask = Finalmask,
+        security = if (configType == EConfigType.MASQUE) "tls" else StreamSecurity,
+        sni = Sni,
+        alpn = Alpn,
+        fingerPrint = Fingerprint,
+        insecure = if (configType == EConfigType.MASQUE) false else AllowInsecure?.toBoolean(),
+        echConfigList = EchConfigList,
+        verifyPeerCertByName = VerifyPeerCertByName,
+        pinnedCA256 = CertSha,
+        publicKey = PublicKey,
+        shortId = ShortId,
+        spiderX = SpiderX,
+        mldsa65Verify = Mldsa65Verify,
+        secretKey = if (configType == EConfigType.WIREGUARD) Password else null,
+        preSharedKey = ProtoExtraObj?.WgPresharedKey,
+        localAddress = ProtoExtraObj?.WgInterfaceAddress,
+        reserved = ProtoExtraObj?.WgReserved,
+        mtu = ProtoExtraObj?.WgMtu,
+        remoteDNS = ProtoExtraObj?.WgDns,
+        obfs = if (!ProtoExtraObj?.SalamanderPass.isNullOrEmpty()) AppConfig.HYSTERIA2_OBFS_SALAMANDER else null,
+        obfsPassword = ProtoExtraObj?.SalamanderPass,
+        portHopping = ProtoExtraObj?.Ports,
+        portHoppingInterval = ProtoExtraObj?.HopInterval,
+        bandwidthDown = ProtoExtraObj?.DownMbps?.takeIf { it > 0 }?.let { "${it}Mbps" },
+        bandwidthUp = ProtoExtraObj?.UpMbps?.takeIf { it > 0 }?.let { "${it}Mbps" },
+        policyGroupType = when (ProtoExtraObj?.MultipleLoad) {
+            2 -> BalancerStrategyType.RANDOM.policyGroupType
+            3 -> BalancerStrategyType.ROUND_ROBIN.policyGroupType
+            4 -> BalancerStrategyType.LEAST_LOAD.policyGroupType
+            else -> BalancerStrategyType.LEAST_PING.policyGroupType
+        },
+        policyGroupSubscriptionId = if (ProtoExtraObj?.SubChildItems == "self") subId else null,
+        policyGroupFilter = ProtoExtraObj?.Filter
+    )
 }

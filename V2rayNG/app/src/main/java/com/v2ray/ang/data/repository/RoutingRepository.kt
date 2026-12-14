@@ -14,15 +14,14 @@ import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
-import com.v2ray.ang.dto.RoutingEditData
-import com.v2ray.ang.dto.RoutingRuleRow
-import com.v2ray.ang.dto.UrlContentRequest
-import com.v2ray.ang.dto.toRuleRows
+import com.v2ray.ang.dto.DropdownOption
+import com.v2ray.ang.dto.network.UrlContentRequest
+import com.v2ray.ang.dto.routing.RoutingEditData
+import com.v2ray.ang.dto.routing.RoutingRuleRow
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.RoutingType
 import com.v2ray.ang.extension.normalizeLike
 import com.v2ray.ang.handler.SettingsManager
-import com.v2ray.ang.ui.components.DropdownOption
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.Utils
@@ -46,7 +45,19 @@ open class RoutingRepository @Inject constructor(
     // ----- Rule loading with id deduplication -----
 
     open suspend fun loadRuleRows(): List<RoutingRuleRow> = withIO {
-        routingDao.repairedRules().toRuleRows()
+        routingDao.repairedRules().map { item ->
+            RoutingRuleRow(
+                id = item.id,
+                remarks = item.remarks.orEmpty(),
+                detail = listOfNotNull(item.domain, item.ip, item.process)
+                    .firstOrNull { it.isNotEmpty() }
+                    ?.joinToString(", ")
+                    ?: item.port.orEmpty(),
+                outboundTag = item.outboundTag,
+                locked = item.locked == true,
+                enabled = item.enabled == true
+            )
+        }
     }
 
     /**

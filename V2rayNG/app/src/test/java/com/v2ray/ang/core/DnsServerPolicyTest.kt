@@ -1,8 +1,8 @@
 package com.v2ray.ang.core
 
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.dto.CoreConfigContext.RoutingDomainRule
-import com.v2ray.ang.dto.V2rayConfig.DnsBean.ServersBean
+import com.v2ray.ang.dto.core.CoreConfigContext.RoutingDomainRule
+import com.v2ray.ang.dto.core.V2rayConfig.DnsBean.ServersBean
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue

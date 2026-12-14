@@ -5,7 +5,7 @@ import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileMetadataItem
 import com.v2ray.ang.data.entities.ServerAffiliationInfo
-import com.v2ray.ang.dto.ProfileImportRecord
+import com.v2ray.ang.dto.profile.ProfileImportRecord
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

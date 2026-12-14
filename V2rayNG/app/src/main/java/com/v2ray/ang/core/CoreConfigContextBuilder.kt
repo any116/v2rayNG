@@ -8,7 +8,7 @@ import com.v2ray.ang.data.dao.SubscriptionDao
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.di.PlatformDependencies
-import com.v2ray.ang.dto.CoreConfigContext
+import com.v2ray.ang.dto.core.CoreConfigContext
 import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType

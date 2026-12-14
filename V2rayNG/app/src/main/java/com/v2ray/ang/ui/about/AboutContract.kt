@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.mikepenz.aboutlibraries.Libs
 import com.v2ray.ang.R
-import com.v2ray.ang.data.repository.TranslatorGroup
+import com.v2ray.ang.dto.about.TranslatorGroup
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseUiState
 

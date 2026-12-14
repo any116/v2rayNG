@@ -28,11 +28,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.DropdownOption
 import com.v2ray.ang.ui.base.BaseScreen
 import com.v2ray.ang.ui.components.AppTheme
 import com.v2ray.ang.ui.components.AppTopBar
 import com.v2ray.ang.ui.components.DeleteConfirmDialog
-import com.v2ray.ang.ui.components.DropdownOption
 import com.v2ray.ang.ui.components.FormDropdownField
 import com.v2ray.ang.ui.components.FormPagedDropdownField
 import com.v2ray.ang.ui.components.FormTextField

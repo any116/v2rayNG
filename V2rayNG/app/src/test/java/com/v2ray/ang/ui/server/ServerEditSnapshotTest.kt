@@ -7,7 +7,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.data.repository.ServerRepository
-import com.v2ray.ang.dto.ServerEditData
+import com.v2ray.ang.dto.profile.ServerEditData
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseEvent

@@ -10,7 +10,7 @@ import com.v2ray.ang.data.dao.AssetDao
 import com.v2ray.ang.data.entities.AssetUrlItem
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
-import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.dto.network.UrlContentRequest
 import com.v2ray.ang.extension.concatUrl
 import com.v2ray.ang.extension.toTrafficString
 import com.v2ray.ang.handler.SettingsManager

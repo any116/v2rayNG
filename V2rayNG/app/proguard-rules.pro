@@ -13,61 +13,61 @@
 
 # JSON protocol models, including nested beans stored in Any-typed fields.
 # Preserve reflective construction and fields, not unrelated model methods.
--keep class com.v2ray.ang.dto.V2rayConfig {
+-keep class com.v2ray.ang.dto.core.V2rayConfig {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.V2rayConfig$** {
+-keep class com.v2ray.ang.dto.core.V2rayConfig$** {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.V2rayNShareItem {
+-keep class com.v2ray.ang.dto.share.V2rayNShareItem {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.V2rayNShareItem$** {
+-keep class com.v2ray.ang.dto.share.V2rayNShareItem$** {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.VmessQRCode {
+-keep class com.v2ray.ang.dto.share.VmessQRCode {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.GitHubRelease {
+-keep class com.v2ray.ang.dto.update.GitHubRelease {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.GitHubRelease$Asset {
+-keep class com.v2ray.ang.dto.update.GitHubRelease$Asset {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.IPAPIInfo {
+-keep class com.v2ray.ang.dto.network.IPAPIInfo {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.IPAPIInfo$LocationBean {
+-keep class com.v2ray.ang.dto.network.IPAPIInfo$LocationBean {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.CertSha256Request {
+-keep class com.v2ray.ang.dto.network.CertSha256Request {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.CertSha256Result {
+-keep class com.v2ray.ang.dto.network.CertSha256Result {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.TranslatorsCredit {
+-keep class com.v2ray.ang.dto.about.TranslatorsCredit {
     <init>(...);
     !static !transient <fields>;
 }
--keep class com.v2ray.ang.dto.Contributor {
+-keep class com.v2ray.ang.dto.about.Contributor {
     <init>(...);
     !static !transient <fields>;
 }
 
 # Import spools, routing exports, dedupe hashes and stored WebDAV settings use Gson.
--keep class com.v2ray.ang.dto.ProfileImportRecord {
+-keep class com.v2ray.ang.dto.profile.ProfileImportRecord {
     <init>(...);
     !static !transient <fields>;
 }

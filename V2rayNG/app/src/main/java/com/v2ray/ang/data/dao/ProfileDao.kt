@@ -22,8 +22,8 @@ import com.v2ray.ang.data.profile.computeDedupeKey
 import com.v2ray.ang.data.profile.mergeOrNull
 import com.v2ray.ang.data.profile.toMetadataItem
 import com.v2ray.ang.data.profile.toPayloadItem
-import com.v2ray.ang.dto.ProfileImportRecord
-import com.v2ray.ang.dto.TaskerProfile
+import com.v2ray.ang.dto.profile.ProfileImportRecord
+import com.v2ray.ang.dto.profile.TaskerProfile
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil

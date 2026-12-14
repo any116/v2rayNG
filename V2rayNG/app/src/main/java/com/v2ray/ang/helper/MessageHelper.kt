@@ -8,7 +8,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.dto.TestServiceMessage
+import com.v2ray.ang.dto.connection.TestServiceMessage
 import com.v2ray.ang.service.CoreTestService
 import com.v2ray.ang.util.LogUtil
 import java.io.Serializable

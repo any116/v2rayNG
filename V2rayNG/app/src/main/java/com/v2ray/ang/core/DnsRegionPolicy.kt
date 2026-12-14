@@ -2,7 +2,7 @@ package com.v2ray.ang.core
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.RulesetItem
-import com.v2ray.ang.dto.CoreConfigContext
+import com.v2ray.ang.dto.core.CoreConfigContext
 import com.v2ray.ang.util.Utils
 import java.io.File
 import java.io.IOException

@@ -10,7 +10,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.data.dao.AssetDao
 import com.v2ray.ang.data.entities.AssetUrlItem
 import com.v2ray.ang.data.settings.SettingsStore
-import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.dto.network.UrlContentRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest

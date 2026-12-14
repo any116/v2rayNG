@@ -2,7 +2,7 @@ package com.v2ray.ang.fmt
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
-import com.v2ray.ang.dto.VmessQRCode
+import com.v2ray.ang.dto.share.VmessQRCode
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.idnHost
@@ -86,47 +86,35 @@ object VmessFmt : FmtBase() {
      * @return the converted URI string
      */
     fun toUri(config: ProfileItem): String {
-        val vmessQRCode = VmessQRCode()
-
-        vmessQRCode.v = "2"
-        vmessQRCode.ps = config.remarks
-        vmessQRCode.add = config.server.orEmpty()
-        vmessQRCode.port = config.serverPort.orEmpty()
-        vmessQRCode.id = config.password.orEmpty()
-        vmessQRCode.scy = config.method.orEmpty()
-        vmessQRCode.aid = "0"
-
-        vmessQRCode.net = config.network.orEmpty()
-        vmessQRCode.type = config.headerType.orEmpty()
-        when (NetworkType.fromString(config.network)) {
-            NetworkType.KCP -> {
-                vmessQRCode.path = config.seed.orEmpty()
-            }
-
-            NetworkType.GRPC -> {
-                vmessQRCode.type = config.mode.orEmpty()
-                vmessQRCode.path = config.serviceName.orEmpty()
-                vmessQRCode.host = config.authority.orEmpty()
-            }
-
-            else -> {}
-        }
-
-        config.host?.nullIfBlank()?.let { vmessQRCode.host = it }
-        config.path?.nullIfBlank()?.let { vmessQRCode.path = it }
-
-        vmessQRCode.tls = config.security.orEmpty()
-        vmessQRCode.sni = config.sni.orEmpty()
-        vmessQRCode.fp = config.fingerPrint.orEmpty()
-        vmessQRCode.alpn = config.alpn.orEmpty()
-        vmessQRCode.insecure = when (config.insecure) {
-            true -> "1"
-            false -> "0"
-            else -> ""
-        }
-        vmessQRCode.vcn = config.verifyPeerCertByName.orEmpty()
-        vmessQRCode.pcs = config.pinnedCA256.orEmpty()
-
+        val network = NetworkType.fromString(config.network)
+        val isGrpc = network == NetworkType.GRPC
+        val vmessQRCode = VmessQRCode(
+            v = "2",
+            ps = config.remarks,
+            add = config.server.orEmpty(),
+            port = config.serverPort.orEmpty(),
+            id = config.password.orEmpty(),
+            scy = config.method.orEmpty(),
+            net = config.network.orEmpty(),
+            type = if (isGrpc) config.mode.orEmpty() else config.headerType.orEmpty(),
+            host = config.host.nullIfBlank() ?: if (isGrpc) config.authority.orEmpty() else "",
+            path = config.path.nullIfBlank() ?: when (network) {
+                NetworkType.KCP -> config.seed.orEmpty()
+                NetworkType.GRPC -> config.serviceName.orEmpty()
+                else -> ""
+            },
+            tls = config.security.orEmpty(),
+            sni = config.sni.orEmpty(),
+            fp = config.fingerPrint.orEmpty(),
+            alpn = config.alpn.orEmpty(),
+            insecure = when (config.insecure) {
+                true -> "1"
+                false -> "0"
+                null -> ""
+            },
+            vcn = config.verifyPeerCertByName.orEmpty(),
+            pcs = config.pinnedCA256.orEmpty()
+        )
         val json = JsonUtil.toJson(vmessQRCode)
         return json.encodeUtf8().base64()
     }
@@ -154,6 +142,4 @@ object VmessFmt : FmtBase() {
 
         return config
     }
-
-
 }
