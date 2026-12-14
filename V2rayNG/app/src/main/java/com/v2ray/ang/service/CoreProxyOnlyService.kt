@@ -23,7 +23,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.lang.ref.SoftReference
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -39,7 +38,6 @@ class CoreProxyOnlyService : Service(), ServiceControl {
     override fun onCreate() {
         super.onCreate()
         LogUtil.i(AppConfig.TAG, "StartCore-Proxy: Service created")
-        CoreServiceManager.serviceControl = SoftReference(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -49,6 +47,10 @@ class CoreProxyOnlyService : Service(), ServiceControl {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Before any database access, same reason as the VPN service.
+        if (!CoreServiceManager.attachService(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         NotificationManager.ensureForeground()
         if (LauncherManager.isObsoleteShortcutStart(intent)) {
             if (startJob?.isActive != true && !CoreServiceManager.isRunning()) stopSelf(startId)
@@ -61,7 +63,10 @@ class CoreProxyOnlyService : Service(), ServiceControl {
             return START_STICKY
         }
 
-        val requestToken = CoreServiceManager.startRequestToken()
+        val requestToken = CoreServiceManager.beginStart(this) ?: run {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val requestedGuid = intent?.getStringExtra(LauncherManager.EXTRA_SELECTED_GUID)
         startJob = serviceScope.launch {
             val socksPort = CoreStartup.prepareLaunch(this@CoreProxyOnlyService)
@@ -91,8 +96,9 @@ class CoreProxyOnlyService : Service(), ServiceControl {
     }
 
     override fun onDestroy() {
+        CoreServiceManager.requestStop(this)
         serviceScope.cancel()
-        CoreServiceManager.stopCoreLoop()
+        CoreServiceManager.stopCoreLoop(this)
         CoreServiceManager.detachService(this)
         super.onDestroy()
     }
@@ -104,6 +110,8 @@ class CoreProxyOnlyService : Service(), ServiceControl {
     }
 
     override fun stopService() {
+        CoreServiceManager.requestStop(this)
+        startJob?.cancel()
         stopSelf()
     }
 

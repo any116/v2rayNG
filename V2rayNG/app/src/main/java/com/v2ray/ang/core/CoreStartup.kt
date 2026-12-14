@@ -7,6 +7,8 @@ import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Head of the core startup sequence.
@@ -51,10 +53,22 @@ internal object CoreStartup {
         // settles, and a fresh install with an empty list can take up to the full grace period
         // — the core must never build a config whose geosite/geoip rules point at files that
         // have not been copied out of the apk yet.
-        runCatching { SettingsManager.initAssets(context, context.assets) }
-            .onFailure { LogUtil.e(AppConfig.TAG, "CoreStartup: asset copy failed", it) }
-        runCatching { SettingsManager.ensureRoutingRulesets(context) }
-            .onFailure { LogUtil.e(AppConfig.TAG, "CoreStartup: failed to seed routing rulesets", it) }
+        try {
+            SettingsManager.initAssets(context, context.assets)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "CoreStartup: asset copy failed", e)
+        }
+        currentCoroutineContext().ensureActive()
+        try {
+            SettingsManager.ensureRoutingRulesets(context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "CoreStartup: failed to seed routing rulesets", e)
+        }
+        currentCoroutineContext().ensureActive()
         return socksPort
     }
 }

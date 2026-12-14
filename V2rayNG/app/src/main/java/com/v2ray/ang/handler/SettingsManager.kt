@@ -147,7 +147,7 @@ object SettingsManager {
             val raw = profileDao.raw(guid) ?: return false
             val v2rayConfig = JsonUtil.fromJsonSafe(raw, V2rayConfig::class.java)
             return v2rayConfig?.routing?.rules
-                ?.filter { it.outboundTag == TAG_DIRECT }
+                ?.filter { it.process.isNullOrEmpty() && it.outboundTag == TAG_DIRECT }
                 ?.any {
                     it.domain?.contains(GEOSITE_PRIVATE) == true ||
                         it.ip?.contains(GEOIP_PRIVATE) == true
@@ -155,7 +155,7 @@ object SettingsManager {
         }
 
         return routingDao.enabled()
-            .filter { it.outboundTag == TAG_DIRECT }
+            .filter { it.process.isNullOrEmpty() && it.outboundTag == TAG_DIRECT }
             .any {
                 it.domain?.contains(GEOSITE_PRIVATE) == true ||
                     it.ip?.contains(GEOIP_PRIVATE) == true

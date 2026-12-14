@@ -98,10 +98,14 @@ index 63db8ec..c5c0559 100644
  }
  
 diff --git a/libv2ray_utils.go b/libv2ray_utils.go
-index c1e5766..e66d196 100644
 --- a/libv2ray_utils.go
 +++ b/libv2ray_utils.go
-@@ -11,14 +11,14 @@ import (
+@@ -7,21 +7,22 @@
+ 	"io"
+ 	"net"
+ 	"net/http"
++	"net/url"
+ 	"strconv"
  	"strings"
  	"time"
  
@@ -117,8 +121,38 @@ index c1e5766..e66d196 100644
 +const delayProbeTimeout = 3 * time.Second
  
  // QueryAllOutboundTrafficStats retrieves and resets all outbound traffic counters.
- // Returns a single-line text in format: tag,direction,value;tag,direction,value;
-@@ -57,8 +57,8 @@ func (x *CoreController) QueryAllOutboundTrafficStats() string {
+-// Returns a single-line text in format: tag,direction,value;tag,direction,value;
++// Returns a single-line text in format: ;v2;escapedTag,direction,value;...
+ // Returns an empty string if the stats manager is not initialized or no counters exist.
+ func (x *CoreController) QueryAllOutboundTrafficStats() string {
+ 	x.mu.Lock()
+@@ -34,18 +35,21 @@
+ 
+ 	x.stats.VisitCounters(func(name string, counter corestats.Counter) bool {
+ 		parts := strings.Split(name, ">>>")
+-		if len(parts) != 4 || parts[0] != "outbound" || parts[2] != "traffic" {
++		if len(parts) < 4 || parts[0] != "outbound" || parts[len(parts)-2] != "traffic" {
+ 			return true
+ 		}
+ 
+-		tag := parts[1]
+-		direct := parts[3]
++		tag := strings.Join(parts[1:len(parts)-2], ">>>")
++		direct := parts[len(parts)-1]
+ 		value := counter.Set(0)
+ 		if value <= 0 {
+ 			return true
+ 		}
+ 
+-		b.WriteString(tag)
++		if b.Len() == 0 {
++			b.WriteString(";v2;")
++		}
++		b.WriteString(url.QueryEscape(tag))
+ 		b.WriteByte(',')
+ 		b.WriteString(direct)
+ 		b.WriteByte(',')
+@@ -57,8 +61,8 @@
  }
  
  // MeasureDelay measures network latency to a specified URL through the current core instance
@@ -129,7 +163,7 @@ index c1e5766..e66d196 100644
  func (x *CoreController) MeasureDelay(url string) (int64, error) {
  	x.mu.Lock()
  	instance := x.instance
-@@ -160,7 +160,7 @@ func measureInstDelay(ctx context.Context, inst *core.Instance, url string) (int
+@@ -160,7 +164,7 @@
  
  	defer tr.CloseIdleConnections()
  

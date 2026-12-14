@@ -14,7 +14,6 @@ import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.MessageHelper
-import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.service.CoreProxyOnlyService
 import com.v2ray.ang.service.CoreRootService
 import com.v2ray.ang.service.CoreVpnService
@@ -55,8 +54,8 @@ object LauncherManager {
      * preferences only after this process' storage bootstrap settled; a failed bootstrap is
      * retried once before waiting.
      *
-     * @return false when the start was skipped or refused: storage was not ready in time, root
-     * is required but unavailable, or the system rejected the foreground service. Callers must
+     * @return false when the start was skipped or refused: storage was not ready in time
+     * or the system rejected the foreground service. Callers must
      * not present a start that never happened.
      */
     suspend fun startServiceWhenReady(context: Context, guid: String? = null): Boolean {
@@ -166,12 +165,6 @@ object LauncherManager {
         if (!shortcut) context.toast(startMessage)
 
         val isRootMode = SettingsManager.isRootMode()
-        if (isRootMode && !RootManager.isRootAvailable()) {
-            LogUtil.e(AppConfig.TAG, "LauncherManager: root mode requires root but none available")
-            notifyStart(context, context.getString(R.string.toast_root_required), shortcut)
-            return false
-        }
-
         val intent = if (isRootMode) {
             LogUtil.i(AppConfig.TAG, "LauncherManager: Starting Root service")
             Intent(context.applicationContext, CoreRootService::class.java)

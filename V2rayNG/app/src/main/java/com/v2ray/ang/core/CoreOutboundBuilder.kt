@@ -28,20 +28,22 @@ object CoreOutboundBuilder {
 
     /** Dispatches a profile to protocol-specific outbound builder. */
     fun convert(profileItem: ProfileItem): OutboundBean? {
+        val port = profileItem.serverPort?.toIntOrNull() ?: return null
+        if (port !in 1..65535) return null
         if (profileItem.network == NetworkType.XDRIVE.type && !isUsableXdriveProfile(profileItem)) {
             LogUtil.w(AppConfig.TAG, "Skipping invalid XDRIVE profile '${profileItem.remarks}'")
             return null
         }
         val outbound = when (profileItem.configType) {
-            EConfigType.VMESS -> toOutboundVmess(profileItem)
-            EConfigType.SHADOWSOCKS -> toOutboundShadowsocks(profileItem)
-            EConfigType.SOCKS -> toOutboundSocks(profileItem)
-            EConfigType.VLESS -> toOutboundVless(profileItem)
-            EConfigType.TROJAN -> toOutboundTrojan(profileItem)
-            EConfigType.WIREGUARD -> toOutboundWireguard(profileItem)
-            EConfigType.HYSTERIA2 -> toOutboundHysteria2(profileItem)
-            EConfigType.MASQUE -> toOutboundMasque(profileItem)
-            EConfigType.HTTP -> toOutboundHttp(profileItem)
+            EConfigType.VMESS -> toOutboundVmess(profileItem, port)
+            EConfigType.SHADOWSOCKS -> toOutboundShadowsocks(profileItem, port)
+            EConfigType.SOCKS -> toOutboundSocks(profileItem, port)
+            EConfigType.VLESS -> toOutboundVless(profileItem, port)
+            EConfigType.TROJAN -> toOutboundTrojan(profileItem, port)
+            EConfigType.WIREGUARD -> toOutboundWireguard(profileItem, port)
+            EConfigType.HYSTERIA2 -> toOutboundHysteria2(profileItem, port)
+            EConfigType.MASQUE -> toOutboundMasque(profileItem, port)
+            EConfigType.HTTP -> toOutboundHttp(profileItem, port)
             else -> null
         }
 
@@ -122,12 +124,12 @@ object CoreOutboundBuilder {
 
     // ── Per-protocol builders — implementations are identical to each *Fmt.toOutbound ──
 
-    private fun toOutboundVmess(profileItem: ProfileItem): OutboundBean? {
+    private fun toOutboundVmess(profileItem: ProfileItem, port: Int): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.VMESS)
 
         outboundBean?.settings?.let { settings ->
             settings.address = getServerAddress(profileItem)
-            settings.port = profileItem.serverPort.orEmpty().toInt()
+            settings.port = port
             settings.id = profileItem.password.orEmpty()
             settings.security = profileItem.method
             settings.level = AppConfig.DEFAULT_LEVEL
@@ -144,12 +146,12 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundVless(profileItem: ProfileItem): OutboundBean? {
+    private fun toOutboundVless(profileItem: ProfileItem, port: Int): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.VLESS)
 
         outboundBean?.settings?.let { settings ->
             settings.address = getServerAddress(profileItem)
-            settings.port = profileItem.serverPort.orEmpty().toInt()
+            settings.port = port
             settings.id = profileItem.password.orEmpty()
             settings.encryption = profileItem.method
             settings.flow = profileItem.flow?.takeUnless { profileItem.network == NetworkType.XDRIVE.type }
@@ -167,12 +169,12 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundShadowsocks(profileItem: ProfileItem): OutboundBean? {
+    private fun toOutboundShadowsocks(profileItem: ProfileItem, port: Int): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.SHADOWSOCKS)
 
         outboundBean?.settings?.let { settings ->
             settings.address = getServerAddress(profileItem)
-            settings.port = profileItem.serverPort.orEmpty().toInt()
+            settings.port = port
             settings.password = profileItem.password
             settings.method = profileItem.method
             settings.level = AppConfig.DEFAULT_LEVEL
@@ -189,12 +191,12 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundTrojan(profileItem: ProfileItem): OutboundBean? {
+    private fun toOutboundTrojan(profileItem: ProfileItem, port: Int): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.TROJAN)
 
         outboundBean?.settings?.let { settings ->
             settings.address = getServerAddress(profileItem)
-            settings.port = profileItem.serverPort.orEmpty().toInt()
+            settings.port = port
             settings.password = profileItem.password
             settings.flow = profileItem.flow
             settings.level = AppConfig.DEFAULT_LEVEL
@@ -211,12 +213,12 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundSocks(profileItem: ProfileItem): OutboundBean? {
+    private fun toOutboundSocks(profileItem: ProfileItem, port: Int): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.SOCKS)
 
         outboundBean?.settings?.let { settings ->
             settings.address = getServerAddress(profileItem)
-            settings.port = profileItem.serverPort.orEmpty().toInt()
+            settings.port = port
             settings.level = AppConfig.DEFAULT_LEVEL
             if (profileItem.username.isNotNullEmpty()) {
                 settings.user = profileItem.username.orEmpty()
@@ -227,12 +229,12 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundHttp(profileItem: ProfileItem): OutboundBean? {
+    private fun toOutboundHttp(profileItem: ProfileItem, port: Int): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.HTTP)
 
         outboundBean?.settings?.let { settings ->
             settings.address = getServerAddress(profileItem)
-            settings.port = profileItem.serverPort.orEmpty().toInt()
+            settings.port = port
             settings.level = AppConfig.DEFAULT_LEVEL
             if (profileItem.username.isNotNullEmpty()) {
                 settings.user = profileItem.username.orEmpty()
@@ -243,7 +245,7 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundWireguard(profileItem: ProfileItem): OutboundBean? {
+    private fun toOutboundWireguard(profileItem: ProfileItem, port: Int): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.WIREGUARD)
 
         val rawAddresses = profileItem.localAddress
@@ -267,14 +269,14 @@ object CoreOutboundBuilder {
             wireguard.peers?.firstOrNull()?.let { peer ->
                 peer.publicKey = profileItem.publicKey.orEmpty()
                 peer.preSharedKey = profileItem.preSharedKey?.nullIfBlank()
-                peer.endpoint = Utils.getIpv6Address(profileItem.server) + ":${profileItem.serverPort}"
+                peer.endpoint = Utils.getIpv6Address(profileItem.server) + ":$port"
             }
             wireguard.mtu = profileItem.mtu
             wireguard.reserved = profileItem.reserved
                 ?.takeIf { it.isNotBlank() }
                 ?.split(",")
                 ?.filter { it.isNotBlank() }
-                ?.map { it.trim().toInt() }
+                ?.map { it.trim().toIntOrNull() ?: return null }
             wireguard.remoteDNS = profileItem.remoteDNS
                 ?.split(",")
                 ?.map { it.trim() }
@@ -292,14 +294,14 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundHysteria2(profileItem: ProfileItem): OutboundBean? {
+    private fun toOutboundHysteria2(profileItem: ProfileItem, port: Int): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.HYSTERIA2) ?: return null
         profileItem.network = NetworkType.HYSTERIA.type
         profileItem.alpn = "h3"
 
         outboundBean.settings?.let { server ->
             server.address = getServerAddress(profileItem)
-            server.port = profileItem.serverPort.orEmpty().toInt()
+            server.port = port
             server.version = 2
         }
 
@@ -314,13 +316,13 @@ object CoreOutboundBuilder {
         return outboundBean
     }
 
-    private fun toOutboundMasque(profileItem: ProfileItem): OutboundBean? {
+    private fun toOutboundMasque(profileItem: ProfileItem, port: Int): OutboundBean? {
         val outboundBean = createInitOutbound(EConfigType.MASQUE) ?: return null
         profileItem.network = NetworkType.MASQUE.type
 
         outboundBean.settings?.let { settings ->
             settings.address = getServerAddress(profileItem)
-            settings.port = profileItem.serverPort.orEmpty().toInt()
+            settings.port = port
             settings.remoteDNS = profileItem.remoteDNS
                 ?.split(",")
                 ?.map(String::trim)

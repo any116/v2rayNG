@@ -24,7 +24,6 @@ import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.enums.BrowserDialerMode
 import com.v2ray.ang.extension.delay
-import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.MessageHelper
@@ -40,6 +39,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
@@ -49,7 +50,6 @@ import libv2ray.CoreController
 import libv2ray.ProcessFinder
 import java.lang.ref.SoftReference
 import java.net.InetSocketAddress
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 object CoreServiceManager {
@@ -68,7 +68,10 @@ object CoreServiceManager {
     private val lifecycleJobsLock = Any()
     private var reloadJob: Job? = null
     private var stopJob: Job? = null
-    private val receiverRegistered = AtomicBoolean(false)
+    private var receiverOwner: Service? = null
+    private var stopping = false
+    private var reloading = false
+    private var probeEpoch = 0L
 
     /** Tun descriptor the core was started with; null in proxy-only and root modes. */
     @Volatile
@@ -87,35 +90,78 @@ object CoreServiceManager {
         }
     )
 
+    @Volatile
     var serviceControl: SoftReference<ServiceControl>? = null
-        set(value) {
-            field = value
-            val service = value?.get()?.getService() ?: return
+        private set
+
+    internal fun attachService(control: ServiceControl): Boolean {
+        synchronized(lifecycleJobsLock) {
+            val active = serviceControl?.get()
+            if (active === control) return true
+            if (active != null && receiverOwner != null) return false
+            serviceControl = SoftReference(control)
+            val service = control.getService()
             CoreNativeManager.initCoreEnv(service)
             if (processFinder == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 processFinder = XrayProcessFinder(service)
                 coreController.registerProcessFinder(processFinder)
             }
+            return true
         }
+    }
+
+    internal fun beginStart(service: Service): Long? = synchronized(lifecycleJobsLock) {
+        if (getService() !== service || stopping) return@synchronized null
+        try {
+            registerReceiverSafely(service)
+            lifecycleGeneration.get()
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-Manager: receiver registration failed", e)
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, e.message.orEmpty())
+            null
+        }
+    }
 
     internal fun stopAttachedService() {
-        val control = serviceControl?.get() ?: return
-        synchronized(lifecycleJobsLock) { lifecycleGeneration.incrementAndGet() }
+        val control = synchronized(lifecycleJobsLock) {
+            val attached = serviceControl?.get() ?: return
+            if (receiverOwner === attached.getService()) invalidateSession()
+            attached
+        }
         control.stopService()
     }
 
-    internal fun detachService(control: ServiceControl) {
-        if (serviceControl?.get() === control) serviceControl = null
+    internal fun requestStop(service: Service) {
+        synchronized(lifecycleJobsLock) {
+            if (receiverOwner === service) invalidateSession()
+        }
     }
 
-    fun isRunning() = coreController.isRunning
+    private fun invalidateSession() {
+        if (stopping) return
+        stopping = true
+        lifecycleGeneration.incrementAndGet()
+        currentConfig = null
+        reloading = false
+        probeEpoch++
+        reloadJob?.cancel()
+        reloadJob = null
+    }
+
+    internal fun detachService(control: ServiceControl) {
+        synchronized(lifecycleJobsLock) {
+            if (serviceControl?.get() === control) serviceControl = null
+        }
+    }
+
+    fun isRunning() = currentConfig != null
 
     fun getRunningServerName() = currentConfig?.remarks.orEmpty()
 
     fun getCurrentConfig(): ProfileItem? = currentConfig?.copy()
 
     /** Captures the lifecycle generation when a start request is accepted. */
-    fun startRequestToken(): Long = lifecycleGeneration.get()
+    private fun startRequestToken(): Long = lifecycleGeneration.get()
 
     internal suspend fun adoptSelectedGuid(context: Context, guid: String?): Boolean {
         if (guid.isNullOrBlank()) return true
@@ -161,7 +207,7 @@ object CoreServiceManager {
         requestToken: Long,
         socksPort: Int?,
     ): Boolean {
-        if (isRunning()) {
+        if (isRunning() || coreController.isRunning) {
             LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
             return false
         }
@@ -173,14 +219,15 @@ object CoreServiceManager {
             doStartCoreLoop(service, vpnInterface, requestToken, socksPort ?: SettingsManager.getSocksPort())
             true
         } catch (e: CancellationException) {
-            unregisterReceiverSafely(service)
             throw e
         } catch (e: Exception) {
-            val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
-            LogUtil.e(AppConfig.TAG, "StartCore-Manager: $message", e)
-            unregisterReceiverSafely(service)
-            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
-            NotificationManager.cancelNotification()
+            synchronized(lifecycleJobsLock) {
+                if (requestToken == lifecycleGeneration.get() && service === getService()) {
+                    val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
+                    LogUtil.e(AppConfig.TAG, "StartCore-Manager: $message", e)
+                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
+                }
+            }
             false
         }
     }
@@ -192,10 +239,7 @@ object CoreServiceManager {
         requestToken: Long,
         socksPort: Int,
     ) {
-        synchronized(lifecycleJobsLock) {
-            ensureStartCurrent(requestToken)
-            registerReceiverSafely(service)
-        }
+        ensureStartCurrent(requestToken)
         val profileDao = PlatformDependencies.profileDao(service)
         val settings = PlatformDependencies.settingsStore(service)
         val guid = profileDao.selectedGuid()
@@ -203,33 +247,27 @@ object CoreServiceManager {
             ?: error("No server selected")
         val configContext = CoreConfigContextBuilder.build(service, guid)
             ?: error("Failed to build config context")
-        currentVpnInterface = vpnInterface
-        launchCore(service, vpnInterface, socksPort, configContext, requestToken = requestToken)
-        currentConfigContext = configContext
-        currentSocksPort = socksPort
-        startNetworkMonitor(service)
+        launchCore(service, vpnInterface, socksPort, configContext, requestToken)
     }
 
     private fun ensureStartCurrent(requestToken: Long) {
-        check(requestToken == lifecycleGeneration.get()) { "core start superseded by stop" }
+        if (requestToken != lifecycleGeneration.get()) throw CancellationException("Core stopped")
     }
 
     private fun registerReceiverSafely(service: Service) {
-        if (!receiverRegistered.compareAndSet(false, true)) return
+        if (receiverOwner === service) return
+        check(receiverOwner == null) { "Another core service is still attached" }
         val filter = IntentFilter(AppConfig.BROADCAST_ACTION_SERVICE)
         filter.addAction(Intent.ACTION_SCREEN_ON)
         filter.addAction(Intent.ACTION_SCREEN_OFF)
         filter.addAction(Intent.ACTION_USER_PRESENT)
-        try {
-            ContextCompat.registerReceiver(service, mMsgReceive, filter, Utils.receiverFlags())
-        } catch (e: Exception) {
-            receiverRegistered.set(false)
-            throw e
-        }
+        ContextCompat.registerReceiver(service, mMsgReceive, filter, Utils.receiverFlags())
+        receiverOwner = service
     }
 
     private fun unregisterReceiverSafely(service: Service) {
-        if (!receiverRegistered.compareAndSet(true, false)) return
+        if (receiverOwner !== service) return
+        receiverOwner = null
         try {
             service.unregisterReceiver(mMsgReceive)
         } catch (e: Exception) {
@@ -237,257 +275,193 @@ object CoreServiceManager {
         }
     }
 
-    @Throws(Exception::class)
-    private fun launchCore(
+    private suspend fun launchCore(
         service: Service,
         vpnInterface: ParcelFileDescriptor?,
         socksPort: Int,
         configContext: CoreConfigContext,
-        isReload: Boolean = false,
-        requestToken: Long? = null,
+        requestToken: Long,
+        isReload: Boolean = false
     ) {
-        // Both startup and network reload render the same resolved plan. Only explicit startup
-        // reads SELECTED_SERVER; subscription replacement must not redirect an existing session.
+        val context = currentCoroutineContext()
         val config = configContext.selectedProfile
-
-        if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
-            MessageHelper.sendMsg2UI(service, AppConfig.MSG_WARN_INSECURE, "")
-        }
-
-        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
         val result = CoreConfigManager.getV2rayConfig(configContext, socksPort)
-        LogUtil.d(AppConfig.TAG, result.content)
-        if (!result.status) {
-            error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
+        check(result.status && result.content.isNotBlank()) {
+            result.errorMessage.ifBlank { "Failed to get V2Ray config" }
         }
-        requestToken?.let(::ensureStartCurrent)
-
-        currentConfig = config
-        var tunFd = vpnInterface?.fd ?: 0
+        context.ensureActive()
+        ensureStartCurrent(requestToken)
+        val tunFd = if (SettingsManager.isUsingHevTun()) 0 else vpnInterface?.fd ?: 0
         val dialerMode = BrowserDialerMode.from(config.browserDialerMode)
         val dialerAddr = if (dialerMode != null) "127.0.0.1:${Utils.findRandomFreePort()}" else ""
-        if (SettingsManager.isUsingHevTun()) {
-            tunFd = 0
+        if (isReload) {
+            coreController.stopLoop()
+            stopDialer()
         }
-
-        requestToken?.let(::ensureStartCurrent)
-        NotificationManager.showNotification(currentConfig)
-        if (dialerAddr.isNotNullEmpty()) {
-            CoreNativeManager.reconcileBrowserDialer(dialerAddr)
-        }
+        ensureStartCurrent(requestToken)
+        if (dialerAddr.isNotEmpty()) CoreNativeManager.reconcileBrowserDialer(dialerAddr)
         coreController.startLoop(result.content, tunFd)
-
-        if (!isRunning()) {
-            error("Core failed to start")
+        ensureStartCurrent(requestToken)
+        check(coreController.isRunning) { "Core failed to start" }
+        browserDialer = when (dialerMode) {
+            BrowserDialerMode.OKHTTP -> DialerNativeService()
+            BrowserDialerMode.WEBVIEW -> DialerWebviewService()
+            null -> null
         }
-
-        if (browserDialer != null) {
-            browserDialer!!.stop()
-            browserDialer = null
-        }
-        when (dialerMode) {
-            BrowserDialerMode.OKHTTP -> {
-                browserDialer = DialerNativeService()
-                browserDialer!!.start(service, dialerAddr)
-            }
-
-            BrowserDialerMode.WEBVIEW -> {
-                browserDialer = DialerWebviewService()
-                browserDialer!!.start(service, dialerAddr)
-            }
-
-            else -> Unit
-        }
-
-        if (!isReload) {
-            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
-        }
-        NotificationManager.startSpeedNotification()
-        LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core started successfully")
-    }
-
-    fun stopCoreLoop(): Boolean {
-        val service = getService() ?: return false
-        synchronized(lifecycleJobsLock) { lifecycleGeneration.incrementAndGet() }
-        val hadResources = coreController.isRunning ||
-            receiverRegistered.get() ||
-            networkMonitor != null ||
-            browserDialer != null ||
-            synchronized(lifecycleJobsLock) { stopJob?.isActive == true }
-        if (!hadResources) {
-            NotificationManager.cancelNotification()
-            return false
-        }
-
-        reloadSequence.incrementAndGet()
-        networkMonitor?.unregister()
-        networkMonitor = null
-        currentVpnInterface = null
-
-        CoreNativeManager.reconcileBrowserDialer("")
-        browserDialer?.let {
-            runCatching { it.stop() }
-                .onFailure { error -> LogUtil.w(AppConfig.TAG, "StartCore-Manager: Failed to stop dialer", error) }
-        }
-        browserDialer = null
-        unregisterReceiverSafely(service)
-        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_STOP_SUCCESS, "")
-        NotificationManager.cancelNotification()
+        browserDialer?.start(service, dialerAddr)
 
         synchronized(lifecycleJobsLock) {
-            reloadJob?.cancel()
-            reloadJob = null
-            if (stopJob?.isActive != true) {
-                // Native teardown is blocking; keep it off whichever thread the caller is on.
-                stopJob = bgScope.launch {
-                    coreLifecycleMutex.withLock {
-                        try {
-                            if (coreController.isRunning) coreController.stopLoop()
-                        } catch (e: Exception) {
-                            LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop V2Ray loop", e)
-                        } finally {
-                            currentConfig = null
-                            currentConfigContext = null
-                            currentSocksPort = null
-                        }
+            ensureStartCurrent(requestToken)
+            context.ensureActive()
+            check(getService() === service && receiverOwner === service)
+            currentVpnInterface = vpnInterface
+            currentConfigContext = configContext
+            currentSocksPort = socksPort
+            if (!isReload) startNetworkMonitor(service, requestToken)
+            NotificationManager.showNotification(config)
+            currentConfig = config
+            reloading = false
+            NotificationManager.startSpeedNotification()
+            if (!isReload) {
+                if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
+                    MessageHelper.sendMsg2UI(service, AppConfig.MSG_WARN_INSECURE, "")
+                }
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
+            }
+        }
+    }
+
+    private fun stopDialer() {
+        CoreNativeManager.reconcileBrowserDialer("")
+        val dialer = browserDialer ?: return
+        browserDialer = null
+        runCatching { dialer.stop() }
+            .onFailure { LogUtil.w(AppConfig.TAG, "StartCore-Manager: Failed to stop dialer", it) }
+    }
+
+    internal fun stopCoreLoop(service: Service) {
+        synchronized(lifecycleJobsLock) {
+            if (receiverOwner !== service) {
+                if (receiverOwner == null && getService() === service) NotificationManager.cancelNotification()
+                return
+            }
+            invalidateSession()
+            unregisterReceiverSafely(service)
+            stopping = false
+            val previous = stopJob
+            stopJob = bgScope.launch {
+                previous?.join()
+                coreLifecycleMutex.withLock {
+                    networkMonitor?.unregister()
+                    networkMonitor = null
+                    currentVpnInterface = null
+                    currentConfigContext = null
+                    currentSocksPort = null
+                    stopDialer()
+                    try {
+                        coreController.stopLoop()
+                    } catch (e: Exception) {
+                        LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop V2Ray loop", e)
                     }
                 }
             }
+            NotificationManager.cancelNotification()
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_STOP_SUCCESS, "")
         }
-
-        return true
     }
 
-    private fun startNetworkMonitor(service: Service) {
+    private fun startNetworkMonitor(service: Service, generation: Long) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         if (networkMonitor != null) return
 
         val connectivity = service.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         networkMonitor = NetworkMonitor(
             connectivity = connectivity,
-            onUnderlyingNetworksChanged = { networks -> serviceControl?.get()?.setUnderlyingNetworks(networks) },
-            onHandover = { scheduleCoreReload() },
+            onUnderlyingNetworksChanged = { networks ->
+                if (generation == lifecycleGeneration.get()) serviceControl?.get()?.setUnderlyingNetworks(networks)
+            },
+            onHandover = { scheduleCoreReload(generation) }
         ).also { it.register() }
     }
 
-    private fun scheduleCoreReload() {
-        val generation = lifecycleGeneration.get()
-        val sequence = reloadSequence.incrementAndGet()
+    private fun scheduleCoreReload(generation: Long) {
         synchronized(lifecycleJobsLock) {
+            if (generation != lifecycleGeneration.get() || !isRunning()) return
+            val sequence = reloadSequence.incrementAndGet()
             reloadJob?.cancel()
             reloadJob = bgScope.launch { reloadCore(generation, sequence) }
         }
     }
 
-    /**
-     * Restarts the core in place after the upstream network changed: service, notification and VPN
-     * interface all stay up, so none of this is visible.
-     *
-     * The config is rebuilt from the running session's resolved plan, never the current database
-     * selection. Outbound server domains are still resolved again because addresses from the old
-     * network may be unusable on the new one. Explicit restarts adopt database changes instead.
-     */
-    private suspend fun reloadCore(generation: Long, sequence: Long): Boolean {
-        if (generation != lifecycleGeneration.get()) return false
-        val service = getService()
-        if (service == null) return false
-
-        return try {
-            coreLifecycleMutex.withLock {
+    private suspend fun reloadCore(generation: Long, sequence: Long) {
+        coreLifecycleMutex.withLock {
+            val control = synchronized(lifecycleJobsLock) {
                 if (generation != lifecycleGeneration.get() || sequence != reloadSequence.get() || !isRunning()) {
-                    return@withLock false
+                    return
                 }
-
-                val tunFd = currentVpnInterface
-                val socksPort = checkNotNull(currentSocksPort)
-                val configContext = checkNotNull(currentConfigContext)
-                LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start for ${configContext.guid}")
-                withContext(NonCancellable) {
-                    coreController.stopLoop()
+                val attached = serviceControl?.get() ?: return
+                reloading = true
+                probeEpoch++
+                attached
+            }
+            withContext(NonCancellable) {
+                val service = control.getService()
+                try {
                     launchCore(
                         service,
-                        tunFd,
-                        socksPort,
-                        configContext,
-                        isReload = true,
-                        requestToken = generation
+                        currentVpnInterface,
+                        checkNotNull(currentSocksPort),
+                        checkNotNull(currentConfigContext),
+                        generation,
+                        isReload = true
                     )
+                } catch (e: Exception) {
+                    synchronized(lifecycleJobsLock) {
+                        if (generation != lifecycleGeneration.get() || getService() !== service) return@withContext
+                        invalidateSession()
+                        LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to reload core", e)
+                        MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, e.message.orEmpty())
+                    }
+                    control.stopService()
                 }
-                LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
-                true
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
-            LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to reload core: $message", e)
-            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
-            false
         }
     }
 
-    /**
-     * Queries and resets all outbound traffic counters in one core call.
-     * Go side format: tag,direction,value;tag,direction,value;
-     */
     fun queryAllOutboundTrafficStats(): List<OutboundTrafficStat> {
-        // The stats manager is gone once the core stops; querying it then reaches into freed state.
         if (!isRunning()) return emptyList()
-
-        val result = ArrayList<OutboundTrafficStat>()
-        coreController.queryAllOutboundTrafficStats().split(';').forEach { entry ->
-            if (entry.isBlank()) return@forEach
-            val parts = entry.split(',', limit = 3)
-            if (parts.size != 3) return@forEach
-            val value = parts[2].toLongOrNull() ?: return@forEach
-            result.add(OutboundTrafficStat(tag = parts[0], direction = parts[1], value = value))
-        }
-        return result
+        return parseOutboundTrafficStats(coreController.queryAllOutboundTrafficStats())
     }
 
-    /**
-     * Measures the delay of the running configuration for one request.
-     * @return true only when the measurement was accepted and started, so the caller can
-     * acknowledge an ordered broadcast honestly.
-     */
     private fun measureV2rayDelay(requestId: String): Boolean {
         if (requestId.isEmpty()) return false
-        if (!isRunning()) return false
         val service = getService() ?: return false
-        val generation = lifecycleGeneration.get()
-
+        val epoch = synchronized(lifecycleJobsLock) {
+            if (!isRunning() || reloading) return false
+            probeEpoch
+        }
         bgScope.launch {
             var replied = false
             try {
-                var time = -1L
-                var errorStr = ""
-                try {
-                    if (generation != lifecycleGeneration.get() || !isRunning()) {
-                        errorStr = "core not running"
-                    } else {
-                        time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
-                    }
+                if (synchronized(lifecycleJobsLock) { epoch != probeEpoch }) return@launch
+                val result = try {
+                    ConnectionTestResult(coreController.measureDelay(SettingsManager.getDelayTestUrl()), "")
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
-                    errorStr = e.message?.substringAfter("\":").orEmpty()
+                    ConnectionTestResult(-1L, e.message?.substringAfter("\":").orEmpty())
                 }
-                MessageHelper.sendMsg2UI(
-                    service,
-                    AppConfig.MSG_MEASURE_DELAY_RESULT,
-                    ConnectionTestResponse(requestId, ConnectionTestResult(time, errorStr))
-                )
-                replied = true
-            } catch (e: Throwable) {
-                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Delay request $requestId failed", e)
+                synchronized(lifecycleJobsLock) {
+                    if (epoch != probeEpoch || !isRunning() || reloading) return@launch
+                    MessageHelper.sendMsg2UI(
+                        service,
+                        AppConfig.MSG_MEASURE_DELAY_RESULT,
+                        ConnectionTestResponse(requestId, result)
+                    )
+                    replied = true
+                }
             } finally {
-                // A request must always be closed, otherwise the UI stays in the testing state.
-                if (!replied) {
-                    runCatching {
-                        MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCELED, requestId)
-                    }.onFailure {
-                        LogUtil.w(AppConfig.TAG, "Failed to report delay cancellation for $requestId", it)
-                    }
-                }
+                if (!replied) MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCELED, requestId)
             }
         }
         return true
@@ -550,14 +524,15 @@ object CoreServiceManager {
             val serviceControl = serviceControl?.get() ?: return
             when (intent?.getIntExtra("key", 0)) {
                 AppConfig.MSG_REGISTER_CLIENT -> {
-                    val running = isRunning()
-                    // Ordered senders (widget) need a definitive answer: no daemon, no RESULT_OK.
-                    if (isOrderedBroadcast && running) resultCode = Activity.RESULT_OK
-                    MessageHelper.sendMsg2UI(
-                        serviceControl.getService(),
-                        if (running) AppConfig.MSG_STATE_RUNNING else AppConfig.MSG_STATE_NOT_RUNNING,
-                        ""
-                    )
+                    synchronized(lifecycleJobsLock) {
+                        val running = isRunning()
+                        if (isOrderedBroadcast && running) resultCode = Activity.RESULT_OK
+                        MessageHelper.sendMsg2UI(
+                            serviceControl.getService(),
+                            if (running) AppConfig.MSG_STATE_RUNNING else AppConfig.MSG_STATE_NOT_RUNNING,
+                            ""
+                        )
+                    }
                 }
 
                 AppConfig.MSG_UNREGISTER_CLIENT -> Unit
@@ -571,7 +546,7 @@ object CoreServiceManager {
 
                 AppConfig.MSG_STATE_STOP -> {
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
-                    serviceControl.stopService()
+                    stopAttachedService()
                 }
 
                 AppConfig.MSG_STATE_RESTART -> {
@@ -583,9 +558,10 @@ object CoreServiceManager {
                     val pendingResult = goAsync()
                     bgScope.launch {
                         try {
-                            serviceControl.stopService()
+                            if (getService() !== serviceControl.getService()) return@launch
+                            stopAttachedService()
                             delay(500L)
-                            LauncherManager.startService(serviceControl.getService())
+                            LauncherManager.startServiceWhenReady(serviceControl.getService().applicationContext)
                         } finally {
                             pendingResult.finish()
                         }

@@ -20,6 +20,7 @@
     <string name="notification_channel_core_test">核心测试服务</string>
     <string name="toast_services_start">启动服务</string>
     <string name="toast_services_success">启动服务成功</string>
+    <string name="core_no_usable_outbound">%1$s 没有可用的出站节点</string>
     <string name="toast_services_failure">启动服务失败</string>
 
     <!--ServerActivity-->

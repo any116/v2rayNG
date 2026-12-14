@@ -40,7 +40,6 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import java.lang.ref.SoftReference
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
@@ -66,7 +65,6 @@ class CoreVpnService : VpnService(), ServiceControl {
         super.onCreate()
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service created")
         StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().permitAll().build())
-        CoreServiceManager.serviceControl = SoftReference(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -80,9 +78,10 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun onDestroy() {
+        CoreServiceManager.requestStop(this)
         serviceScope.cancel()
         RootLanSharing.stopClientSharing(this)
-        CoreServiceManager.stopCoreLoop()
+        CoreServiceManager.stopCoreLoop(this)
         super.onDestroy()
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service destroyed")
         synchronized(vpnSetupLock) {
@@ -96,13 +95,16 @@ class CoreVpnService : VpnService(), ServiceControl {
             }
         }
         unlockStart()
-        NotificationManager.cancelNotification()
         CoreServiceManager.detachService(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Must precede any database access: the 10s startForeground window is already running when
         // the daemon process is the one that opens the database first (boot autostart).
+        if (!CoreServiceManager.attachService(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         NotificationManager.ensureForeground()
         if (LauncherManager.isObsoleteShortcutStart(intent)) {
             if (startJob?.isActive != true && !CoreServiceManager.isRunning()) stopSelf(startId)
@@ -110,7 +112,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
 
         val isSystemVpnStart = intent == null || intent.action == SERVICE_INTERFACE
-        if (isSystemVpnStart) {
+        if (isSystemVpnStart && startJob?.isActive != true) {
             unlockStart()
         }
         if (!tryLockStart()) {
@@ -118,7 +120,10 @@ class CoreVpnService : VpnService(), ServiceControl {
             return START_NOT_STICKY
         }
 
-        val requestToken = CoreServiceManager.startRequestToken()
+        val requestToken = CoreServiceManager.beginStart(this) ?: run {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val requestedGuid = intent?.getStringExtra(LauncherManager.EXTRA_SELECTED_GUID)
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
 
@@ -181,12 +186,11 @@ class CoreVpnService : VpnService(), ServiceControl {
 
     override fun startService() {
         // Kept for ServiceControl; the real sequence is triggered by onStartCommand.
-        val requestToken = CoreServiceManager.startRequestToken()
+        val requestToken = CoreServiceManager.beginStart(this) ?: return
         startJob = serviceScope.launch { CoreServiceManager.startCoreLoop(mInterface, requestToken) }
     }
 
     override fun stopService() {
-        startJob?.cancel()
         stopAllService(true)
     }
 
@@ -332,6 +336,8 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     private fun stopAllService(isForced: Boolean = true) {
+        CoreServiceManager.requestStop(this)
+        startJob?.cancel()
         unlockStart()
         synchronized(vpnSetupLock) {
             isRunning = false
@@ -340,7 +346,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
 
         RootLanSharing.stopClientSharing(this)
-        CoreServiceManager.stopCoreLoop()
+        CoreServiceManager.stopCoreLoop(this)
 
         if (isForced) {
             // stopSelf must precede mInterface.close(): otherwise a later core start reports the

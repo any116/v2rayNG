@@ -23,6 +23,7 @@
     <string name="notification_channel_core_test">Core Test Service</string>
     <string name="toast_services_start">Starting service</string>
     <string name="toast_services_success">Service started successfully</string>
+    <string name="core_no_usable_outbound">No usable outbound for %1$s</string>
     <string name="toast_services_failure">Failed to start service</string>
 
     <!--ServerActivity-->

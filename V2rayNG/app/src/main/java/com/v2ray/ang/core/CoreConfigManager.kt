@@ -4,7 +4,9 @@ import android.content.Context
 import android.text.TextUtils
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.R
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.data.settings.Prefs
@@ -23,6 +25,7 @@ import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.PackageUidResolver
 import com.v2ray.ang.util.RootCertificateManager
 import com.v2ray.ang.util.Utils
+import kotlinx.coroutines.CancellationException
 
 object CoreConfigManager {
     private var initConfigCache: String? = null
@@ -43,6 +46,8 @@ object CoreConfigManager {
                     errorMessage = "Failed to build config context"
                 )
             getV2rayConfig(configContext, socksPort ?: SettingsManager.getSocksPort())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
             ConfigResult(
@@ -65,6 +70,8 @@ object CoreConfigManager {
             } else {
                 toConfigResult(configContext, buildUnifiedConfig(configContext, socksPort))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to rebuild session config", e)
             ConfigResult(
@@ -97,6 +104,8 @@ object CoreConfigManager {
             postProcessForSpeedtest(v2rayConfig)
 
             toConfigResult(configContext, v2rayConfig)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config for speedtest", e)
             ConfigResult(
@@ -121,38 +130,14 @@ object CoreConfigManager {
                 guid = configContext.guid,
                 errorMessage = "Failed to build config context, config is empty"
             )
-        val result = ConfigResult(true, configContext.guid, raw)
-
-        val json = JsonUtil.parseString(raw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
+        val json = requireNotNull(JsonUtil.parseString(raw)) { context.getString(R.string.toast_services_failure) }
 
         RootCertificateManager.applyCoreCustomConfig(json, context)
 
-        // Inject or remove traffic statistics configuration based on user preference
-        if (Prefs.bool(AppConfig.PREF_SPEED_ENABLED) == true) {
-            if (!json.has("stats")) {
-                json.add("stats", JsonObject())
-            }
-            if (!json.has("policy")) {
-                val policyObj = JsonObject()
-                val systemObj = JsonObject()
-                systemObj.addProperty("statsOutboundUplink", true)
-                systemObj.addProperty("statsOutboundDownlink", true)
-                policyObj.add("system", systemObj)
-                json.add("policy", policyObj)
-            }
-        } else {
-            json.remove("stats")
-            // Keep user-defined policy levels, only strip the stats-related system block
-            json.get("policy")?.takeIf { it.isJsonObject }?.asJsonObject?.let { policy ->
-                policy.remove("system")
-                if (policy.entrySet().isEmpty()) {
-                    json.remove("policy")
-                }
-            }
-        }
+        configureCustomStats(json, Prefs.bool(AppConfig.PREF_SPEED_ENABLED))
 
         if (!needTun()) {
-            return JsonUtil.toJsonPretty(json)?.let { ConfigResult(true, configContext.guid, it) } ?: result
+            return ConfigResult(true, configContext.guid, checkNotNull(JsonUtil.toJsonPretty(json)))
         }
 
         // Check whether package names need to be replaced with UIDs
@@ -191,7 +176,23 @@ object CoreConfigManager {
             }
         }
 
-        return JsonUtil.toJsonPretty(json)?.let { ConfigResult(true, configContext.guid, it) } ?: result
+        return ConfigResult(true, configContext.guid, checkNotNull(JsonUtil.toJsonPretty(json)))
+    }
+
+    internal fun configureCustomStats(json: JsonObject, enabled: Boolean) {
+        fun JsonObject.section(key: String): JsonObject? {
+            get(key)?.takeIf { !it.isJsonNull }?.let { return it.asJsonObject }
+            if (!enabled) return null
+            return JsonObject().also { add(key, it) }
+        }
+        if (enabled) json.section("stats") else json.remove("stats")
+        val policy = json.section("policy") ?: return
+        val system = policy.section("system") ?: return
+        for (key in listOf("statsOutboundUplink", "statsOutboundDownlink")) {
+            if (enabled) system.addProperty(key, true) else system.remove(key)
+        }
+        if (system.size() == 0) policy.remove("system")
+        if (policy.size() == 0) json.remove("policy")
     }
 
     /**
@@ -227,12 +228,17 @@ object CoreConfigManager {
                 existingTags = existingTags,
                 v2rayConfig = v2rayConfig,
                 policyGroupBalancerTags = policyGroupBalancerTags,
-                balancerStrategies = balancerStrategies,
+                balancerStrategies = balancerStrategies
             )
+            if (index == 0) {
+                check(AppConfig.TAG_PROXY in existingTags || AppConfig.TAG_PROXY in policyGroupBalancerTags) {
+                    configContext.context.getString(R.string.core_no_usable_outbound, spec.profile.remarks)
+                }
+            }
         }
 
         // User routing rules (policyGroupBalancerTags rewrites TAG_PROXY→balancer when main is POLICYGROUP).
-        configureRouting(configContext, v2rayConfig, policyGroupBalancerTags)
+        configureRouting(configContext, v2rayConfig, existingTags, policyGroupBalancerTags)
         configureDns(configContext, v2rayConfig, policyGroupBalancerTags)
         configureFakeDns(v2rayConfig, fakeDnsDomains)
         configureLocalDns(v2rayConfig)
@@ -345,28 +351,12 @@ object CoreConfigManager {
         existingTags: MutableSet<String>,
         v2rayConfig: V2rayConfig,
     ) {
-        val chainOutbounds = resolvedOutbound.resolvedProfiles
-            .mapNotNull { profile ->
-                convertProfile2Outbound(
-                    profile,
-                    resolvedOutbound.rawConfig.takeIf { profile.guid == resolvedOutbound.profile.guid }
-                )
-            }
-            .toMutableList()
-        if (chainOutbounds.isEmpty()) {
-            LogUtil.w(AppConfig.TAG, "PROXYCHAIN resolved outbound '${resolvedOutbound.tag}' has no valid profiles, skipping")
-            return
-        }
-        if (chainOutbounds.size == 1) {
-            val outbound = chainOutbounds.first()
-            outbound.tag = resolvedOutbound.tag
-            if (prepend) {
-                v2rayConfig.outbounds.add(0, outbound)
-            } else {
-                v2rayConfig.outbounds.add(outbound)
-            }
-            existingTags.add(resolvedOutbound.tag)
-            return
+        if (resolvedOutbound.resolvedProfiles.size < 2) return
+        val chainOutbounds = resolvedOutbound.resolvedProfiles.map { profile ->
+            convertProfile2Outbound(
+                profile,
+                resolvedOutbound.rawConfig.takeIf { profile.guid == resolvedOutbound.profile.guid }
+            ) ?: return
         }
 
         val chainTags = chainOutbounds.mapIndexed { index, _ ->
@@ -510,7 +500,7 @@ object CoreConfigManager {
         return ConfigResult(
             status = true,
             guid = configContext.guid,
-            content = JsonUtil.toJsonPretty(v2rayConfig) ?: ""
+            content = checkNotNull(JsonUtil.toJsonPretty(v2rayConfig))
         )
     }
 
@@ -922,11 +912,22 @@ object CoreConfigManager {
         profileItem: ProfileItem,
         rawConfig: String? = null,
     ): V2rayConfig.OutboundBean? {
-        if (profileItem.configType == EConfigType.CUSTOM_OUTBOUND) {
-            return rawConfig?.let { JsonUtil.fromJsonSafe(it, V2rayConfig.OutboundBean::class.java) }
+        return try {
+            if (profileItem.configType == EConfigType.CUSTOM_OUTBOUND) {
+                rawConfig?.let { JsonUtil.fromJsonSafe(it, V2rayConfig.OutboundBean::class.java) }
+                    ?.takeUnless { it.protocol.isNullOrBlank() }
+            } else {
+                CoreOutboundBuilder.convert(profileItem.copy())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            LogUtil.w(AppConfig.TAG, "Invalid outbound for ${profileItem.guid}", e)
+            null
+        } catch (e: JsonParseException) {
+            LogUtil.w(AppConfig.TAG, "Invalid outbound JSON for ${profileItem.guid}", e)
+            null
         }
-        // Some protocol builders normalize transport fields in place. Never mutate session inputs.
-        return CoreOutboundBuilder.convert(profileItem.copy())
     }
 
     //endregion
@@ -975,6 +976,7 @@ object CoreConfigManager {
     private fun configureRouting(
         configContext: CoreConfigContext,
         v2rayConfig: V2rayConfig,
+        outboundTags: Set<String>,
         policyGroupBalancerTags: Map<String, String>
     ) {
 
@@ -983,7 +985,7 @@ object CoreConfigManager {
                 ?: "AsIs"
 
         configContext.routingRulesets.forEach { key ->
-            appendRoutingUserRule(configContext, key, v2rayConfig, policyGroupBalancerTags)
+            appendRoutingUserRule(configContext, key, v2rayConfig, outboundTags, policyGroupBalancerTags)
         }
     }
 
@@ -994,6 +996,7 @@ object CoreConfigManager {
         configContext: CoreConfigContext,
         item: RulesetItem?,
         v2rayConfig: V2rayConfig,
+        outboundTags: Set<String>,
         policyGroupBalancerTags: Map<String, String>
     ) {
         val context = configContext.context
@@ -1016,37 +1019,36 @@ object CoreConfigManager {
             rule.ip = updatedIpList
         }
 
-        if (SettingsManager.canUseProcessRouting()) {
-            // Convert process package names to UIDs
-            rule.process?.let { processList ->
-                if (processList.isNotEmpty()) {
-                    val uids = PackageUidResolver.packageNamesToUids(context, processList)
-                    rule.process = uids.ifEmpty { null }
-                }
-            }
-        } else {
-            rule.process = null
+        val applicable = resolveProcess(rule, SettingsManager.canUseProcessRouting()) { packages ->
+            PackageUidResolver.packageNamesToUids(context, packages)
         }
-
-        val outboundTag = rule.outboundTag
-
-        // Route rules targeting a custom policy-group tag should hit its balancer.
-        policyGroupBalancerTags[outboundTag]?.let { balancerTag ->
-            rule.outboundTag = null
-            rule.balancerTag = balancerTag
-        }
-
-        // If the outbound tag is a custom one that failed to inject, fall back to proxy
-        if (!outboundTag.isNullOrBlank()
-            && outboundTag !in policyGroupBalancerTags
-            && outboundTag !in AppConfig.BUILTIN_OUTBOUND_TAGS
-            && v2rayConfig.outbounds.none { it.tag == outboundTag }
-        ) {
-            LogUtil.w(AppConfig.TAG, "Outbound tag '$outboundTag' not found, falling back to '${AppConfig.TAG_PROXY}'")
-            rule.outboundTag = AppConfig.TAG_PROXY
-        }
-
+        if (!applicable) return
+        resolveRoutingTarget(rule, outboundTags, policyGroupBalancerTags)
         v2rayConfig.routing.rules.add(rule)
+    }
+
+    internal fun resolveProcess(
+        rule: V2rayConfig.RoutingBean.RulesBean,
+        supported: Boolean,
+        resolve: (List<String>) -> List<String>
+    ): Boolean {
+        val packages = rule.process?.takeIf { it.isNotEmpty() } ?: return true
+        if (!supported) return false
+        rule.process = resolve(packages).ifEmpty { return false }
+        return true
+    }
+
+    internal fun resolveRoutingTarget(
+        rule: V2rayConfig.RoutingBean.RulesBean,
+        outboundTags: Set<String>,
+        balancers: Map<String, String>
+    ) {
+        val requested = rule.outboundTag?.takeIf { it.isNotBlank() } ?: return
+        val target = if (requested in AppConfig.BUILTIN_OUTBOUND_TAGS ||
+            requested in outboundTags || requested in balancers
+        ) requested else AppConfig.TAG_PROXY
+        rule.balancerTag = balancers[target]
+        rule.outboundTag = target.takeIf { rule.balancerTag == null }
     }
 
 

@@ -15,6 +15,7 @@ import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.root.RootProxyManager
 import com.v2ray.ang.util.LogUtil
 import dagger.hilt.android.AndroidEntryPoint
@@ -24,11 +25,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import java.lang.ref.SoftReference
 import javax.inject.Inject
 
 /**
@@ -58,10 +56,12 @@ class CoreRootService : Service(), ServiceControl {
     @Volatile
     private var isStopping = false
 
+    private val routingLock = Any()
+    private var routingStarted = false
+
     override fun onCreate() {
         super.onCreate()
         LogUtil.i(AppConfig.TAG, "StartCore-Root: Service created")
-        CoreServiceManager.serviceControl = SoftReference(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -72,6 +72,10 @@ class CoreRootService : Service(), ServiceControl {
     @Synchronized
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Before any database access, same reason as the VPN service.
+        if (!CoreServiceManager.attachService(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         NotificationManager.ensureForeground()
         if (LauncherManager.isObsoleteShortcutStart(intent)) {
             if (setupJob?.isActive != true && !CoreServiceManager.isRunning()) stopSelf(startId)
@@ -92,7 +96,10 @@ class CoreRootService : Service(), ServiceControl {
             return START_STICKY
         }
 
-        val requestToken = CoreServiceManager.startRequestToken()
+        val requestToken = CoreServiceManager.beginStart(this) ?: run {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val requestedGuid = intent?.getStringExtra(LauncherManager.EXTRA_SELECTED_GUID)
 
         // Equivalent commands must not cancel an accepted launch after it has started the
@@ -101,6 +108,17 @@ class CoreRootService : Service(), ServiceControl {
             try {
                 ensureActive()
                 if (isStopping) return@launch
+                val granted = RootManager.refresh()
+                ensureActive()
+                if (!granted) {
+                    MessageHelper.sendMsg2UI(
+                        this@CoreRootService,
+                        AppConfig.MSG_STATE_START_FAILURE,
+                        getString(R.string.toast_root_required)
+                    )
+                    stopService()
+                    return@launch
+                }
                 val socksPort = CoreStartup.prepareLaunch(this@CoreRootService)
                 if (socksPort == null) {
                     LogUtil.e(AppConfig.TAG, "StartCore-Root: storage not ready; aborting start")
@@ -129,7 +147,13 @@ class CoreRootService : Service(), ServiceControl {
                 // in that window must not install root rules after the core is stopped.
                 ensureActive()
                 if (isStopping) return@launch
-                if (!RootProxyManager.start(this@CoreRootService, socksPort)) {
+                val installed = synchronized(routingLock) {
+                    ensureActive()
+                    if (isStopping) return@launch
+                    routingStarted = true
+                    RootProxyManager.start(this@CoreRootService, socksPort)
+                }
+                if (!installed) {
                     LogUtil.e(AppConfig.TAG, "StartCore-Root: failed to start root mode, stopping")
                     stopService()
                 }
@@ -151,19 +175,18 @@ class CoreRootService : Service(), ServiceControl {
 
     override fun onDestroy() {
         isStopping = true
-        // Wait for any in-flight async setup before tearing down. The rules are installed off the
-        // main thread and can take seconds (the setup script waits for the tun to appear); a stop
-        // arriving in that window would tear down first, and the setup would then re-install rules
-        // and a tun pointing at a dead core, blackholing traffic until the next start/stop cycle.
-        runBlocking { setupJob?.cancelAndJoin() }
-        setupJob = null
+        CoreServiceManager.requestStop(this)
         serviceScope.cancel()
-        // Remove routing rules BEFORE stopping the core so traffic is never redirected to a dead
-        // listener. Synchronous on purpose — leaving rules behind breaks the network.
-        RootProxyManager.stop(this)
-        CoreServiceManager.stopCoreLoop()
-        CoreServiceManager.detachService(this)
-        super.onDestroy()
+        setupJob = null
+        try {
+            synchronized(routingLock) {
+                if (routingStarted) RootProxyManager.stop(this)
+            }
+        } finally {
+            CoreServiceManager.stopCoreLoop(this)
+            CoreServiceManager.detachService(this)
+            super.onDestroy()
+        }
     }
 
     override fun getService(): Service = this
@@ -176,6 +199,7 @@ class CoreRootService : Service(), ServiceControl {
     override fun stopService() {
         // Mark the stop before Android dispatches onDestroy: startup runs on another thread.
         isStopping = true
+        CoreServiceManager.requestStop(this)
         setupJob?.cancel()
         stopSelf()
     }

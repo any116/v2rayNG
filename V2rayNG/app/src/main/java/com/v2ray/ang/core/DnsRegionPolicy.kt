@@ -25,7 +25,7 @@ internal data class DnsRegionPolicy(val domains: List<String>, val expectedIp: S
             assetDirectory: File
         ): List<DnsRegionPolicy> {
             val regions = routingRulesets.asSequence()
-                .filter { it.enabled && it.outboundTag == AppConfig.TAG_DIRECT }
+                .filter { it.enabled && it.process.isNullOrEmpty() && it.outboundTag == AppConfig.TAG_DIRECT }
                 .flatMap { it.ip.orEmpty().asSequence() }
                 .filter { it.startsWith("geoip:") }
                 .map { it.removePrefix("geoip:").lowercase() }

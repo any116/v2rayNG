@@ -12,9 +12,11 @@ import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.enums.CoreResolvedType
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
-import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Builds the runtime context for the selected profile, resolving the primary outbound and every
@@ -63,10 +65,7 @@ object CoreConfigContextBuilder {
         val routingRulesets = scope.routingDao.all()
 
         val primaryResolvedOutbound = resolveOutbound(scope, AppConfig.TAG_PROXY, config)
-            ?: run {
-                LogUtil.e(AppConfig.TAG, "Failed to resolve main outbound for '${config.remarks}'")
-                return null
-            }
+            ?: return null
         val routingResolvedOutbounds = resolveRoutingOutbounds(scope, routingRulesets)
         val resolvedOutbounds = listOf(primaryResolvedOutbound) + routingResolvedOutbounds
         val routingDomainRules = collectRoutingDomainRulesForDns(routingRulesets)
@@ -110,8 +109,8 @@ object CoreConfigContextBuilder {
             )
 
             EConfigType.PROXYCHAIN -> {
-                val chain = resolveProxyChainProfiles(config, scope)
-                Pair(chain, if (chain.size <= 1) CoreResolvedType.NORMAL else CoreResolvedType.PROXYCHAIN)
+                val chain = resolveProxyChainProfiles(config, scope) ?: return null
+                Pair(chain, CoreResolvedType.PROXYCHAIN)
             }
 
             else -> {
@@ -120,8 +119,9 @@ object CoreConfigContextBuilder {
             }
         }
 
+        if (resolvedProfiles.isEmpty()) return null
         val rawConfig = if (config.configType == EConfigType.CUSTOM_OUTBOUND) {
-            scope.profileDao.raw(config.guid)
+            scope.profileDao.raw(config.guid)?.takeIf { it.isNotBlank() } ?: return null
         } else {
             null
         }
@@ -143,7 +143,6 @@ object CoreConfigContextBuilder {
         rulesetItems: List<RulesetItem>,
     ): List<CoreConfigContext.ResolvedOutbound> {
         val resolvedOutbounds = mutableListOf<CoreConfigContext.ResolvedOutbound>()
-        val processedTags = mutableSetOf<String>()
 
         val candidateTags = rulesetItems
             .filter { it.enabled }
@@ -152,18 +151,14 @@ object CoreConfigContextBuilder {
             .distinct()
 
         for (tag in candidateTags) {
-            if (!processedTags.add(tag)) continue
+            currentCoroutineContext().ensureActive()
             try {
                 val profile = scope.profileByRemarks(tag) ?: run {
                     LogUtil.w(AppConfig.TAG, "Routing tag '$tag' has no matching profile — falling back to proxy at routing time")
                     continue
                 }
                 val resolvedOutbound = resolveOutbound(scope, tag, profile) ?: run {
-                    LogUtil.w(AppConfig.TAG, "Cannot use CUSTOM profile as routing outbound for tag '$tag', skipping")
-                    continue
-                }
-                if (resolvedOutbound.resolvedProfiles.isEmpty()) {
-                    LogUtil.w(AppConfig.TAG, "Routing outbound '$tag' resolved to empty list, skipping")
+                    LogUtil.w(AppConfig.TAG, "Cannot resolve routing outbound for tag '$tag', skipping")
                     continue
                 }
                 resolvedOutbounds.add(resolvedOutbound)
@@ -171,6 +166,8 @@ object CoreConfigContextBuilder {
                     AppConfig.TAG,
                     "Resolved routing outbound: tag='$tag', type='${resolvedOutbound.resolvedType}', profiles=${resolvedOutbound.resolvedProfiles.size}"
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to resolve routing outbound for tag '$tag', skipping", e)
             }
@@ -180,55 +177,34 @@ object CoreConfigContextBuilder {
     }
 
     private suspend fun resolvePolicyGroupProfiles(config: ProfileItem, scope: ConfigScope): List<ProfileItem> {
-        return try {
-            // Must pass the policy group's TARGET subscription (policyGroupSubscriptionId),
-            // not config.subscriptionId which is where the group node itself lives.
-            val targetSubId = config.policyGroupSubscriptionId.orEmpty()
-            val filter = config.policyGroupFilter
-            scope.profileDao.profilesOfScope(targetSubId, scope.complexTypes)
-                .asSequence()
-                .filter { it.server.isNotNullEmpty() }
-                .filter { Utils.isPureIpAddress(it.server!!) || Utils.isValidUrl(it.server!!) }
-                .filter { profile ->
-                    if (filter.isNullOrBlank()) {
-                        true
-                    } else {
-                        try {
-                            Regex(filter).containsMatchIn(profile.remarks)
-                        } catch (_: Exception) {
-                            profile.remarks.contains(filter)
-                        }
-                    }
-                }
-                .toList()
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to resolve policy group profiles for '${config.remarks}'", e)
-            listOf(config)
+        val filter = config.policyGroupFilter?.takeUnless { it.isBlank() }
+        val regex = try {
+            filter?.let { Regex(it) }
+        } catch (_: IllegalArgumentException) {
+            null
         }
+        val context = currentCoroutineContext()
+        return scope.profileDao.profilesOfScope(config.policyGroupSubscriptionId.orEmpty(), scope.complexTypes)
+            .filter { profile ->
+                context.ensureActive()
+                val server = profile.server ?: return@filter false
+                (Utils.isPureIpAddress(server) || Utils.isValidUrl(server)) &&
+                    (filter == null || (regex?.containsMatchIn(profile.remarks) ?: profile.remarks.contains(filter)))
+            }
     }
 
-    /**
-     * Chain nodes listed explicitly on the profile, in the stored order, reversed so the first
-     * hop ends up last.
-     */
-    private suspend fun resolveProxyChainProfiles(config: ProfileItem, scope: ConfigScope): List<ProfileItem> {
-        val chain = config.proxyChainProfiles
-        if (chain.isNullOrBlank()) return listOf(config)
-
-        return try {
-            val resolved = mutableListOf<ProfileItem>()
-            for (remark in chain.split(",")) {
-                val profile = scope.profileByRemarks(remark) ?: continue
-                if (!profile.server.isNotNullEmpty()) continue
-                if (!(Utils.isPureIpAddress(profile.server!!) || Utils.isValidUrl(profile.server!!))) continue
-                if (profile.configType.isComplexType()) continue
-                resolved.add(profile)
+    private suspend fun resolveProxyChainProfiles(config: ProfileItem, scope: ConfigScope): List<ProfileItem>? {
+        val members = config.proxyChainProfiles?.split(',') ?: return null
+        if (members.size < 2) return null
+        return members.map { remark ->
+            currentCoroutineContext().ensureActive()
+            val profile = scope.profileByRemarks(remark.trim()) ?: return null
+            val server = profile.server ?: return null
+            if (profile.configType.isComplexType() || !(Utils.isPureIpAddress(server) || Utils.isValidUrl(server))) {
+                return null
             }
-            resolved.reversed()
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to resolve proxy chain profiles for '${config.remarks}'", e)
-            listOf(config)
-        }
+            profile
+        }.reversed()
     }
 
     /**
@@ -237,36 +213,31 @@ object CoreConfigContextBuilder {
     private suspend fun resolveProxyChainProfilesFromGroup(config: ProfileItem, scope: ConfigScope): List<ProfileItem> {
         if (config.subscriptionId.isEmpty()) return listOf(config)
 
-        return try {
-            val subItem = scope.subscriptionDao.find(config.subscriptionId) ?: return listOf(config)
-            val resolved = mutableListOf<ProfileItem>()
-            val seen = mutableSetOf(config.guid)
+        val subItem = scope.subscriptionDao.find(config.subscriptionId) ?: return listOf(config)
+        val resolved = mutableListOf<ProfileItem>()
+        val seen = mutableSetOf(config.guid)
 
-            fun addHop(remarks: String?, role: String, hop: ProfileItem?) {
-                if (remarks.isNullOrBlank()) return
-                if (hop == null) {
-                    LogUtil.w(AppConfig.TAG, "Subscription $role proxy '$remarks' has no matching profile, skipping")
-                    return
-                }
-                if (hop.configType.isComplexType()) {
-                    LogUtil.w(AppConfig.TAG, "Subscription $role proxy '$remarks' is a complex type, skipping")
-                    return
-                }
-                if (!seen.add(hop.guid)) {
-                    LogUtil.w(AppConfig.TAG, "Subscription $role proxy '$remarks' duplicates a hop, skipping")
-                    return
-                }
-                resolved.add(hop)
+        fun addHop(remarks: String?, role: String, hop: ProfileItem?) {
+            if (remarks.isNullOrBlank()) return
+            if (hop == null) {
+                LogUtil.w(AppConfig.TAG, "Subscription $role proxy '$remarks' has no matching profile, skipping")
+                return
             }
-
-            addHop(subItem.nextProfile, "exit", scope.profileByRemarks(subItem.nextProfile))
-            resolved.add(config)
-            addHop(subItem.prevProfile, "entry", scope.profileByRemarks(subItem.prevProfile))
-            resolved
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to resolve proxy chain from group for '${config.remarks}'", e)
-            listOf(config)
+            if (hop.configType.isComplexType()) {
+                LogUtil.w(AppConfig.TAG, "Subscription $role proxy '$remarks' is a complex type, skipping")
+                return
+            }
+            if (!seen.add(hop.guid)) {
+                LogUtil.w(AppConfig.TAG, "Subscription $role proxy '$remarks' duplicates a hop, skipping")
+                return
+            }
+            resolved.add(hop)
         }
+
+        addHop(subItem.nextProfile, "exit", scope.profileByRemarks(subItem.nextProfile))
+        resolved.add(config)
+        addHop(subItem.prevProfile, "entry", scope.profileByRemarks(subItem.prevProfile))
+        return resolved
     }
 
     /**
@@ -278,7 +249,7 @@ object CoreConfigContextBuilder {
         val result = mutableListOf<CoreConfigContext.RoutingDomainRule>()
         rulesetItems
             .filter { it.enabled }
-            .filter { !it.domain.isNullOrEmpty() }
+            .filter { it.process.isNullOrEmpty() && !it.domain.isNullOrEmpty() }
             .forEach { rule ->
                 result.add(
                     CoreConfigContext.RoutingDomainRule(
