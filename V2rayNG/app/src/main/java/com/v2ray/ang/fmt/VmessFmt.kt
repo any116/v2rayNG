@@ -21,7 +21,7 @@ object VmessFmt : FmtBase() {
      * @return the parsed ProfileItem object, or null if parsing fails
      */
     fun parse(str: String): ProfileItem? {
-        if (str.indexOf('?') > 0 && str.indexOf('&') > 0) {
+        if (str.substringBefore('?').substringBefore('#').contains('@')) {
             return parseVmessStd(str)
         }
 
@@ -97,11 +97,14 @@ object VmessFmt : FmtBase() {
             scy = config.method.orEmpty(),
             net = config.network.orEmpty(),
             type = if (isGrpc) config.mode.orEmpty() else config.headerType.orEmpty(),
-            host = config.host.nullIfBlank() ?: if (isGrpc) config.authority.orEmpty() else "",
-            path = config.path.nullIfBlank() ?: when (network) {
-                NetworkType.KCP -> config.seed.orEmpty()
-                NetworkType.GRPC -> config.serviceName.orEmpty()
-                else -> ""
+            host = when (network) {
+                NetworkType.GRPC -> config.authority.nullIfBlank() ?: config.host.orEmpty()
+                else -> config.host.orEmpty()
+            },
+            path = when (network) {
+                NetworkType.KCP -> config.seed.nullIfBlank() ?: config.path.orEmpty()
+                NetworkType.GRPC -> config.serviceName.nullIfBlank() ?: config.path.orEmpty()
+                else -> config.path.orEmpty()
             },
             tls = config.security.orEmpty(),
             sni = config.sni.orEmpty(),
@@ -130,15 +133,16 @@ object VmessFmt : FmtBase() {
 
         val uri = URI(Utils.fixIllegalUrl(str))
         if (uri.rawQuery.isNullOrEmpty()) return null
+        if (!isValidEndpoint(uri)) return null
         val queryParam = getQueryParam(uri)
 
-        config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
+        config.remarks = getRemark(uri)
         config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
         config.password = uri.userInfo
         config.method = AppConfig.DEFAULT_SECURITY
 
-        getItemFormQuery(config, queryParam)
+        getItemFromQuery(config, queryParam)
 
         return config
     }

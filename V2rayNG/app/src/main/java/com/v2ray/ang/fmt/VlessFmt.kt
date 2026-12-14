@@ -18,16 +18,17 @@ object VlessFmt : FmtBase() {
         val config = ProfileItem.create(EConfigType.VLESS)
 
         val uri = URI(Utils.fixIllegalUrl(str))
+        if (!isValidEndpoint(uri)) return null
         if (uri.rawQuery.isNullOrEmpty()) return null
         val queryParam = getQueryParam(uri)
 
-        config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
+        config.remarks = getRemark(uri)
         config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
         config.password = uri.userInfo
         config.method = queryParam["encryption"] ?: "none"
 
-        getItemFormQuery(config, queryParam)
+        getItemFromQuery(config, queryParam)
 
         return config
     }

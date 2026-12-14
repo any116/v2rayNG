@@ -10,6 +10,8 @@ import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 
+private val SUPPORTED_V2RAYN_TYPES = setOf(1, 2, 3, 4, 5, 6, 7, 9, 10, 14, 101, 102)
+
 object V2rayNFmt : FmtBase() {
     /** Cross-entry references need only ID/remark pairs; full share objects stay in the import spool. */
     internal class Accumulator {
@@ -18,25 +20,27 @@ object V2rayNFmt : FmtBase() {
         fun add(str: String): V2rayNShareItem? = V2rayNFmt.parseShareItem(str)?.takeIf { add(it) }
 
         fun add(item: V2rayNShareItem): Boolean {
-            val id = item.IndexId.orEmpty()
-            if (remarksById.containsKey(id)) return false
-            remarksById[id] = item.Remarks
+            val id = item.IndexId?.takeIf { it.isNotBlank() }
+            if (id != null && remarksById.containsKey(id)) return false
+            val type = item.ConfigType ?: return false
+            if (type !in SUPPORTED_V2RAYN_TYPES) return false
+            if (id != null) remarksById[id] = item.Remarks
             return true
         }
 
         fun profile(item: V2rayNShareItem, subId: String): ProfileItem = item.toProfileItem(subId).apply {
             item.ProtoExtraObj?.ChildItems?.takeIf { it.isNotBlank() }?.let { ids ->
-                val remarks = ids.splitToSequence(",")
-                    .mapNotNull { remarksById[it] }
-                    .filter { it.isNotBlank() }
-                    .iterator()
-                if (remarks.hasNext()) {
-                    when (configType) {
-                        EConfigType.POLICYGROUP -> policyGroupFilter = remarks.asSequence()
+                val childIds = ids.split(",")
+                val childRemarks = childIds.map { remarksById[it] }
+                when {
+                    configType == EConfigType.POLICYGROUP && childRemarks.all { !it.isNullOrBlank() } ->
+                        policyGroupFilter = childRemarks.filterNotNull()
                             .joinToString("|", "^(", ")$") { Regex.escape(it) }
-                        EConfigType.PROXYCHAIN -> proxyChainProfiles = remarks.asSequence().joinToString(",")
-                        else -> Unit
-                    }
+                    configType == EConfigType.PROXYCHAIN && childRemarks.all { !it.isNullOrBlank() } &&
+                        childRemarks.distinct().size == childRemarks.size &&
+                        childRemarks.filterNotNull().distinct().size == childRemarks.size &&
+                        childRemarks.filterNotNull().none { it.contains(',') } ->
+                        proxyChainProfiles = childRemarks.filterNotNull().joinToString(",")
                 }
             }
         }
@@ -114,7 +118,7 @@ internal fun V2rayNShareItem.toProfileItem(subId: String = "self"): ProfileItem 
         echConfigList = EchConfigList,
         verifyPeerCertByName = VerifyPeerCertByName,
         pinnedCA256 = CertSha,
-        publicKey = PublicKey,
+        publicKey = if (configType == EConfigType.WIREGUARD) ProtoExtraObj?.WgPublicKey ?: PublicKey else PublicKey,
         shortId = ShortId,
         spiderX = SpiderX,
         mldsa65Verify = Mldsa65Verify,

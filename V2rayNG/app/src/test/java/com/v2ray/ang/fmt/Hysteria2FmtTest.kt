@@ -65,25 +65,26 @@ class Hysteria2FmtTest {
                     "$sizes&sni=tls.example.com&mport=5000-6000&pinSHA256=pin#Gecko%20node"
             )
             val exported = shareUri(original)
-            val query = Hysteria2Fmt.getQueryParam(URI(exported))
+            val query = Hysteria2Fmt.getQueryParam(queryUri(exported))
             val restored = Hysteria2Fmt.parse(exported)
 
             assertEquals("gecko", query["obfs"])
-            assertEquals(original.minPacketSize.toString(), query["minPacketSize"])
-            assertEquals(original.maxPacketSize.toString(), query["maxPacketSize"])
+            assertFalse(query.containsKey("minPacketSize"))
+            assertFalse(query.containsKey("maxPacketSize"))
             assertEquals(original.obfs, restored.obfs)
             assertEquals(original.obfsPassword, restored.obfsPassword)
-            assertEquals(original.minPacketSize, restored.minPacketSize)
-            assertEquals(original.maxPacketSize, restored.maxPacketSize)
+            assertEquals(512, restored.minPacketSize)
+            assertEquals(1200, restored.maxPacketSize)
             assertEquals(original.password, restored.password)
             assertEquals(original.server, restored.server)
-            assertEquals(original.serverPort, restored.serverPort)
+            assertEquals(original.portHopping?.substringBefore(',')?.substringBefore('-') ?: original.serverPort, restored.serverPort)
             assertEquals(original.remarks, restored.remarks)
             assertEquals(original.sni, restored.sni)
             assertEquals(original.portHopping, restored.portHopping)
+            assertEquals(original.portHopping, restored.serverPort)
             assertEquals(original.pinnedCA256, restored.pinnedCA256)
             assertEquals(NetworkType.HYSTERIA.type, restored.network)
-            assertEquals(obfsMask(original), obfsMask(restored))
+            assertEquals(obfsMask(original)?.settings?.password, obfsMask(restored)?.settings?.password)
         }
     }
 
@@ -91,7 +92,7 @@ class Hysteria2FmtTest {
     fun noneAndMissingObfsDoNotEnableObfuscationFromAPassword() {
         listOf("", "&obfs=", "&obfs=none", "&obfs=NONE").forEach { obfs ->
             val profile = parse("obfs-password=secret$obfs&minPacketSize=600&maxPacketSize=1100")
-            val query = Hysteria2Fmt.getQueryParam(URI(shareUri(profile)))
+            val query = Hysteria2Fmt.getQueryParam(queryUri(shareUri(profile)))
 
             assertNull(profile.obfs)
             assertNull(obfsMask(profile))
@@ -106,7 +107,7 @@ class Hysteria2FmtTest {
     fun disabledProfileObfsIsNeitherExportedNorEmittedAsAMask() {
         listOf(null, "", "none", "NONE").forEach { obfs ->
             val profile = parse("obfs=gecko&obfs-password=secret").copy(obfs = obfs)
-            val query = Hysteria2Fmt.getQueryParam(URI(shareUri(profile)))
+            val query = Hysteria2Fmt.getQueryParam(queryUri(shareUri(profile)))
 
             assertNull(obfsMask(profile))
             assertFalse(query.containsKey("obfs"))
@@ -121,7 +122,7 @@ class Hysteria2FmtTest {
         listOf("", "&minPacketSize=600&maxPacketSize=1100").forEach { sizes ->
             val profile = parse("obfs=salamander&obfs-password=secret$sizes")
             val mask = checkNotNull(obfsMask(profile))
-            val query = Hysteria2Fmt.getQueryParam(URI(shareUri(profile)))
+            val query = Hysteria2Fmt.getQueryParam(queryUri(shareUri(profile)))
             val json = checkNotNull(JsonUtil.parseString(JsonUtil.toJson(mask)))
 
             assertEquals("salamander", profile.obfs)
@@ -145,7 +146,7 @@ class Hysteria2FmtTest {
             minPacketSize = null,
             maxPacketSize = null
         )
-        val query = Hysteria2Fmt.getQueryParam(URI(shareUri(profile)))
+        val query = Hysteria2Fmt.getQueryParam(queryUri(shareUri(profile)))
 
         assertEquals("gecko", query["obfs"])
         assertFalse(query.containsKey("minPacketSize"))
@@ -154,14 +155,20 @@ class Hysteria2FmtTest {
     }
 
     @Test
-    fun geckoExportWritesOnlyConfiguredRangeEndpoints() {
-        val profile = parse("obfs=gecko&obfs-password=secret").copy(
-            minPacketSize = 600,
-            maxPacketSize = null
-        )
-        val query = Hysteria2Fmt.getQueryParam(URI(shareUri(profile)))
-
-        assertEquals("600", query["minPacketSize"])
+    fun officialShareOmitsClientSpecificTransportAndBandwidthSettings() {
+        val profile = parse("obfs=gecko&obfs-password=secret&mport=5000-6000&hop-interval=15").apply {
+            bandwidthUp = "2Mbps"
+            bandwidthDown = "10Mbps"
+        }
+        val uri = shareUri(profile)
+        val query = Hysteria2Fmt.getQueryParam(URI(uri))
+        assertEquals("5000-6000", profile.portHopping)
+        assertEquals("hysteria2://auth@example.com:5000-6000/", uri.substringBefore('?'))
+        assertFalse(query.containsKey("mport"))
+        assertFalse(query.containsKey("upMbps"))
+        assertFalse(query.containsKey("upmbps"))
+        assertFalse(query.containsKey("downmbps"))
+        assertFalse(query.containsKey("minPacketSize"))
         assertFalse(query.containsKey("maxPacketSize"))
     }
 
@@ -171,6 +178,11 @@ class Hysteria2FmtTest {
 
         assertEquals(NetworkType.HYSTERIA.type, profile.network)
         assertEquals("512-1200", obfsMask(profile)?.settings?.packetSize)
+    }
+
+    private fun queryUri(link: String): URI {
+        val query = link.substringAfter('?', "").substringBefore('#')
+        return URI("https://example.com/?$query")
     }
 
     private fun parse(query: String): ProfileItem =
@@ -183,5 +195,65 @@ class Hysteria2FmtTest {
         CoreOutboundBuilder.populateTransportSettings(stream, profile)
         val finalMask = stream.finalmask as OutboundBean.StreamSettingsBean.FinalMaskBean
         return finalMask.udp?.singleOrNull { it.type == "salamander" }
+    }
+
+    @Test
+    fun officialAuthorityAndEchSurviveSharingWithoutLocalBandwidth() {
+        val original = Hysteria2Fmt.parse(
+            "hy2://user:pa%40ss@[2001:db8::1]:123,5000-6000/?ech=A%2BB%2F%3D#A%2520B"
+        )
+        val uri = shareUri(original.copy(bandwidthUp = "5Mbps", bandwidthDown = "6Mbps"))
+        assertEquals("user:pa%40ss@[2001:db8::1]:123,5000-6000/", uri.substringAfter("://").substringBefore('?'))
+        assertFalse(uri.contains("Mbps"))
+        assertFalse(uri.contains("mport="))
+        val restored = Hysteria2Fmt.parse(uri)
+        assertEquals("123", restored.serverPort)
+        assertEquals("123,5000-6000", restored.portHopping)
+        assertEquals("user:pa@ss", restored.password)
+        assertEquals("A+B/=", restored.echConfigList)
+        assertEquals("A%20B", restored.remarks)
+        assertEquals("443", Hysteria2Fmt.parse("hy2://example.com/").serverPort)
+    }
+
+    @Test
+    fun optionalAuthDefaultPortAndEncodedRemarks() {
+        val profile = Hysteria2Fmt.parse("hy2://example.org/?ech=QUJD%2B%2F%3D&security=none#HK%252F01")
+        assertEquals("443", profile.serverPort)
+        assertEquals("HK%2F01", profile.remarks)
+        assertEquals(AppConfig.TLS, profile.security)
+        val link = shareUri(profile)
+        assertFalse(link.contains('@'))
+        assertEquals("QUJD+/=", Hysteria2Fmt.parse(link).echConfigList)
+    }
+
+    @Test
+    fun multiPortAuthorityAndXrayExtensionsRoundTripWithoutClientTuning() {
+        val profile = Hysteria2Fmt.parse(
+            "hy2://name:p%40ss@[2001:db8::1]:123,5000-6000/?hop-interval=15&fp=chrome&vcn=test&pcs=a,b#multi"
+        ).apply {
+            bandwidthUp = "2Mbps"
+            bandwidthDown = "10Mbps"
+        }
+        assertEquals("2001:db8::1", profile.server)
+        assertEquals("123", profile.serverPort)
+        assertEquals("123,5000-6000", profile.portHopping)
+        val link = shareUri(profile)
+        assertEquals("hysteria2://name:p%40ss@[2001:db8::1]:123,5000-6000/", link.substringBefore('?'))
+        assertFalse(link.contains("Mbps"))
+        val restored = Hysteria2Fmt.parse(link)
+        assertNull(restored.portHoppingInterval)
+        assertEquals("a,b", restored.pinnedCA256)
+        assertEquals("test", restored.verifyPeerCertByName)
+        assertEquals("chrome", restored.fingerPrint)
+    }
+
+    @Test
+    fun legacyPortQueriesAreExportedInAuthority() {
+        for (key in listOf("ports", "mport")) {
+            val link = shareUri(parse("$key=5000-6000&hop-interval=5"))
+            assertEquals("hysteria2://auth@example.com:5000-6000/", link.substringBefore('?'))
+            assertFalse(link.contains("$key="))
+            assertEquals("5000", Hysteria2Fmt.parse(link).serverPort)
+        }
     }
 }

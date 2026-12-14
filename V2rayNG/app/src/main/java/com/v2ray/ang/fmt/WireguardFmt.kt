@@ -19,10 +19,11 @@ object WireguardFmt : FmtBase() {
         val config = ProfileItem.create(EConfigType.WIREGUARD)
 
         val uri = URI(Utils.fixIllegalUrl(str))
+        if (!isValidEndpoint(uri)) return null
         if (uri.rawQuery.isNullOrEmpty()) return null
         val queryParam = getQueryParam(uri)
 
-        config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
+        config.remarks = getRemark(uri)
         config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
 
@@ -44,12 +45,13 @@ object WireguardFmt : FmtBase() {
      * @param str the Wireguard configuration file string to parse
      * @return the parsed ProfileItem object, or null if parsing fails
      */
-    fun parseWireguardConfFile(str: String): ProfileItem {
+    fun parseWireguardConfFile(str: String): ProfileItem? {
         val config = ProfileItem.create(EConfigType.WIREGUARD)
 
         val interfaceParams = mutableMapOf<String, String>()
         val peerParams = mutableMapOf<String, String>()
         var currentParams: MutableMap<String, String>? = null
+        var peerCount = 0
 
         for (line in str.lineSequence()) {
             val trimmedLine = line.trim()
@@ -59,7 +61,11 @@ object WireguardFmt : FmtBase() {
 
             when {
                 trimmedLine.startsWith("[Interface]", ignoreCase = true) -> currentParams = interfaceParams
-                trimmedLine.startsWith("[Peer]", ignoreCase = true) -> currentParams = peerParams
+                trimmedLine.startsWith("[Peer]", ignoreCase = true) -> {
+                    peerCount++
+                    if (peerCount > 1) return null
+                    currentParams = peerParams
+                }
                 else -> {
                     val params = currentParams ?: continue
                     val parts = trimmedLine.split("=", limit = 2)

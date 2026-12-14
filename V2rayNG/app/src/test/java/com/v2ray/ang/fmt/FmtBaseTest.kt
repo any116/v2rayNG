@@ -54,4 +54,23 @@ class FmtBaseTest {
         assertEquals("/ws", profile.path)
         assertEquals("name", profile.remarks)
     }
+
+    @Test
+    fun transportFieldsAndLiteralEscapesSurviveSharing() {
+        for (query in listOf("type=tcp&headerType=http&path=%2Fa", "type=kcp&headerType=dns&host=example.org")) {
+            val node = checkNotNull(VlessFmt.parse("vless://id@example.com:443?$query#HK%252F01"))
+            val copy = checkNotNull(VlessFmt.parse("vless://" + VlessFmt.toUri(node)))
+            assertEquals("HK%2F01", copy.remarks)
+            assertEquals(node.path, copy.path)
+            assertEquals(node.host, copy.host)
+        }
+    }
+
+    @Test
+    fun missingQueryAndInvalidEndpoints() {
+        assertEquals(emptyMap<String, String>(), fmt.getQueryParam(URI("https://example.com")))
+        assertEquals(null, VlessFmt.parse("vless://id@example.com?type=ws"))
+        assertEquals(null, SocksFmt.parse("socks://example.com:65536"))
+        assertEquals(null, MasqueFmt.parse("masque://example.com:0"))
+    }
 }

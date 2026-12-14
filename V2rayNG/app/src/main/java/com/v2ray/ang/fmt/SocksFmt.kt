@@ -19,9 +19,9 @@ object SocksFmt : FmtBase() {
 
         val uri = URI(Utils.fixIllegalUrl(str))
         if (uri.hostWithoutBrackets.isEmpty()) return null
-        if (uri.port <= 0) return null
+        if (uri.port !in 1..65535) return null
 
-        config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
+        config.remarks = getRemark(uri)
         config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
 

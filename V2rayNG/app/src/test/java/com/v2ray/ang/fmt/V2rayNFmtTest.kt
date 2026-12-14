@@ -21,7 +21,7 @@ class V2rayNFmtTest {
         assertTrue(accumulator.add(child))
         assertFalse(accumulator.add(item("""{"IndexId":"child","ConfigType":6,"Remarks":"duplicate"}""")))
 
-        val profiles = listOf(accumulator.profile(group, "subA"), accumulator.profile(child, "subA"))
+        val profiles = listOf(group, child).map { checkNotNull(accumulator.profile(it, "subA")) }
         assertEquals(2, profiles.size)
         assertEquals("subA", profiles.first().policyGroupSubscriptionId)
         assertEquals("^(${Regex.escape("edge.node")})$", profiles.first().policyGroupFilter)
@@ -39,7 +39,7 @@ class V2rayNFmtTest {
         accumulator.add(item("""{"IndexId":"first","ConfigType":6,"Remarks":"First"}"""))
         accumulator.add(item("""{"IndexId":"second","ConfigType":6,"Remarks":"Second"}"""))
 
-        assertEquals("Second,First", accumulator.profile(chain, "subA").proxyChainProfiles)
+        assertEquals("Second,First", accumulator.profile(chain, "subA")?.proxyChainProfiles)
     }
 
     @Test
@@ -52,7 +52,7 @@ class V2rayNFmtTest {
         assertTrue(accumulator.add(item("""{"IndexId":"child","ConfigType":6}""")))
         assertFalse(accumulator.add(item("""{"IndexId":"child","ConfigType":6,"Remarks":"Later"}""")))
 
-        assertEquals(null, accumulator.profile(group, "subA").policyGroupFilter)
+        assertEquals(null, checkNotNull(accumulator.profile(group, "subA")).policyGroupFilter)
     }
 
     @Test
@@ -70,4 +70,37 @@ class V2rayNFmtTest {
     }
 
     private fun item(json: String): V2rayNShareItem = JsonUtil.fromJson(json, V2rayNShareItem::class.java)!!
+
+    @Test
+    fun unsupportedItemsDoNotReserveIdsOrCollapseAnonymousItems() {
+        val index = V2rayNFmt.Accumulator()
+        assertFalse(index.add(item("""{"IndexId":"a","ConfigType":-1}""")))
+        assertTrue(index.add(item("""{"IndexId":"a","ConfigType":6,"Remarks":"A"}""")))
+        assertTrue(index.add(item("""{"ConfigType":6,"Remarks":"B"}""")))
+        assertTrue(index.add(item("""{"ConfigType":6,"Remarks":"C"}""")))
+        val chain = item("""{"ConfigType":102,"ProtoExtraObj":{"ChildItems":"a,missing,a"}}""")
+        assertEquals(null, index.profile(chain, "sub"))
+        val wg = item("""{"ConfigType":9,"ProtoExtraObj":{"WgPublicKey":"peer"}}""")
+        assertEquals("peer", wg.toProfileItem().publicKey)
+    }
+
+    @Test
+    fun unsupportedTypesDoNotReserveIdsAndAnonymousItemsAreIndependent() {
+        val accumulator = V2rayNFmt.Accumulator()
+        assertFalse(accumulator.add(item("""{"IndexId":"a","ConfigType":999}""")))
+        assertTrue(accumulator.add(item("""{"IndexId":"a","ConfigType":6}""")))
+        assertTrue(accumulator.add(item("""{"ConfigType":6,"Remarks":"one"}""")))
+        assertTrue(accumulator.add(item("""{"ConfigType":6,"Remarks":"two"}""")))
+        val wg = item("""{"ConfigType":9,"PublicKey":"old","ProtoExtraObj":{"WgPublicKey":"peer"}}""")
+        assertEquals("peer", wg.toProfileItem().publicKey)
+    }
+
+    @Test
+    fun missingMembersDoNotShortenProxyChains() {
+        val accumulator = V2rayNFmt.Accumulator()
+        accumulator.add(item("""{"IndexId":"a","ConfigType":6,"Remarks":"A"}"""))
+        accumulator.add(item("""{"IndexId":"c","ConfigType":6,"Remarks":"C"}"""))
+        val chain = item("""{"ConfigType":102,"ProtoExtraObj":{"ChildItems":"a,b,c"}}""")
+        assertEquals(null, accumulator.profile(chain, "sub").proxyChainProfiles)
+    }
 }

@@ -4,6 +4,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
+import com.v2ray.ang.extension.network.hostWithoutBrackets
 import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.Utils
@@ -23,15 +24,22 @@ open class FmtBase {
             "$key=${Utils.encodeURIComponent(value)}"
         }.orEmpty()
 
+        val encodedUserInfo = userInfo?.takeIf { it.isNotEmpty() }?.let(Utils::encodeURIComponent)
         val url = String.format(
-            "%s@%s:%s",
-            Utils.encodeURIComponent(userInfo.orEmpty()),
+            "%s%s:%s",
+            encodedUserInfo?.let { "$it@" }.orEmpty(),
             Utils.getIpv6Address(HttpUtil.toIdnDomain(config.server.orEmpty())),
             config.serverPort
         )
 
         return "$url$query#${Utils.encodeURIComponent(config.remarks)}"
     }
+
+    /** URI.fragment is already decoded; decoding again corrupts literal percent escapes. */
+    fun getRemark(uri: URI): String = uri.fragment.orEmpty().ifEmpty { "none" }
+
+    fun isValidEndpoint(uri: URI): Boolean =
+        !uri.hostWithoutBrackets.isNullOrBlank() && uri.port in 1..65535
 
     /**
      * Extracts query parameters from a URI.
@@ -42,11 +50,11 @@ open class FmtBase {
     fun getQueryParam(uri: URI): Map<String, String> {
         // Split each pair on the first '=' only: RFC 3986 allows '=' inside a query value
         // (e.g. path=/ws?ed=2048 or base64 padding). Pairs without '=' carry no value; skip them.
-        return uri.rawQuery.split("&")
+        return uri.rawQuery.orEmpty().split("&")
             .filter { it.contains("=") }
             .associate { pair ->
                 val (key, value) = pair.split("=", limit = 2)
-                key to Utils.decodeURIComponent(value)
+                Utils.decodeURIComponent(key) to Utils.decodeURIComponent(value)
             }
     }
 
@@ -56,7 +64,7 @@ open class FmtBase {
      * @param config the ProfileItem object to populate
      * @param queryParam the query parameters to use for populating the ProfileItem
      */
-    fun getItemFormQuery(config: ProfileItem, queryParam: Map<String, String>) {
+    fun getItemFromQuery(config: ProfileItem, queryParam: Map<String, String>) {
         val requestedNetwork = queryParam["type"]
         config.network = if (requestedNetwork == NetworkType.MASQUE.type && config.configType != EConfigType.MASQUE) {
             NetworkType.TCP.type
@@ -116,7 +124,7 @@ open class FmtBase {
      */
     fun getQueryDic(config: ProfileItem): HashMap<String, String> {
         val dicQuery = HashMap<String, String>()
-        dicQuery["security"] = config.security?.ifEmpty { "none" }.orEmpty()
+        dicQuery["security"] = config.security?.ifEmpty { "none" } ?: "none"
         config.sni.nullIfBlank()?.let { dicQuery["sni"] = it }
         config.alpn.nullIfBlank()?.let { dicQuery["alpn"] = it }
         config.echConfigList.nullIfBlank()?.let { dicQuery["ech"] = it }
@@ -143,13 +151,17 @@ open class FmtBase {
 
         when (networkType) {
             NetworkType.TCP -> {
-                dicQuery["headerType"] = config.headerType?.ifEmpty { "none" }.orEmpty()
+                dicQuery["headerType"] = config.headerType?.ifEmpty { "none" } ?: "none"
                 config.host.nullIfBlank()?.let { dicQuery["host"] = it }
+                if (config.headerType == AppConfig.HEADER_TYPE_HTTP) {
+                    config.path.nullIfBlank()?.let { dicQuery["path"] = it }
+                }
             }
 
             NetworkType.KCP -> {
-                dicQuery["headerType"] = config.headerType?.ifEmpty { "none" }.orEmpty()
+                dicQuery["headerType"] = config.headerType?.ifEmpty { "none" } ?: "none"
                 config.seed.nullIfBlank()?.let { dicQuery["seed"] = it }
+                if (config.headerType == "dns") config.host.nullIfBlank()?.let { dicQuery["host"] = it }
             }
 
             NetworkType.WS, NetworkType.HTTP_UPGRADE -> {

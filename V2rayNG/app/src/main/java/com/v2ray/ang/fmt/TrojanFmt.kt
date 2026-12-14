@@ -15,11 +15,12 @@ object TrojanFmt : FmtBase() {
      * @param str the Trojan URI string to parse
      * @return the parsed ProfileItem object, or null if parsing fails
      */
-    fun parse(str: String): ProfileItem {
+    fun parse(str: String): ProfileItem? {
         val config = ProfileItem.create(EConfigType.TROJAN)
 
         val uri = URI(Utils.fixIllegalUrl(str))
-        config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
+        if (!isValidEndpoint(uri)) return null
+        config.remarks = getRemark(uri)
         config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
         config.password = uri.userInfo
@@ -31,7 +32,7 @@ object TrojanFmt : FmtBase() {
         } else {
             val queryParam = getQueryParam(uri)
 
-            getItemFormQuery(config, queryParam)
+            getItemFromQuery(config, queryParam)
             config.security = queryParam["security"] ?: AppConfig.TLS
         }
 

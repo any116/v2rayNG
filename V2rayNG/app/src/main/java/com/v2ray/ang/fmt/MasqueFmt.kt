@@ -19,12 +19,12 @@ object MasqueFmt : FmtBase() {
         val separator = userInfo.indexOf(':')
         val warp = query["warp"] == "1" || query["warp"]?.equals("true", ignoreCase = true) == true
 
-        config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
+        config.remarks = getRemark(uri)
         config.server = uri.hostWithoutBrackets
         config.serverPort = (uri.port.takeIf { it > 0 } ?: AppConfig.DEFAULT_PORT).toString()
         config.username = if (warp) null else if (separator >= 0) userInfo.substring(0, separator) else userInfo
         config.password = if (warp) null else if (separator >= 0) userInfo.substring(separator + 1) else ""
-        getItemFormQuery(config, query)
+        getItemFromQuery(config, query)
         config.network = NetworkType.MASQUE.type
         config.masqueHeaders = query["headers"]
         config.masqueWarp = warp

@@ -49,7 +49,7 @@ class WireguardFmtTest {
 
     @Test
     fun confImportUsesInterfaceDnsAndIpv6Endpoint() {
-        val parsed = WireguardFmt.parseWireguardConfFile(
+        val parsed = checkNotNull(WireguardFmt.parseWireguardConfFile(
             """
             [Interface]
             PrivateKey = private=
@@ -59,7 +59,7 @@ class WireguardFmtTest {
             PublicKey = public=
             Endpoint = [2001:db8::1]:51820
             """.trimIndent()
-        )
+        ))
 
         assertEquals("2001:db8::1", parsed.server)
         assertEquals("51820", parsed.serverPort)
@@ -68,7 +68,7 @@ class WireguardFmtTest {
 
     @Test
     fun confRemoteDnsOverridesDns() {
-        val parsed = WireguardFmt.parseWireguardConfFile(
+        val parsed = checkNotNull(WireguardFmt.parseWireguardConfFile(
             """
             [Interface]
             DNS = 1.1.1.1
@@ -76,8 +76,14 @@ class WireguardFmtTest {
             [Peer]
             Endpoint = example.com:51820
             """.trimIndent()
-        )
+        ))
 
         assertEquals("8.8.8.8", parsed.remoteDNS)
+    }
+
+    @Test
+    fun multiplePeersAreNotMerged() {
+        val text = "[Interface]\n[Peer]\nEndpoint=a:1\n[Peer]\nEndpoint=b:2"
+        assertNull(WireguardFmt.parseWireguardConfFile(text))
     }
 }

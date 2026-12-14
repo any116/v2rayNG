@@ -4,6 +4,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
+import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.extension.network.hostWithoutBrackets
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -32,20 +33,19 @@ object ShadowsocksFmt : FmtBase() {
 
         val uri = URI(Utils.fixIllegalUrl(str))
         if (uri.hostWithoutBrackets.isEmpty()) return null
-        if (uri.port <= 0) return null
+        if (uri.port !in 1..65535) return null
         val userInfo = uri.userInfo
         if (userInfo.isNullOrEmpty()) return null
 
-        config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
+        config.remarks = getRemark(uri)
         config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
 
         val credentials = if (userInfo.contains(":")) userInfo else Utils.decode(userInfo)
         val parts = credentials.split(":", limit = 2)
-        if (parts.size == 2) {
-            config.method = parts.first()
-            config.password = parts.last()
-        }
+        if (parts.size != 2 || parts.first().isBlank()) return null
+        config.method = parts.first()
+        config.password = parts.last()
 
         if (!uri.rawQuery.isNullOrEmpty()) {
             val plugin = getQueryParam(uri)["plugin"]
@@ -115,7 +115,13 @@ object ShadowsocksFmt : FmtBase() {
      */
     fun toUri(config: ProfileItem): String {
         val pw = "${config.method}:${config.password}"
-
-        return toUri(config, pw.encodeUtf8().base64(includePadding = false), null)
+        val query = if (config.headerType == AppConfig.HEADER_TYPE_HTTP) {
+            linkedMapOf("plugin" to buildString {
+                append("obfs-local;obfs=http")
+                config.host.nullIfBlank()?.let { append(";obfs-host=").append(it) }
+                config.path.nullIfBlank()?.let { append(";path=").append(it) }
+            })
+        } else null
+        return toUri(config, pw.encodeUtf8().base64(includePadding = false), query)
     }
 }

@@ -405,4 +405,28 @@ class ShadowsocksFmtTest {
         assertNotNull(result)
         assertEquals("aes-256-gcm", result?.method)
     }
+
+    @Test
+    fun httpPluginSurvivesSharing() {
+        val node = checkNotNull(ShadowsocksFmt.parse(
+            "ss://aes-256-gcm:pass@example.com:8388/?plugin=obfs-local;obfs=http;obfs-host=cdn.example;path=/a?x=1"
+        ))
+        val copy = checkNotNull(ShadowsocksFmt.parse(SS_SCHEME + ShadowsocksFmt.toUri(node)))
+        assertEquals(node.headerType, copy.headerType)
+        assertEquals(node.host, copy.host)
+        assertEquals(node.path, copy.path)
+        assertNull(ShadowsocksFmt.parseSip002("ss://bm9jb2xvbg@example.com:8388"))
+    }
+
+    @Test
+    fun httpPluginSurvivesSharing() {
+        val original = checkNotNull(ShadowsocksFmt.parse(
+            "ss://aes-256-gcm:pass@example.org:8388/?plugin=obfs-local;obfs=http;obfs-host=cdn.test;path=/a?x=1"
+        ))
+        val result = checkNotNull(ShadowsocksFmt.parse(SS_SCHEME + ShadowsocksFmt.toUri(original)))
+        assertEquals("http", result.headerType)
+        assertEquals("cdn.test", result.host)
+        assertEquals("/a?x=1", result.path)
+        assertNull(ShadowsocksFmt.parse("ss://YWJj@example.org:8388"))
+    }
 }

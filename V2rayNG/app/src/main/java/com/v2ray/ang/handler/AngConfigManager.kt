@@ -442,10 +442,11 @@ object AngConfigManager {
                     }
                 }
                 if (raw.contains("[Peer]")) {
-                    val profile = WireguardFmt.parseWireguardConfFile(raw)
-                    profile.subscriptionId = subid
-                    profile.description = generateDescription(profile)
-                    profiles.append(ProfileImportRecord(profile, raw))
+                    WireguardFmt.parseWireguardConfFile(raw)?.let { profile ->
+                        profile.subscriptionId = subid
+                        profile.description = generateDescription(profile)
+                        profiles.append(ProfileImportRecord(profile, raw))
+                    }
                 }
             }
             ConfigImportKind.EMPTY -> Unit
