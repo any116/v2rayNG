@@ -4,8 +4,6 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.WebDavConfig
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.RootCertificateManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -16,24 +14,13 @@ import java.io.FileOutputStream
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
-object WebDavManager {
-    private var cfg: WebDavConfig? = null
-    private var client: OkHttpClient? = null
-
-    /**
-     * Initialize the WebDAV manager with a configuration and build an OkHttp client.
-     *
-     * @param config WebDavConfig containing baseUrl, credentials, remoteBasePath and timeoutSeconds.
-     */
-    fun init(config: WebDavConfig) {
-        cfg = config
-        client = OkHttpClient.Builder().apply { RootCertificateManager.configure(this) }
-            .connectTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
-            .readTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
-            .writeTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
-            .callTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
-            .build()
-    }
+class WebDavManager(private val cfg: WebDavConfig) {
+    private val client = OkHttpClient.Builder().apply { RootCertificateManager.configure(this) }
+        .connectTimeout(cfg.timeoutSeconds, TimeUnit.SECONDS)
+        .readTimeout(cfg.timeoutSeconds, TimeUnit.SECONDS)
+        .writeTimeout(cfg.timeoutSeconds, TimeUnit.SECONDS)
+        .callTimeout(cfg.timeoutSeconds, TimeUnit.SECONDS)
+        .build()
 
     /**
      * Upload a local file to a remote file name under the configured remoteBasePath.
@@ -44,10 +31,10 @@ object WebDavManager {
      * @param remoteFileName Remote file name relative to configured remoteBasePath.
      * @return true if upload succeeded (HTTP 2xx), false otherwise.
      */
-    suspend fun uploadFile(localFile: File, remoteFileName: String): Boolean = withContext(Dispatchers.IO) {
+    fun uploadFile(localFile: File, remoteFileName: String): Boolean {
         val remote = buildRemoteUrl(remoteFileName)
         try {
-            val cl = client ?: return@withContext false
+            val cl = client
 
             // Ensure parent directories exist
             val dirPath = remote.substringBeforeLast('/')
@@ -72,11 +59,11 @@ object WebDavManager {
                 } else {
                     LogUtil.e(AppConfig.TAG, "WebDAV upload failed: $remote (HTTP ${resp.code})")
                 }
-                return@withContext success
+                return success
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "WebDAV upload exception: $remote", e)
-            return@withContext false
+            return false
         }
     }
 
@@ -87,15 +74,15 @@ object WebDavManager {
      * @param destFile Local destination file to write to.
      * @return true if download and write succeeded, false otherwise.
      */
-    suspend fun downloadFile(remoteFileName: String, destFile: File): Boolean = withContext(Dispatchers.IO) {
+    fun downloadFile(remoteFileName: String, destFile: File): Boolean {
         val remote = buildRemoteUrl(remoteFileName)
         try {
-            val cl = client ?: return@withContext false
+            val cl = client
             val req = applyAuth(Request.Builder().url(remote).get()).build()
             cl.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     LogUtil.e(AppConfig.TAG, "WebDAV download failed: $remote (HTTP ${resp.code})")
-                    return@withContext false
+                    return false
                 }
 
                 resp.body.byteStream().use { input ->
@@ -106,11 +93,11 @@ object WebDavManager {
                 }
 
                 LogUtil.i(AppConfig.TAG, "WebDAV download success: $remote")
-                return@withContext true
+                return true
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "WebDAV download exception: $remote", e)
-            return@withContext false
+            return false
         }
     }
 
@@ -125,9 +112,9 @@ object WebDavManager {
      * @return Full URL string used for HTTP operations.
      */
     private fun buildRemoteUrl(remoteFileName: String): String {
-        val base = cfg?.baseUrl?.trimEnd('/') ?: ""
+        val base = cfg.baseUrl.trimEnd('/')
         // Use configured remoteBasePath when not empty; otherwise fallback to AppConfig.WEBDAV_BACKUP_DIR
-        val basePathConfigured = cfg?.remoteBasePath?.trim('/')?.takeIf { it.isNotEmpty() }
+        val basePathConfigured = cfg.remoteBasePath.trim('/').takeIf { it.isNotEmpty() }
         val basePath = basePathConfigured ?: AppConfig.WEBDAV_BACKUP_DIR
         val rel = remoteFileName.trimStart('/')
         return if (basePath.isEmpty()) "$base/$rel" else "$base/$basePath/$rel"
@@ -141,8 +128,8 @@ object WebDavManager {
      * @return The same builder instance with Authorization header applied if credentials exist.
      */
     private fun applyAuth(builder: Request.Builder): Request.Builder {
-        val username = cfg?.username
-        val password = cfg?.password
+        val username = cfg.username
+        val password = cfg.password
         if (!username.isNullOrEmpty()) {
             builder.header("Authorization", Credentials.basic(username, password ?: ""))
         }
@@ -158,7 +145,7 @@ object WebDavManager {
      */
     private fun ensureRemoteDirs(dirUrl: String) {
         try {
-            val cl = client ?: return
+            val cl = client
             val url = URL(dirUrl)
             val segments = url.path.split("/").filter { it.isNotEmpty() }
             var accum = ""

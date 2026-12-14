@@ -168,11 +168,7 @@ open class SubRepository @Inject constructor(
      * refresh is not immediately followed by the scheduled one.
      */
     open suspend fun updateOne(subId: String): SubscriptionUpdateResult = withIO {
-        val result = AngConfigManager.updateConfigViaSubId(subId)
-        if (result.successCount > 0) {
-            SubscriptionUpdater.syncOne(app, subId)
-        }
-        result
+        AngConfigManager.updateConfigViaSubId(subId)
     }
 
     /**

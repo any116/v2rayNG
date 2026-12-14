@@ -47,12 +47,14 @@ import com.v2ray.ang.util.QRCodeDecoder
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.util.distinctImportText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.Reader
@@ -107,8 +109,10 @@ object AngConfigManager {
                 return -1
             }
 
-            Utils.setClipboard(context, conf)
+            if (!Utils.trySetClipboard(context, conf)) return -1
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to share config to clipboard", e)
             return -1
@@ -128,13 +132,17 @@ object AngConfigManager {
             val sb = StringBuilder()
             var shared = 0
             for (guid in serverList) {
+                currentCoroutineContext().ensureActive()
                 val url = shareConfig(guid)
                 if (TextUtils.isEmpty(url)) continue
                 sb.append(url).appendLine()
                 shared++
             }
-            if (sb.isNotEmpty()) Utils.setClipboard(context, sb.toString())
+            currentCoroutineContext().ensureActive()
+            if (sb.isNotEmpty() && !Utils.trySetClipboard(context, sb.toString())) return -1
             return shared
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to share non-custom configs to clipboard", e)
             return -1
@@ -155,6 +163,8 @@ object AngConfigManager {
             }
             return QRCodeDecoder.createQRCode(conf)
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to share config as QR code", e)
             return null
@@ -173,10 +183,12 @@ object AngConfigManager {
             if (guid == null) return -1
             val result = CoreConfigManager.getV2rayConfig(context, guid)
             if (result.status) {
-                Utils.setClipboard(context, result.content)
+                if (!Utils.trySetClipboard(context, result.content)) return -1
             } else {
                 return -1
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to share full content to clipboard", e)
             return -1
@@ -203,8 +215,10 @@ object AngConfigManager {
                 EConfigType.WIREGUARD -> WireguardFmt.toUri(config)
                 EConfigType.HYSTERIA2 -> Hysteria2Fmt.toUri(config)
                 EConfigType.MASQUE -> MasqueFmt.toUri(config)
-                else -> {}
+                else -> return ""
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to share config for GUID: $guid", e)
             return ""
@@ -390,7 +404,7 @@ object AngConfigManager {
         when (content.kind) {
             ConfigImportKind.LINKS -> {
                 val filter = subscriptionDao.find(subid)?.filter?.takeIf { it.isNotEmpty() }?.let(::Regex)
-                val accumulator = V2rayNFmt.Accumulator()
+                val accumulator = V2rayNFmt.Accumulator(filter)
                 ImportBuffer(AngApplication.application.cacheDir, V2rayNShareItem::class.java).use { shares ->
                     for (line in content.lines(source)) {
                         context.ensureActive()
@@ -407,7 +421,9 @@ object AngConfigManager {
                     shares.openReader().use { reader ->
                         for (item in shares.entries(reader)) {
                             context.ensureActive()
-                            val profile = accumulator.profile(item, subid)
+                            val profile = accumulator.profile(item, subid) ?: continue
+                            if (profile.configType.requiresRawConfig) continue
+                            profile.description = generateDescription(profile)
                             v2rayn.append(ProfileImportRecord(profile))
                         }
                     }
@@ -521,7 +537,13 @@ object AngConfigManager {
                 }
             }
         }
-        settingsStore.refreshSelection()
+        try {
+            settingsStore.refreshSelection()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to refresh selection after committed import", e)
+        }
         return count
     }
 
@@ -623,7 +645,18 @@ object AngConfigManager {
      * @param it The subscription item.
      * @return Subscription update result.
      */
-    suspend fun updateConfigViaSub(it: SubscriptionItem): SubscriptionUpdateResult = updateSnapshot(it.copy())
+    suspend fun updateConfigViaSub(
+        it: SubscriptionItem,
+        rescheduleAfterSuccess: Boolean = true
+    ): SubscriptionUpdateResult {
+        val result = updateSnapshot(it.copy())
+        if (result.successCount > 0 && rescheduleAfterSuccess) {
+            withContext(NonCancellable) {
+                SubscriptionUpdater.resetAfterUpdate(AngApplication.application, it.guid)
+            }
+        }
+        return result
+    }
 
     private suspend fun updateSnapshot(it: SubscriptionItem): SubscriptionUpdateResult {
         try {

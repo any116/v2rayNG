@@ -61,6 +61,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
     private val notificationKey = params.id.toString()
     private val notificationId = lazy { NotificationHelper.allocateNotificationId(notificationKey) }
     private val initialForegroundInfo by lazy { createForegroundInfo() }
+    private var updateStarted = false
 
     override suspend fun getForegroundInfo(): ForegroundInfo = initialForegroundInfo
 
@@ -85,7 +86,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
             throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "SubscriptionUpdateWorker failed", e)
-            retryOrFail("unexpected error")
+            if (updateStarted) Result.failure() else retryOrFail("unexpected error")
         } finally {
             // WorkManager stops its foreground service separately, but the helper also owns the
             // cached Builder used by progress updates and must release it explicitly.
@@ -96,6 +97,8 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
                         context = applicationContext,
                         notificationId = notificationId.value,
                     )
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "SubscriptionUpdateWorker: notification cleanup failed", e)
                 } finally {
                     NotificationHelper.releaseNotificationId(notificationKey)
                 }
@@ -119,12 +122,18 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
         val profileDao = PlatformDependencies.profileDao(applicationContext)
         val forced = inputData.getBoolean(KEY_FORCED, true)
         val rescheduleAfterSuccess = inputData.getBoolean(KEY_RESCHEDULE_AFTER_SUCCESS, false)
+        val periodic = inputData.getBoolean(
+            KEY_PERIODIC,
+            inputData.getString(KEY_SUB_ID) != null
+                && inputData.getNullableStringArray(KEY_SUB_IDS) == null
+                && !rescheduleAfterSuccess
+        )
         val autoTest = Prefs.bool(AppConfig.PREF_AUTO_TEST_AFTER_UPDATE_SUBSCRIPTION, false)
         val writerScope = if (autoTest) CoroutineScope(SupervisorJob() + io) else null
         val resultWriter = writerScope?.let { scope ->
             TestResultWriter(dao = profileDao, scope = scope).also { it.start() }
         }
-        val updatedSubIds = mutableListOf<String>()
+        var hasFailure = inputData.getBoolean(KEY_HAS_FAILURE, false)
         val retryableSubIds = mutableListOf<String>()
         var terminalFailure = false
 
@@ -133,15 +142,24 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
                 subIds.distinct().forEach { subId ->
                     if (terminalFailure) return@forEach
                     SubscriptionUpdateExecutionGate.forSubscription(subId) {
-                        val outcome = updateSingle(
-                            subId = subId,
-                            forced = forced,
-                            autoTest = autoTest,
-                            subscriptionDao = subscriptionDao,
-                            profileDao = profileDao,
-                            resultWriter = resultWriter,
-                        )
-                        if (outcome.updated) updatedSubIds += subId
+                        val outcome = try {
+                            updateSingle(
+                                subId = subId,
+                                forced = forced,
+                                periodic = periodic,
+                                rescheduleAfterSuccess = rescheduleAfterSuccess,
+                                autoTest = autoTest,
+                                subscriptionDao = subscriptionDao,
+                                profileDao = profileDao,
+                                resultWriter = resultWriter
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            LogUtil.e(AppConfig.TAG, "SubscriptionUpdateWorker: update failed for $subId", e)
+                            UpdateOutcome(updated = false, retryable = true)
+                        }
+                        if (outcome.failed && !outcome.retryable) hasFailure = true
                         if (outcome.retryable) retryableSubIds += subId
                         if (outcome.terminalFailure) terminalFailure = true
                     }
@@ -153,31 +171,33 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
             }
 
             if (retryableSubIds.isNotEmpty()) {
-                LogUtil.w(
-                    AppConfig.TAG,
-                    "SubscriptionUpdateWorker: retryable subscriptions=${retryableSubIds.distinct().joinToString()}",
+                if (periodic) {
+                    return retryOrFail("subscription update failed")
+                }
+                val attempt = attemptNumber()
+                if (attempt >= MAX_RUN_ATTEMPTS) return Result.failure()
+                val queued = SubscriptionUpdater.enqueueRetry(
+                    context = applicationContext,
+                    subIds = retryableSubIds,
+                    forced = forced,
+                    rescheduleAfterSuccess = rescheduleAfterSuccess,
+                    chainName = inputData.getString(KEY_RETRY_CHAIN) ?: id.toString(),
+                    previousAttempts = attempt,
+                    hasFailure = hasFailure
                 )
-                return retryOrFail("subscription update failed")
+                return if (queued) Result.success() else Result.failure()
             }
-
-            if (rescheduleAfterSuccess) {
-                var rescheduleFailed = false
-                updatedSubIds.forEach { subId ->
-                    // AngConfigManager.updateConfigViaSub() already touches lastUpdated after a
-                    // successful import. Only rebuild the periodic spec here.
-                    if (!SubscriptionUpdater.reschedule(applicationContext, subId)) {
-                        rescheduleFailed = true
-                    }
-                }
-                if (rescheduleFailed) {
-                    return retryOrFail("periodic reschedule failed")
-                }
-            }
-            return Result.success()
+            return if (hasFailure) Result.failure() else Result.success()
         } finally {
             try {
                 if (resultWriter != null) {
-                    resultWriter.stop()
+                    try {
+                        resultWriter.stop()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        LogUtil.e(AppConfig.TAG, "SubscriptionUpdateWorker: final test-result cleanup failed", e)
+                    }
                 }
             } finally {
                 writerScope?.cancel()
@@ -188,6 +208,8 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
     private suspend fun updateSingle(
         subId: String,
         forced: Boolean,
+        periodic: Boolean,
+        rescheduleAfterSuccess: Boolean,
         autoTest: Boolean,
         subscriptionDao: SubscriptionDao,
         profileDao: ProfileDao,
@@ -198,7 +220,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
             LogUtil.w(AppConfig.TAG, "SubscriptionUpdateWorker: subscription not found: $subId")
             return UpdateOutcome(updated = false)
         }
-        if (!subItem.enabled || subItem.url.isEmpty()) {
+        if (!subItem.enabled || subItem.url.isEmpty() || (periodic && !subItem.autoUpdate)) {
             LogUtil.i(AppConfig.TAG, "SubscriptionUpdateWorker: skipping disabled/empty subscription ${subItem.remarks}")
             return UpdateOutcome(updated = false)
         }
@@ -210,8 +232,10 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
         )
 
         var updated = false
+        var schedulingFailed = false
         if (forced || Prefs.bool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)) {
-            val result = AngConfigManager.updateConfigViaSub(subItem)
+            updateStarted = true
+            val result = AngConfigManager.updateConfigViaSub(subItem, rescheduleAfterSuccess = false)
             if (result.successCount <= 0) {
                 LogUtil.w(
                     AppConfig.TAG,
@@ -221,58 +245,71 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
                 return UpdateOutcome(
                     updated = false,
                     retryable = result.retryableFailureCount > 0,
+                    failed = result.failureCount > 0
                 )
             }
             updated = true
+            if (rescheduleAfterSuccess) {
+                schedulingFailed = !withContext(NonCancellable) {
+                    SubscriptionUpdater.resetAfterUpdate(applicationContext, subId)
+                }
+            }
         }
 
         if (autoTest && updated) {
-            val writer = resultWriter
-            val testResult = if (writer == null) {
-                TestPhaseResult.FAILED
-            } else {
-                testSubscriptionServers(subItem, profileDao, writer)
-            }
-            if (testResult != TestPhaseResult.SUCCESS) {
-                LogUtil.w(
-                    AppConfig.TAG,
-                    "SubscriptionUpdateWorker: skipping post-processing for ${subItem.remarks}; " +
-                        "test results were not persisted",
-                )
-                if (testResult == TestPhaseResult.NOT_STOPPED) {
-                    LogUtil.e(
+            try {
+                val writer = resultWriter
+                val testResult = if (writer == null) {
+                    TestPhaseResult.FAILED
+                } else {
+                    testSubscriptionServers(subItem, profileDao, writer)
+                }
+                if (testResult != TestPhaseResult.SUCCESS) {
+                    LogUtil.w(
                         AppConfig.TAG,
-                        "SubscriptionUpdateWorker: native test did not stop for ${subItem.remarks}",
+                        "SubscriptionUpdateWorker: skipping post-processing for ${subItem.remarks}; " +
+                            "test results were not persisted",
+                    )
+                    if (testResult == TestPhaseResult.NOT_STOPPED) {
+                        LogUtil.e(
+                            AppConfig.TAG,
+                            "SubscriptionUpdateWorker: native test did not stop for ${subItem.remarks}",
+                        )
+                    }
+                    // The subscription response has already been imported and touched. Testing and
+                    // cleanup are best-effort post-processing and must not replay that download.
+                    return UpdateOutcome(
+                        updated = updated,
+                        terminalFailure = testResult == TestPhaseResult.NOT_STOPPED,
+                        failed = schedulingFailed
                     )
                 }
-                // The subscription response has already been imported and touched. Testing and
-                // cleanup are best-effort post-processing and must not replay that download.
-                return UpdateOutcome(
-                    updated = updated,
-                    terminalFailure = testResult == TestPhaseResult.NOT_STOPPED,
-                )
-            }
 
-            if (Prefs.bool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)) {
-                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateWorker: removing invalid servers for ${subItem.remarks}")
-                showNotification(
-                    titleResId = R.string.title_del_invalid_config,
-                    content = subItem.remarks,
-                )
-                AngConfigManager.removeInvalidServer(subId)
-            }
-            if (Prefs.bool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)) {
-                LogUtil.i(AppConfig.TAG, "SubscriptionUpdateWorker: sorting servers for ${subItem.remarks}")
-                showNotification(
-                    titleResId = R.string.title_sort_by_test_results,
-                    content = subItem.remarks,
-                )
-                AngConfigManager.sortByTestResultsForSub(subId)
+                if (Prefs.bool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)) {
+                    LogUtil.i(AppConfig.TAG, "SubscriptionUpdateWorker: removing invalid servers for ${subItem.remarks}")
+                    showNotification(
+                        titleResId = R.string.title_del_invalid_config,
+                        content = subItem.remarks,
+                    )
+                    AngConfigManager.removeInvalidServer(subId)
+                }
+                if (Prefs.bool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)) {
+                    LogUtil.i(AppConfig.TAG, "SubscriptionUpdateWorker: sorting servers for ${subItem.remarks}")
+                    showNotification(
+                        titleResId = R.string.title_sort_by_test_results,
+                        content = subItem.remarks,
+                    )
+                    AngConfigManager.sortByTestResultsForSub(subId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "SubscriptionUpdateWorker: post-processing failed for $subId", e)
             }
         }
 
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateWorker: finished ${subItem.remarks}")
-        return UpdateOutcome(updated = updated)
+        return UpdateOutcome(updated = updated, failed = schedulingFailed)
     }
 
     private fun createForegroundInfo(): ForegroundInfo = NotificationHelper.foregroundInfo(
@@ -318,8 +355,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
 
         // The :bg process may have a cold or stale settings snapshot after a UI edit. Refresh
         // before resolving the concurrency and delay-test preferences.
-        runCatching { PlatformDependencies.settingsStore(applicationContext).refresh() }
-            .onFailure { LogUtil.e(AppConfig.TAG, "SubscriptionUpdateWorker: preference refresh failed", it) }
+        PlatformDependencies.settingsStore(applicationContext).refresh()
         val concurrency = SettingsManager.getRealPingConcurrency()
         CoreNativeManager.initCoreEnv(applicationContext)
 
@@ -401,8 +437,11 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
         (count.toLong() * TEST_TIMEOUT_PER_SERVER_MS + TEST_TIMEOUT_MARGIN_MS)
             .coerceAtMost(TEST_TIMEOUT_MAX_MS)
 
+    private fun attemptNumber(): Int =
+        inputData.getInt(KEY_PREVIOUS_ATTEMPTS, 0) + runAttemptCount + 1
+
     private fun retryOrFail(reason: String): Result {
-        val attempt = runAttemptCount + 1
+        val attempt = attemptNumber()
         return if (attempt >= MAX_RUN_ATTEMPTS) {
             LogUtil.w(
                 AppConfig.TAG,
@@ -427,6 +466,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
         val updated: Boolean,
         val retryable: Boolean = false,
         val terminalFailure: Boolean = false,
+        val failed: Boolean = false
     )
 
     private enum class TestPhaseResult {
@@ -447,6 +487,11 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
 
         /** Whether a successful manual request should reset the periodic timer. */
         internal const val KEY_RESCHEDULE_AFTER_SUCCESS = "rescheduleAfterSuccess"
+
+        internal const val KEY_RETRY_CHAIN = "retryChain"
+        internal const val KEY_PREVIOUS_ATTEMPTS = "previousAttempts"
+        internal const val KEY_PERIODIC = "periodic"
+        internal const val KEY_HAS_FAILURE = "hasFailure"
 
         private const val MAX_RUN_ATTEMPTS = 5
         private const val TEST_TIMEOUT_PER_SERVER_MS = 10_000L
@@ -473,8 +518,8 @@ private object SubscriptionUpdateExecutionGate {
         try {
             return entry.mutex.withLock { block() }
         } finally {
-            if (entry.refs.decrementAndGet() == 0) {
-                subscriptionLocks.remove(subId, entry)
+            subscriptionLocks.computeIfPresent(subId) { _, current ->
+                if (current === entry && entry.refs.decrementAndGet() == 0) null else current
             }
         }
     }

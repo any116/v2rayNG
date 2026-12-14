@@ -15,10 +15,13 @@ import com.v2ray.ang.handler.WidgetStateManager
 import com.v2ray.ang.ui.ExternalEntry
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.ui.widget.SwitchWidget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Keeps the historical component name and provider metadata so widgets already placed on the home
@@ -33,12 +36,14 @@ class WidgetProvider : GlanceAppWidgetReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            AppConfig.BROADCAST_ACTION_WIDGET_CLICK -> handleAsync(context) { toggle(context) }
+            AppConfig.BROADCAST_ACTION_WIDGET_CLICK -> handleAsync(context) {
+                toggleMutex.withLock { toggle(context) }
+            }
 
             AppConfig.BROADCAST_ACTION_ACTIVITY -> {
-                val state = WidgetStateManager.fromServiceMessage(intent.getIntExtra("key", 0))
-                    ?: return
-                handleAsync(context) { WidgetStateManager.publish(state) }
+                val key = intent.getIntExtra("key", 0)
+                if (WidgetStateManager.fromServiceMessage(key) == null) return
+                handleAsync(context) { WidgetStateManager.publishFromService(key) }
             }
 
             else -> super.onReceive(context, intent)
@@ -100,8 +105,15 @@ class WidgetProvider : GlanceAppWidgetReceiver() {
         val pendingResult = goAsync()
         scope.launch {
             try {
+                StorageBootstrap.retry()
+                if (!StorageBootstrap.awaitReadyOrNull()) {
+                    LogUtil.w(AppConfig.TAG, "Widget: storage not ready; broadcast skipped")
+                    return@launch
+                }
                 block()
                 glanceAppWidget.updateAll(context)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Widget: failed to handle broadcast", e)
             } finally {
@@ -111,6 +123,7 @@ class WidgetProvider : GlanceAppWidgetReceiver() {
     }
 
     private companion object {
+        private val toggleMutex = Mutex()
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 }

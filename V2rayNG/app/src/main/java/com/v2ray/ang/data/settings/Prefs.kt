@@ -1,6 +1,7 @@
 package com.v2ray.ang.data.settings
 
 import com.v2ray.ang.AngApplication
+import com.v2ray.ang.data.entities.SettingsEntry
 import com.v2ray.ang.di.PlatformDependencies
 
 /**
@@ -38,6 +39,8 @@ object Prefs {
     fun setInt(key: String, value: Int) { store.setIntAsync(key, value) }
 
     fun setLong(key: String, value: Long) { store.setLongAsync(key, value) }
+
+    internal fun setAll(entries: List<SettingsEntry>) { store.writeAllAsync(entries) }
 
     suspend fun putBool(key: String, value: Boolean) = store.putBool(key, value)
 

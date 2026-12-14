@@ -4,6 +4,7 @@ import com.v2ray.ang.dto.share.V2rayNShareItem
 import com.v2ray.ang.util.JsonUtil
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -52,7 +53,7 @@ class V2rayNFmtTest {
         assertTrue(accumulator.add(item("""{"IndexId":"child","ConfigType":6}""")))
         assertFalse(accumulator.add(item("""{"IndexId":"child","ConfigType":6,"Remarks":"Later"}""")))
 
-        assertEquals(null, checkNotNull(accumulator.profile(group, "subA")).policyGroupFilter)
+        assertNull(accumulator.profile(group, "subA"))
     }
 
     @Test
@@ -101,6 +102,38 @@ class V2rayNFmtTest {
         accumulator.add(item("""{"IndexId":"a","ConfigType":6,"Remarks":"A"}"""))
         accumulator.add(item("""{"IndexId":"c","ConfigType":6,"Remarks":"C"}"""))
         val chain = item("""{"ConfigType":102,"ProtoExtraObj":{"ChildItems":"a,b,c"}}""")
-        assertEquals(null, accumulator.profile(chain, "sub").proxyChainProfiles)
+        assertNull(accumulator.profile(chain, "sub"))
+    }
+
+    @Test
+    fun customSharesWithoutRawContentDoNotReserveIds() {
+        val accumulator = V2rayNFmt.Accumulator()
+        val custom = item("""{"IndexId":"a","ConfigType":2,"Remarks":"Custom"}""")
+        assertFalse(accumulator.add(custom))
+        assertNull(accumulator.profile(custom, "sub"))
+        assertTrue(accumulator.add(item("""{"IndexId":"a","ConfigType":6,"Remarks":"Valid"}""")))
+    }
+
+    @Test
+    fun filteredChildrenCannotLeaveAnExplicitGroupOrChainPartiallyResolved() {
+        val accumulator = V2rayNFmt.Accumulator(Regex("Keep"))
+        assertTrue(accumulator.add(item("""{"IndexId":"a","ConfigType":6,"Remarks":"Keep A"}""")))
+        assertFalse(accumulator.add(item("""{"IndexId":"b","ConfigType":6,"Remarks":"Drop B"}""")))
+        for (type in listOf(101, 102)) {
+            val parent = item("""{"ConfigType":$type,"Remarks":"Keep parent","ProtoExtraObj":{"ChildItems":"a,b"}}""")
+            assertTrue(accumulator.add(parent))
+            assertNull(accumulator.profile(parent, "sub"))
+        }
+    }
+
+    @Test
+    fun aProxyChainCannotUseAComplexChildOrDuplicateHop() {
+        val accumulator = V2rayNFmt.Accumulator()
+        accumulator.add(item("""{"IndexId":"a","ConfigType":6,"Remarks":"A"}"""))
+        accumulator.add(item("""{"IndexId":"b","ConfigType":101,"Remarks":"Group"}"""))
+        val complex = item("""{"ConfigType":102,"ProtoExtraObj":{"ChildItems":"a,b"}}""")
+        val repeated = item("""{"ConfigType":102,"ProtoExtraObj":{"ChildItems":"a,a"}}""")
+        assertNull(accumulator.profile(complex, "sub"))
+        assertNull(accumulator.profile(repeated, "sub"))
     }
 }

@@ -32,6 +32,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.UUID
 import kotlin.random.Random
 
@@ -39,6 +41,7 @@ object SettingsManager {
 
     private const val DYNAMIC_SOCKS_PORT_MIN = 10000
     private const val MAX_LOCAL_PORT = 65535
+    private val assetCopyLock = Any()
 
     private val settings: SettingsStore by lazy {
         PlatformDependencies.settingsStore(AngApplication.application)
@@ -249,23 +252,44 @@ object SettingsManager {
     // ---------------- assets ----------------
 
     fun initAssets(context: Context, assets: AssetManager) {
-        val extFolder = Utils.userAssetPath(context)
         try {
-            val geo = arrayOf(
-                AppConfig.GEOSITE_DAT,
-                AppConfig.GEOIP_DAT,
-                AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT
-            )
-            assets.list("")
-                ?.filter { geo.contains(it) }
-                ?.filter { !File(extFolder, it).exists() }
-                ?.forEach {
-                    val target = File(extFolder, it)
-                    assets.open(it).use { input ->
-                        FileOutputStream(target).use { output -> input.copyTo(output) }
+            val path = Utils.userAssetPath(context).takeIf { it.isNotEmpty() } ?: return
+            val folder = File(path)
+            synchronized(assetCopyLock) {
+                RandomAccessFile(File(folder, ".bundled-assets.lock"), "rw").use { lockFile ->
+                    val lock = lockFile.channel.lock()
+                    try {
+                        val geo = setOf(
+                            AppConfig.GEOSITE_DAT,
+                            AppConfig.GEOIP_DAT,
+                            AppConfig.GEOIP_ONLY_CN_PRIVATE_DAT
+                        )
+                        for (name in assets.list("").orEmpty().filter { it in geo }) {
+                            val target = File(folder, name)
+                            if (target.isFile && target.length() > 0L) continue
+                            val staged = File.createTempFile(".bundled-", ".tmp", folder)
+                            try {
+                                assets.open(name).use { input ->
+                                    FileOutputStream(staged).use { output ->
+                                        input.copyTo(output)
+                                        output.fd.sync()
+                                    }
+                                }
+                                if (!staged.renameTo(target)) {
+                                    throw IOException("Failed to install bundled asset: $name")
+                                }
+                                LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
+                            } finally {
+                                if (staged.exists() && !staged.delete()) {
+                                    LogUtil.w(AppConfig.TAG, "Failed to clean bundled asset staging file")
+                                }
+                            }
+                        }
+                    } finally {
+                        lock.release()
                     }
-                    LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
                 }
+            }
         } catch (e: Exception) {
             LogUtil.e(ANG_PACKAGE, "asset copy failed", e)
         }

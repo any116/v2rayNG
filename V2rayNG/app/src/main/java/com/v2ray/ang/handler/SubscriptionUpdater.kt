@@ -7,10 +7,10 @@ import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkRequest
 import androidx.work.multiprocess.RemoteWorkManager
 import androidx.work.workDataOf
 import com.google.common.util.concurrent.ListenableFuture
@@ -22,9 +22,12 @@ import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 object SubscriptionUpdater {
@@ -128,10 +131,7 @@ object SubscriptionUpdater {
      * Call from: SubEditActivity after saving, after a manual update (to reset the timer).
      */
     suspend fun syncOne(context: Context = AngApplication.application, subId: String): Boolean {
-        val subItem = subscriptionDao.find(subId) ?: return false
-        val scheduled = scheduleOne(context, subItem, ExistingPeriodicWorkPolicy.REPLACE)
-        if (!scheduled) enqueueSync(context)
-        return scheduled
+        return resetAfterUpdate(context, subId)
     }
 
     /**
@@ -165,39 +165,35 @@ object SubscriptionUpdater {
         if (targets.isEmpty()) return false
 
         return manualEnqueueMutex.withLock {
-            val rw = RemoteWorkManager.getInstance(context)
-            try {
-                // Manual requests use ordinary WorkRequests rather than a fixed unique name. A
-                // second refresh must never be silently discarded while an earlier one runs.
-                val requests = ArrayList<WorkRequest>()
-                targets.chunked(MAX_MANUAL_BATCH_SIZE).forEach { batch ->
-                    val request = OneTimeWorkRequestBuilder<SubscriptionUpdateWorker>()
-                        .setConstraints(connectedNetworkConstraints())
-                        .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                        .setInputData(
-                            workDataOf(
-                                SubscriptionUpdateWorker.KEY_SUB_IDS to batch.toTypedArray(),
-                                SubscriptionUpdateWorker.KEY_FORCED to forced,
-                                SubscriptionUpdateWorker.KEY_RESCHEDULE_AFTER_SUCCESS to true,
-                            )
-                        )
-                        .setBackoffCriteria(
-                            BackoffPolicy.EXPONENTIAL,
-                            BACKOFF_DELAY_SECONDS,
-                            TimeUnit.SECONDS,
-                        )
-                        .addTag(MANUAL_WORK_TAG)
-                        .addTag(AppConfig.SUBSCRIPTION_UPDATE_TASK_NAME)
-                        .build()
-                    requests += request
+            withContext(NonCancellable) {
+                val rw = RemoteWorkManager.getInstance(context)
+                val chains = mutableListOf<String>()
+                var accepted = false
+                try {
+                    for (batch in targets.chunked(MAX_MANUAL_BATCH_SIZE)) {
+                        val chainName = "${MANUAL_BATCH_TASK_NAME}_${UUID.randomUUID()}"
+                        val request = manualRequest(batch, forced, true, chainName, 0)
+                        chains += chainName
+                        rw.enqueueUniqueWork(chainName, ExistingWorkPolicy.KEEP, request).await()
+                    }
+                    accepted = true
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "SubscriptionUpdater: failed to enqueue manual update", e)
+                    false
+                } finally {
+                    if (!accepted) {
+                        for (chain in chains) {
+                            try {
+                                rw.cancelUniqueWork(chain).await()
+                            } catch (e: Exception) {
+                                LogUtil.e(AppConfig.TAG, "SubscriptionUpdater: failed to cancel partial enqueue", e)
+                            }
+                        }
+                    }
                 }
-                rw.enqueue(requests).await()
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "SubscriptionUpdater: failed to enqueue manual update", e)
-                false
             }
         }
     }
@@ -213,8 +209,90 @@ object SubscriptionUpdater {
         context: Context = AngApplication.application,
         subId: String,
     ): Boolean {
-        val subItem = subscriptionDao.find(subId) ?: return false
-        return scheduleOne(context, subItem, ExistingPeriodicWorkPolicy.REPLACE)
+        return try {
+            val subItem = subscriptionDao.find(subId) ?: return cancelPeriodic(context, subId)
+            scheduleOne(context, subItem, ExistingPeriodicWorkPolicy.REPLACE)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "SubscriptionUpdater: periodic reschedule failed for $subId", e)
+            false
+        }
+    }
+
+    internal suspend fun resetAfterUpdate(context: Context, subId: String): Boolean {
+        if (reschedule(context, subId)) return true
+        return enqueueReschedule(context, listOf(subId))
+    }
+
+    internal suspend fun enqueueRetry(
+        context: Context,
+        subIds: List<String>,
+        forced: Boolean,
+        rescheduleAfterSuccess: Boolean,
+        chainName: String,
+        previousAttempts: Int,
+        hasFailure: Boolean
+    ): Boolean = try {
+        val request = manualRequest(subIds, forced, rescheduleAfterSuccess, chainName, previousAttempts, hasFailure)
+        RemoteWorkManager.getInstance(context)
+            .enqueueUniqueWork(chainName, ExistingWorkPolicy.APPEND, request)
+            .await()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        LogUtil.e(AppConfig.TAG, "SubscriptionUpdater: failed to enqueue retry", e)
+        false
+    }
+
+    internal suspend fun enqueueReschedule(context: Context, subIds: List<String>): Boolean = try {
+        val requests = subIds.filter(String::isNotBlank).distinct().chunked(MAX_MANUAL_BATCH_SIZE).map { batch ->
+            OneTimeWorkRequestBuilder<SubscriptionScheduleWorker>()
+                .setInputData(workDataOf(SubscriptionScheduleWorker.KEY_SUB_IDS to batch.toTypedArray()))
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_SECONDS, TimeUnit.SECONDS)
+                .build()
+        }
+        if (requests.isNotEmpty()) RemoteWorkManager.getInstance(context).enqueue(requests).await()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        LogUtil.e(AppConfig.TAG, "SubscriptionUpdater: failed to enqueue periodic reschedule", e)
+        false
+    }
+
+    private fun manualRequest(
+        subIds: List<String>,
+        forced: Boolean,
+        rescheduleAfterSuccess: Boolean,
+        chainName: String,
+        previousAttempts: Int,
+        hasFailure: Boolean = false
+    ): OneTimeWorkRequest {
+        val builder = OneTimeWorkRequestBuilder<SubscriptionUpdateWorker>()
+            .setConstraints(connectedNetworkConstraints())
+            .setInputData(
+                workDataOf(
+                    SubscriptionUpdateWorker.KEY_SUB_IDS to subIds.toTypedArray(),
+                    SubscriptionUpdateWorker.KEY_FORCED to forced,
+                    SubscriptionUpdateWorker.KEY_RESCHEDULE_AFTER_SUCCESS to rescheduleAfterSuccess,
+                    SubscriptionUpdateWorker.KEY_RETRY_CHAIN to chainName,
+                    SubscriptionUpdateWorker.KEY_PREVIOUS_ATTEMPTS to previousAttempts,
+                    SubscriptionUpdateWorker.KEY_PERIODIC to false,
+                    SubscriptionUpdateWorker.KEY_HAS_FAILURE to hasFailure
+                )
+            )
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_SECONDS, TimeUnit.SECONDS)
+            .addTag(MANUAL_WORK_TAG)
+            .addTag(AppConfig.SUBSCRIPTION_UPDATE_TASK_NAME)
+        if (previousAttempts == 0) {
+            builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        } else {
+            val delaySeconds = BACKOFF_DELAY_SECONDS * (1L shl (previousAttempts - 1).coerceIn(0, 4))
+            builder.setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+        }
+        return builder.build()
     }
 
     // -------------------------------------------------------------------------
@@ -296,6 +374,7 @@ object SubscriptionUpdater {
                 workDataOf(
                     SubscriptionUpdateWorker.KEY_SUB_ID to subId,
                     SubscriptionUpdateWorker.KEY_FORCED to true,
+                    SubscriptionUpdateWorker.KEY_PERIODIC to true,
                 )
             )
             .setBackoffCriteria(

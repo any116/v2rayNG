@@ -10,6 +10,7 @@ import com.v2ray.ang.extension.network.concatUrl
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
+import java.math.BigInteger
 
 object UpdateCheckerManager {
     internal suspend fun checkForUpdate(includePreRelease: Boolean): UpdateInfo? {
@@ -59,36 +60,49 @@ object UpdateCheckerManager {
         return UpdateInfo(
             version = latestVersion,
             releaseNotes = latestRelease.body.orEmpty(),
-            downloadUrl = getDownloadUrl(latestRelease, Build.SUPPORTED_ABIS[0])
+            downloadUrl = getDownloadUrl(latestRelease, Build.SUPPORTED_ABIS.toList())
         )
     }
 
-    private fun compareVersions(version1: String, version2: String): Int {
-        val v1 = version1.split(".")
-        val v2 = version2.split(".")
-
-        for (i in 0 until maxOf(v1.size, v2.size)) {
-            val num1 = if (i < v1.size) v1[i].toInt() else 0
-            val num2 = if (i < v2.size) v2[i].toInt() else 0
-            if (num1 != num2) return num1 - num2
+    internal fun compareVersions(version1: String, version2: String): Int {
+        val v1 = version1.trim().removePrefix("v").removePrefix("V").substringBefore('+').split('-', limit = 2)
+        val v2 = version2.trim().removePrefix("v").removePrefix("V").substringBefore('+').split('-', limit = 2)
+        val core1 = v1[0].split('.').map(String::toBigInteger)
+        val core2 = v2[0].split('.').map(String::toBigInteger)
+        for (i in 0 until maxOf(core1.size, core2.size)) {
+            val order = core1.getOrElse(i) { BigInteger.ZERO }.compareTo(core2.getOrElse(i) { BigInteger.ZERO })
+            if (order != 0) return order
         }
-        return 0
+        val pre1 = v1.getOrNull(1)?.split('.')
+        val pre2 = v2.getOrNull(1)?.split('.')
+        if (pre1 == null) return if (pre2 == null) 0 else 1
+        if (pre2 == null) return -1
+        for (i in 0 until minOf(pre1.size, pre2.size)) {
+            val a = pre1[i]
+            val b = pre2[i]
+            val numericA = a.isNotEmpty() && a.all { it in '0'..'9' }
+            val numericB = b.isNotEmpty() && b.all { it in '0'..'9' }
+            val order = when {
+                numericA && numericB -> a.toBigInteger().compareTo(b.toBigInteger())
+                numericA -> -1
+                numericB -> 1
+                else -> a.compareTo(b)
+            }
+            if (order != 0) return order
+        }
+        return pre1.size.compareTo(pre2.size)
     }
 
-    private fun getDownloadUrl(release: GitHubRelease, abi: String): String {
-        val fDroid = "fdroid"
-
-        val assetsByAbi = release.assets.filter {
-            (it.name.contains(abi, true))
+    private fun getDownloadUrl(release: GitHubRelease, abis: List<String>): String {
+        val fdroid = BuildConfig.APPLICATION_ID.contains("fdroid", ignoreCase = true)
+        for (abi in (abis + "universal").distinct()) {
+            val asset = release.assets.firstOrNull {
+                it.name.endsWith("_${abi}.apk", ignoreCase = true)
+                    && it.name.contains("fdroid", ignoreCase = true) == fdroid
+                    && it.browserDownloadUrl.isNotBlank()
+            }
+            if (asset != null) return asset.browserDownloadUrl
         }
-
-        val asset = if (BuildConfig.APPLICATION_ID.contains(fDroid, ignoreCase = true)) {
-            assetsByAbi.firstOrNull { it.name.contains(fDroid) }
-        } else {
-            assetsByAbi.firstOrNull { !it.name.contains(fDroid) }
-        }
-
-        return asset?.browserDownloadUrl?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("No compatible APK found")
+        throw IllegalStateException("No compatible APK found")
     }
 }

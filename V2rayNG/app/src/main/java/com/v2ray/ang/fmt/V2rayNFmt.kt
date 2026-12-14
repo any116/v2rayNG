@@ -10,39 +10,60 @@ import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 
-private val SUPPORTED_V2RAYN_TYPES = setOf(1, 2, 3, 4, 5, 6, 7, 9, 10, 14, 101, 102)
+private val SUPPORTED_V2RAYN_TYPES = setOf(1, 3, 4, 5, 6, 7, 9, 10, 14, 101, 102)
 
 object V2rayNFmt : FmtBase() {
     /** Cross-entry references need only ID/remark pairs; full share objects stay in the import spool. */
-    internal class Accumulator {
-        private val remarksById = linkedMapOf<String, String?>()
+    internal class Accumulator(private val filter: Regex? = null) {
+        private data class Reference(val remarks: String?, val canBeHop: Boolean)
+
+        private val referencesById = linkedMapOf<String, Reference>()
 
         fun add(str: String): V2rayNShareItem? = V2rayNFmt.parseShareItem(str)?.takeIf { add(it) }
 
         fun add(item: V2rayNShareItem): Boolean {
             val id = item.IndexId?.takeIf { it.isNotBlank() }
-            if (id != null && remarksById.containsKey(id)) return false
+            if (id != null && referencesById.containsKey(id)) return false
             val type = item.ConfigType ?: return false
             if (type !in SUPPORTED_V2RAYN_TYPES) return false
-            if (id != null) remarksById[id] = item.Remarks
+            if (!matchesFilter(item)) return false
+            if (id != null) {
+                referencesById[id] = Reference(item.Remarks, type != 101 && type != 102)
+            }
             return true
         }
 
-        fun profile(item: V2rayNShareItem, subId: String): ProfileItem = item.toProfileItem(subId).apply {
-            item.ProtoExtraObj?.ChildItems?.takeIf { it.isNotBlank() }?.let { ids ->
-                val childIds = ids.split(",")
-                val childRemarks = childIds.map { remarksById[it] }
-                when {
-                    configType == EConfigType.POLICYGROUP && childRemarks.all { !it.isNullOrBlank() } ->
-                        policyGroupFilter = childRemarks.filterNotNull()
-                            .joinToString("|", "^(", ")$") { Regex.escape(it) }
-                    configType == EConfigType.PROXYCHAIN && childRemarks.all { !it.isNullOrBlank() } &&
-                        childRemarks.distinct().size == childRemarks.size &&
-                        childRemarks.filterNotNull().distinct().size == childRemarks.size &&
-                        childRemarks.filterNotNull().none { it.contains(',') } ->
-                        proxyChainProfiles = childRemarks.filterNotNull().joinToString(",")
-                }
+        fun profile(item: V2rayNShareItem, subId: String): ProfileItem? {
+            val type = item.ConfigType ?: return null
+            if (type !in SUPPORTED_V2RAYN_TYPES || !matchesFilter(item)) return null
+            val profile = item.toProfileItem(subId)
+            val children = item.ProtoExtraObj?.ChildItems?.takeIf { it.isNotBlank() } ?: return profile
+            if (profile.configType != EConfigType.POLICYGROUP && profile.configType != EConfigType.PROXYCHAIN) {
+                return profile
             }
+            val childIds = children.split(',').map(String::trim)
+            val members = childIds.map { referencesById[it] ?: return null }
+            if (members.any { !it.canBeHop }) return null
+            val remarks = members.map { it.remarks?.takeIf(String::isNotBlank) ?: return null }
+            when (profile.configType) {
+                EConfigType.POLICYGROUP -> {
+                    profile.policyGroupFilter = remarks.distinct()
+                        .joinToString("|", "^(", ")$") { Regex.escape(it) }
+                }
+                EConfigType.PROXYCHAIN -> {
+                    if (remarks.size < 2 || remarks.distinct().size != remarks.size
+                        || remarks.any { it.contains(',') || it != it.trim() }
+                    ) return null
+                    profile.proxyChainProfiles = remarks.joinToString(",")
+                }
+                else -> Unit
+            }
+            return profile
+        }
+
+        private fun matchesFilter(item: V2rayNShareItem): Boolean {
+            val remarks = item.Remarks.orEmpty()
+            return filter == null || remarks.isBlank() || filter.containsMatchIn(remarks)
         }
     }
 

@@ -183,6 +183,9 @@ class SettingsStore @Inject constructor(
     fun writeAsync(key: String, value: String?, kind: String): Job =
         enqueue(listOf(SettingsEntry(key, value, kind)), optimistic = true)
 
+    internal fun writeAllAsync(entries: List<SettingsEntry>): Job =
+        enqueue(entries.toList(), optimistic = true)
+
     private fun enqueue(entries: List<SettingsEntry>, optimistic: Boolean): Deferred<Unit> {
         val keys = entries.map { it.key }.distinct()
         val job = synchronized(snapshotLock) {

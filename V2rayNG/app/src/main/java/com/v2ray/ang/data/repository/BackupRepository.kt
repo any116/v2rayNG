@@ -273,16 +273,14 @@ open class BackupRepository @Inject constructor(
     // ---- WebDAV transfer ----
 
     open suspend fun uploadBackup(config: WebDavConfig, zip: File): Boolean = runIO(false) {
-        WebDavManager.init(config)
-        WebDavManager.uploadFile(zip, AppConfig.WEBDAV_BACKUP_FILE_NAME)
+        WebDavManager(config).uploadFile(zip, AppConfig.WEBDAV_BACKUP_FILE_NAME)
     }
 
     open suspend fun downloadBackup(config: WebDavConfig): File? = runIO(null) {
         val target = File(prepareWorkDir(), "$DOWNLOAD_PREFIX${unique()}$ZIP_SUFFIX")
         var ok = false
         try {
-            WebDavManager.init(config)
-            ok = WebDavManager.downloadFile(AppConfig.WEBDAV_BACKUP_FILE_NAME, target)
+            ok = WebDavManager(config).downloadFile(AppConfig.WEBDAV_BACKUP_FILE_NAME, target)
         } finally {
             if (!ok) target.delete()
         }

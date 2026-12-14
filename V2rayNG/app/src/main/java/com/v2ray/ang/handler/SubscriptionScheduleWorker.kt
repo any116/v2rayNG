@@ -8,6 +8,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.IoDispatcher
+import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.util.LogUtil
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -24,23 +25,30 @@ class SubscriptionScheduleWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        StorageBootstrap.retry()
-        if (!StorageBootstrap.awaitReadyOrNull()) {
-            LogUtil.w(AppConfig.TAG, "SubscriptionScheduleWorker: storage not ready")
-            return Result.retry()
-        }
-        if (inputData.getBoolean(KEY_REQUIRE_AUTO_START, false)
-            && !Prefs.bool(AppConfig.PREF_IS_BOOTED, false)
-        ) {
-            LogUtil.i(AppConfig.TAG, "SubscriptionScheduleWorker: auto-start scheduling disabled")
-            return Result.success()
-        }
-
         return try {
-            if (withContext(io) { SubscriptionUpdater.sync(applicationContext) }) {
-                Result.success()
-            } else {
-                Result.retry()
+            StorageBootstrap.retry()
+            if (!StorageBootstrap.awaitReadyOrNull()) {
+                LogUtil.w(AppConfig.TAG, "SubscriptionScheduleWorker: storage not ready")
+                return Result.retry()
+            }
+            withContext(io) {
+                PlatformDependencies.settingsStore(applicationContext).refresh()
+                if (inputData.getBoolean(KEY_REQUIRE_AUTO_START, false)
+                    && !Prefs.bool(AppConfig.PREF_IS_BOOTED, false)
+                ) {
+                    return@withContext Result.success()
+                }
+                val targets = inputData.getNullableStringArray(KEY_SUB_IDS)?.filterNotNull()?.distinct()
+                val scheduled = if (targets == null) {
+                    SubscriptionUpdater.sync(applicationContext)
+                } else {
+                    var succeeded = true
+                    for (subId in targets) {
+                        if (!SubscriptionUpdater.reschedule(applicationContext, subId)) succeeded = false
+                    }
+                    succeeded
+                }
+                if (scheduled) Result.success() else Result.retry()
             }
         } catch (e: CancellationException) {
             throw e
@@ -53,5 +61,6 @@ class SubscriptionScheduleWorker @AssistedInject constructor(
     companion object {
         const val UNIQUE_WORK_NAME = "subscription_updater_schedule"
         const val KEY_REQUIRE_AUTO_START = "requireAutoStart"
+        internal const val KEY_SUB_IDS = "rescheduleSubIds"
     }
 }
