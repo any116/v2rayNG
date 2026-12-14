@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.extension.delay
 import com.v2ray.ang.data.repository.UrlSchemeImport
 import com.v2ray.ang.data.repository.UrlSchemeRepository
 import com.v2ray.ang.ui.AppRoute
@@ -13,8 +12,10 @@ import com.v2ray.ang.ui.base.BaseViewModel
 import com.v2ray.ang.util.LogUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class UrlSchemeViewModel @Inject constructor(
@@ -111,7 +112,7 @@ class UrlSchemeViewModel @Inject constructor(
     private fun leave(result: BaseResult, dwellMs: Long) {
         leaveJob?.cancel()
         leaveJob = launch {
-            delay(dwellMs)
+            delay(dwellMs.milliseconds)
             navigate(AppRoute.Main)
             finishWith(result)
         }

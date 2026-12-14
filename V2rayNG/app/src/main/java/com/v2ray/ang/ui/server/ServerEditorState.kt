@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
+import com.v2ray.ang.extension.collection.moveItem
 import com.v2ray.ang.ui.components.restoreTextField
 import com.v2ray.ang.ui.components.saveTextField
 import java.util.UUID
@@ -104,8 +105,7 @@ internal class ServerEditorState private constructor(
     fun moveChainMember(fromId: String, toId: String) {
         val from = members.indexOfFirst { it.id == fromId }
         val to = members.indexOfFirst { it.id == toId }
-        if (from < 0 || to < 0 || from == to) return
-        members.add(to, members.removeAt(from))
+        members.moveItem(from, to)
     }
 
     /** A certificate response is an explicit single-field edit, never an old-form replacement. */

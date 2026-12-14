@@ -9,7 +9,6 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.repository.AppListRepository
 import com.v2ray.ang.di.DefaultDispatcher
 import com.v2ray.ang.dto.AppInfo
-import com.v2ray.ang.extension.delay
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseViewModel
@@ -17,9 +16,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class AppPickerViewModel @Inject constructor(
@@ -94,7 +95,7 @@ class AppPickerViewModel @Inject constructor(
         val apps = allApps ?: return null
         val filter = state.filter
         return launch {
-            if (debounce) delay(SEARCH_DEBOUNCE_MS)
+            if (debounce) delay(SEARCH_DEBOUNCE_MS.milliseconds)
             val rows = withContext(defaultDispatcher) {
                 repo.filter(apps, filter.query, filter.unidentifiedAppName).map { it.toRow() }
             }

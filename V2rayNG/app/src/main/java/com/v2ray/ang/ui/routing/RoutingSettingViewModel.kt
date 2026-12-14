@@ -2,6 +2,7 @@ package com.v2ray.ang.ui.routing
 
 import com.v2ray.ang.data.repository.RoutingRepository
 import com.v2ray.ang.dto.routing.RoutingRuleRow
+import com.v2ray.ang.extension.collection.moveItem
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseViewModel
@@ -123,10 +124,7 @@ class RoutingSettingViewModel @Inject constructor(
     private fun move(fromId: String, toId: String) {
         if (!state.isReady || fromId == toId) return
         val ids = state.rules.map(RoutingRuleRow::id).toMutableList()
-        val from = ids.indexOf(fromId)
-        val to = ids.indexOf(toId)
-        if (from < 0 || to < 0) return
-        ids.add(to, ids.removeAt(from))
+        if (!ids.moveItem(ids.indexOf(fromId), ids.indexOf(toId))) return
         persist(update = {
             val byId = rules.associateBy(RoutingRuleRow::id)
             copy(rules = ids.map(byId::getValue))

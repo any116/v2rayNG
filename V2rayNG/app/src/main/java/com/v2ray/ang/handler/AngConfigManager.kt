@@ -24,7 +24,6 @@ import com.v2ray.ang.dto.subscription.SubChainValidation
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
 import com.v2ray.ang.enums.profile.ConfigImportSource
 import com.v2ray.ang.enums.profile.EConfigType
-import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.fmt.Hysteria2Fmt
@@ -551,7 +550,7 @@ object AngConfigManager {
             }
 
             // Apply filter
-            if (filter != null && config.remarks.isNotNullEmpty()) {
+            if (filter != null && config.remarks.isNotBlank()) {
                 if (!filter.containsMatchIn(config.remarks)) return null
             }
 

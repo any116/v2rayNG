@@ -20,7 +20,7 @@ import com.v2ray.ang.dto.routing.RoutingEditData
 import com.v2ray.ang.dto.routing.RoutingRuleRow
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.routing.RoutingType
-import com.v2ray.ang.extension.normalizeLike
+import com.v2ray.ang.extension.text.normalizeLike
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil

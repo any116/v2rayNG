@@ -2,7 +2,7 @@ package com.v2ray.ang.fmt
 
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.profile.EConfigType
-import com.v2ray.ang.extension.idnHost
+import com.v2ray.ang.extension.network.hostWithoutBrackets
 import com.v2ray.ang.util.Utils
 import okio.ByteString.Companion.encodeUtf8
 import java.net.URI
@@ -18,11 +18,11 @@ object SocksFmt : FmtBase() {
         val config = ProfileItem.create(EConfigType.SOCKS)
 
         val uri = URI(Utils.fixIllegalUrl(str))
-        if (uri.idnHost.isEmpty()) return null
+        if (uri.hostWithoutBrackets.isEmpty()) return null
         if (uri.port <= 0) return null
 
         config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
-        config.server = uri.idnHost
+        config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
 
         val userInfo = uri.userInfo

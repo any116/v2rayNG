@@ -10,8 +10,7 @@ import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.dto.core.V2rayConfig.OutboundBean
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
-import com.v2ray.ang.extension.isNotNullEmpty
-import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
@@ -220,7 +219,7 @@ object CoreOutboundBuilder {
             settings.address = getServerAddress(profileItem)
             settings.port = port
             settings.level = AppConfig.DEFAULT_LEVEL
-            if (profileItem.username.isNotNullEmpty()) {
+            if (!profileItem.username.isNullOrBlank()) {
                 settings.user = profileItem.username.orEmpty()
                 settings.pass = profileItem.password.orEmpty()
             }
@@ -236,7 +235,7 @@ object CoreOutboundBuilder {
             settings.address = getServerAddress(profileItem)
             settings.port = port
             settings.level = AppConfig.DEFAULT_LEVEL
-            if (profileItem.username.isNotNullEmpty()) {
+            if (!profileItem.username.isNullOrBlank()) {
                 settings.user = profileItem.username.orEmpty()
                 settings.pass = profileItem.password.orEmpty()
             }
@@ -268,7 +267,7 @@ object CoreOutboundBuilder {
             wireguard.port = null
             wireguard.peers?.firstOrNull()?.let { peer ->
                 peer.publicKey = profileItem.publicKey.orEmpty()
-                peer.preSharedKey = profileItem.preSharedKey?.nullIfBlank()
+                peer.preSharedKey = profileItem.preSharedKey.nullIfBlank()
                 peer.endpoint = Utils.getIpv6Address(profileItem.server) + ":$port"
             }
             wireguard.mtu = profileItem.mtu
@@ -540,12 +539,12 @@ object CoreOutboundBuilder {
                     auth = profileItem.password.orEmpty(),
                 )
                 val quicParams = OutboundBean.StreamSettingsBean.FinalMaskBean.QuicParamsBean(
-                    brutalUp = profileItem.bandwidthUp?.nullIfBlank(),
-                    brutalDown = profileItem.bandwidthDown?.nullIfBlank(),
+                    brutalUp = profileItem.bandwidthUp.nullIfBlank(),
+                    brutalDown = profileItem.bandwidthDown.nullIfBlank(),
                 )
                 quicParams.congestion = if (quicParams.brutalUp != null || quicParams.brutalDown != null) "brutal" else null
                 val udpMasks = mutableListOf<OutboundBean.StreamSettingsBean.FinalMaskBean.MaskBean>()
-                if (profileItem.portHopping.isNotNullEmpty()) {
+                if (!profileItem.portHopping.isNullOrBlank()) {
                     val rawInterval = profileItem.portHoppingInterval?.trim().nullIfBlank()
                         ?: Prefs.string(AppConfig.PREF_HYSTERIA2_HOP_INTERVAL)?.trim().nullIfBlank()
                     val defaultInterval = AppConfig.HYSTERIA2_HOP_INTERVAL_DEFAULT
@@ -590,7 +589,7 @@ object CoreOutboundBuilder {
                 }
                 val obfs = profileItem.obfs?.trim()?.lowercase()
                 if ((obfs == AppConfig.HYSTERIA2_OBFS_SALAMANDER || obfs == AppConfig.HYSTERIA2_OBFS_GECKO) &&
-                    profileItem.obfsPassword.isNotNullEmpty()
+                    !profileItem.obfsPassword.isNullOrBlank()
                 ) {
                     // Xray implements Gecko as Salamander with a packet padding range.
                     val packetSize = if (obfs == AppConfig.HYSTERIA2_OBFS_GECKO) {
@@ -643,8 +642,8 @@ object CoreOutboundBuilder {
             profileItem.insecure == true && profileItem.pinnedCA256.isNullOrEmpty()
         val sni = if (profileItem.sni.isNullOrEmpty()) {
             when {
-                sniExt.isNotNullEmpty() && Utils.isDomainName(sniExt) -> sniExt
-                profileItem.server.isNotNullEmpty() && Utils.isDomainName(profileItem.server) -> profileItem.server
+                !sniExt.isNullOrBlank() && Utils.isDomainName(sniExt) -> sniExt
+                !profileItem.server.isNullOrBlank() && Utils.isDomainName(profileItem.server) -> profileItem.server
                 else -> sniExt
             }
         } else {
@@ -703,7 +702,7 @@ object CoreOutboundBuilder {
             ) {
                 return true
             }
-            if (streamSettings.sockopt?.dialerProxy.isNotNullEmpty()) {
+            if (!streamSettings.sockopt?.dialerProxy.isNullOrBlank()) {
                 return true
             }
 

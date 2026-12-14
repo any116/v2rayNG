@@ -4,7 +4,6 @@ import com.v2ray.ang.R
 import com.v2ray.ang.data.repository.perappproxy.PerAppProxyPreferences
 import com.v2ray.ang.data.repository.perappproxy.PerAppProxyRepository
 import com.v2ray.ang.dto.AppInfo
-import com.v2ray.ang.extension.delay
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,9 +11,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val SEARCH_DEBOUNCE_MS = 300L
 
@@ -72,7 +73,7 @@ class PerAppProxyViewModel @Inject constructor(
         val apps = allApps ?: return
         if (query == state.appliedQuery) return
         queryJob = launch {
-            if (debounce) delay(SEARCH_DEBOUNCE_MS)
+            if (debounce) delay(SEARCH_DEBOUNCE_MS.milliseconds)
             val rows = withContext(Dispatchers.Default) {
                 repo.filter(apps, query).map { ProxyAppRow(packageName = it.packageName, appName = it.appName) }
             }

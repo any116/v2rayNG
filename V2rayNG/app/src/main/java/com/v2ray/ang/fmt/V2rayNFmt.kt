@@ -6,7 +6,6 @@ import com.v2ray.ang.dto.share.V2rayNShareItem
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.enums.routing.BalancerStrategyType
-import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -26,10 +25,10 @@ object V2rayNFmt : FmtBase() {
         }
 
         fun profile(item: V2rayNShareItem, subId: String): ProfileItem = item.toProfileItem(subId).apply {
-            item.ProtoExtraObj?.ChildItems?.takeIf { it.isNotNullEmpty() }?.let { ids ->
+            item.ProtoExtraObj?.ChildItems?.takeIf { it.isNotBlank() }?.let { ids ->
                 val remarks = ids.splitToSequence(",")
                     .mapNotNull { remarksById[it] }
-                    .filter { it.isNotNullEmpty() }
+                    .filter { it.isNotBlank() }
                     .iterator()
                 if (remarks.hasNext()) {
                     when (configType) {

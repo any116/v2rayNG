@@ -23,7 +23,6 @@ import com.v2ray.ang.dto.connection.ConnectionTestResult
 import com.v2ray.ang.dto.core.CoreConfigContext
 import com.v2ray.ang.dto.core.OutboundTrafficStat
 import com.v2ray.ang.enums.core.BrowserDialerMode
-import com.v2ray.ang.extension.delay
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.MessageHelper
@@ -40,10 +39,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import libv2ray.CoreCallbackHandler
 import libv2ray.CoreController
@@ -51,6 +51,7 @@ import libv2ray.ProcessFinder
 import java.lang.ref.SoftReference
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
 
 object CoreServiceManager {
 
@@ -560,7 +561,7 @@ object CoreServiceManager {
                         try {
                             if (getService() !== serviceControl.getService()) return@launch
                             stopAttachedService()
-                            delay(500L)
+                            delay(500L.milliseconds)
                             LauncherManager.startServiceWhenReady(serviceControl.getService().applicationContext)
                         } finally {
                             pendingResult.finish()

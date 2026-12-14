@@ -5,8 +5,8 @@ import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.dto.share.VmessQRCode
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
-import com.v2ray.ang.extension.idnHost
-import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.extension.network.hostWithoutBrackets
+import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -133,7 +133,7 @@ object VmessFmt : FmtBase() {
         val queryParam = getQueryParam(uri)
 
         config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
-        config.server = uri.idnHost
+        config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
         config.password = uri.userInfo
         config.method = AppConfig.DEFAULT_SECURITY

@@ -18,7 +18,7 @@ import com.v2ray.ang.dto.DropdownOption
 import com.v2ray.ang.dto.profile.ServerEditData
 import com.v2ray.ang.dto.subscription.SubscriptionOption
 import com.v2ray.ang.enums.profile.EConfigType
-import com.v2ray.ang.extension.normalizeLike
+import com.v2ray.ang.extension.text.normalizeLike
 import com.v2ray.ang.fmt.CustomFmt
 import com.v2ray.ang.fmt.CustomOutboundFmt
 import com.v2ray.ang.handler.AngConfigManager

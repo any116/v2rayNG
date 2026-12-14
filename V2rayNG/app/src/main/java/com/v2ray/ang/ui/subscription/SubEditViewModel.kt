@@ -7,7 +7,6 @@ import androidx.paging.cachedIn
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.data.entities.SubscriptionItem
-import com.v2ray.ang.extension.toLongEx
 import com.v2ray.ang.data.repository.SubRepository
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseEditViewModel
@@ -96,7 +95,7 @@ class SubEditViewModel @Inject constructor(
             }
 
             if (form.autoUpdate &&
-                form.updateInterval.toLongEx() < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
+                form.updateIntervalMinutes < AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES
             ) {
                 put(SubField.UPDATE_INTERVAL, R.string.toast_invalid_update_interval)
             }

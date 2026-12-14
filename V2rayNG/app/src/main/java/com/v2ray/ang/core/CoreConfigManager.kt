@@ -17,7 +17,6 @@ import com.v2ray.ang.enums.core.CoreResolvedType
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.enums.routing.BalancerStrategyType
-import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
@@ -831,8 +830,8 @@ object CoreConfigManager {
         hosts[AppConfig.DNS_YANDEX_DOMAIN] = AppConfig.DNS_YANDEX_ADDRESSES
 
         val userHosts = Prefs.string(AppConfig.PREF_DNS_HOSTS)
-        if (userHosts.isNotNullEmpty()) {
-            val userHostsMap = userHosts?.split(",").orEmpty()
+        if (!userHosts.isNullOrBlank()) {
+            val userHostsMap = userHosts.split(",")
                 .filter { it.isNotBlank() && it.contains(":") }
                 .associate {
                     // Use limit = 2 to split only at the first colon.

@@ -22,7 +22,7 @@ import com.v2ray.ang.dto.subscription.SubEditData
 import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
 import com.v2ray.ang.enums.profile.EConfigType
-import com.v2ray.ang.extension.normalizeLike
+import com.v2ray.ang.extension.text.normalizeLike
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SubscriptionUpdater

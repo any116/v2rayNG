@@ -34,9 +34,9 @@ import com.v2ray.ang.dto.profile.ServerScrollPositions
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
 import com.v2ray.ang.enums.profile.ConfigImportSource
 import com.v2ray.ang.enums.profile.EConfigType
-import com.v2ray.ang.extension.normalizeLike
-import com.v2ray.ang.extension.nullIfBlank
-import com.v2ray.ang.extension.serializable
+import com.v2ray.ang.extension.platform.serializable
+import com.v2ray.ang.extension.text.normalizeLike
+import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
@@ -220,7 +220,7 @@ open class MainRepository @Inject constructor(
             if (fields.size() != 3) return@forEach
             val index = (fields[0] as? JsonPrimitive)?.asString?.toIntOrNull() ?: return@forEach
             val offset = (fields[1] as? JsonPrimitive)?.asString?.toIntOrNull() ?: return@forEach
-            val guid = (fields[2] as? JsonPrimitive)?.asString?.nullIfBlank()
+            val guid = (fields[2] as? JsonPrimitive)?.asString.nullIfBlank()
             if (index >= 0 && offset >= 0) put(groupId, ServerScrollPosition(index, offset, guid))
         }
     }

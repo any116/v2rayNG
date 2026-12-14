@@ -4,7 +4,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
-import com.v2ray.ang.extension.idnHost
+import com.v2ray.ang.extension.network.hostWithoutBrackets
 import com.v2ray.ang.util.Utils
 import java.net.URI
 
@@ -20,7 +20,7 @@ object TrojanFmt : FmtBase() {
 
         val uri = URI(Utils.fixIllegalUrl(str))
         config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
-        config.server = uri.idnHost
+        config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
         config.password = uri.userInfo
 

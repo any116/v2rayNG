@@ -3,13 +3,13 @@ package com.v2ray.ang.service
 import android.content.Context
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.contracts.IDialerService
-import com.v2ray.ang.extension.delay
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.RootCertificateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.Call
@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
 
 // This class is responsible for forwarding xray's HTTP/WS requests through okhttp,
 // so that its TLS and traffic characteristics are okhttp instead of golang/utls.
@@ -149,7 +150,7 @@ class DialerNativeService : IDialerService {
             maintainControlSocketPool()
             while (isActive && running.get()) {
                 maintainControlSocketPool()
-                delay(CONTROL_LOOP_DELAY_MS)
+                delay(CONTROL_LOOP_DELAY_MS.milliseconds)
             }
         }
     }
@@ -606,7 +607,7 @@ class DialerNativeService : IDialerService {
             val done = AtomicBoolean(false)
 
             timeoutJob = scope.launch {
-                delay(UNARY_BODY_WAIT_TIMEOUT_MS)
+                delay(UNARY_BODY_WAIT_TIMEOUT_MS.milliseconds)
                 if (done.compareAndSet(false, true)) {
                     binaryHandler = null
                     textHandler = null

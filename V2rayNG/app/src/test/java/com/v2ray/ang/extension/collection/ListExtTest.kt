@@ -1,4 +1,4 @@
-package com.v2ray.ang.extension
+package com.v2ray.ang.extension.collection
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

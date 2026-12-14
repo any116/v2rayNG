@@ -6,7 +6,7 @@ import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.dto.network.UrlContentRequest
 import com.v2ray.ang.dto.update.GitHubRelease
 import com.v2ray.ang.dto.update.UpdateInfo
-import com.v2ray.ang.extension.concatUrl
+import com.v2ray.ang.extension.network.concatUrl
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil

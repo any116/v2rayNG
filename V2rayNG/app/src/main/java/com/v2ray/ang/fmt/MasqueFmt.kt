@@ -4,8 +4,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
-import com.v2ray.ang.extension.idnHost
-import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.extension.network.hostWithoutBrackets
+import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.util.Utils
 import java.net.URI
 
@@ -20,7 +20,7 @@ object MasqueFmt : FmtBase() {
         val warp = query["warp"] == "1" || query["warp"]?.equals("true", ignoreCase = true) == true
 
         config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
-        config.server = uri.idnHost
+        config.server = uri.hostWithoutBrackets
         config.serverPort = (uri.port.takeIf { it > 0 } ?: AppConfig.DEFAULT_PORT).toString()
         config.username = if (warp) null else if (separator >= 0) userInfo.substring(0, separator) else userInfo
         config.password = if (warp) null else if (separator >= 0) userInfo.substring(separator + 1) else ""
@@ -43,15 +43,15 @@ object MasqueFmt : FmtBase() {
             put("security", AppConfig.TLS)
             remove("insecure")
             remove("allowInsecure")
-            config.host?.nullIfBlank()?.let { put("host", it) }
-            config.path?.nullIfBlank()?.let { put("path", it) }
-            config.masqueHeaders?.nullIfBlank()?.let { put("headers", it) }
-            config.remoteDNS?.nullIfBlank()?.let { put("remoteDNS", it) }
+            config.host.nullIfBlank()?.let { put("host", it) }
+            config.path.nullIfBlank()?.let { put("path", it) }
+            config.masqueHeaders.nullIfBlank()?.let { put("headers", it) }
+            config.remoteDNS.nullIfBlank()?.let { put("remoteDNS", it) }
             if (config.masqueWarp) {
                 put("warp", "1")
-                config.masqueWarpPrivateKey?.nullIfBlank()?.let { put("warpPrivateKey", it) }
-                config.masqueWarpPublicKey?.nullIfBlank()?.let { put("warpPublicKey", it) }
-                config.masqueWarpAddress?.nullIfBlank()?.let { put("warpAddress", it) }
+                config.masqueWarpPrivateKey.nullIfBlank()?.let { put("warpPrivateKey", it) }
+                config.masqueWarpPublicKey.nullIfBlank()?.let { put("warpPublicKey", it) }
+                config.masqueWarpAddress.nullIfBlank()?.let { put("warpAddress", it) }
             }
         }
         val userInfo = when {

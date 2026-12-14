@@ -9,7 +9,7 @@ import com.v2ray.ang.data.dao.ServerRowProjection
 import com.v2ray.ang.data.entities.ProfileRaw
 import com.v2ray.ang.data.entities.ServerAffiliationInfo
 import com.v2ray.ang.enums.profile.EConfigType
-import com.v2ray.ang.extension.normalizeLike
+import com.v2ray.ang.extension.text.normalizeLike
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals

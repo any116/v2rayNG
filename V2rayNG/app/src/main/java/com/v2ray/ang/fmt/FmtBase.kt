@@ -4,7 +4,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
-import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.Utils
 import java.net.URI
@@ -117,18 +117,18 @@ open class FmtBase {
     fun getQueryDic(config: ProfileItem): HashMap<String, String> {
         val dicQuery = HashMap<String, String>()
         dicQuery["security"] = config.security?.ifEmpty { "none" }.orEmpty()
-        config.sni?.nullIfBlank()?.let { dicQuery["sni"] = it }
-        config.alpn?.nullIfBlank()?.let { dicQuery["alpn"] = it }
-        config.echConfigList?.nullIfBlank()?.let { dicQuery["ech"] = it }
-        config.verifyPeerCertByName?.nullIfBlank()?.let { dicQuery["vcn"] = it }
-        config.pinnedCA256?.nullIfBlank()?.let { dicQuery["pcs"] = it }
-        config.fingerPrint?.nullIfBlank()?.let { dicQuery["fp"] = it }
-        config.publicKey?.nullIfBlank()?.let { dicQuery["pbk"] = it }
-        config.shortId?.nullIfBlank()?.let { dicQuery["sid"] = it }
-        config.spiderX?.nullIfBlank()?.let { dicQuery["spx"] = it }
-        config.mldsa65Verify?.nullIfBlank()?.let { dicQuery["pqv"] = it }
-        config.flow?.nullIfBlank()?.let { dicQuery["flow"] = it }
-        config.finalMask?.nullIfBlank()?.let { dicQuery["fm"] = it }
+        config.sni.nullIfBlank()?.let { dicQuery["sni"] = it }
+        config.alpn.nullIfBlank()?.let { dicQuery["alpn"] = it }
+        config.echConfigList.nullIfBlank()?.let { dicQuery["ech"] = it }
+        config.verifyPeerCertByName.nullIfBlank()?.let { dicQuery["vcn"] = it }
+        config.pinnedCA256.nullIfBlank()?.let { dicQuery["pcs"] = it }
+        config.fingerPrint.nullIfBlank()?.let { dicQuery["fp"] = it }
+        config.publicKey.nullIfBlank()?.let { dicQuery["pbk"] = it }
+        config.shortId.nullIfBlank()?.let { dicQuery["sid"] = it }
+        config.spiderX.nullIfBlank()?.let { dicQuery["spx"] = it }
+        config.mldsa65Verify.nullIfBlank()?.let { dicQuery["pqv"] = it }
+        config.flow.nullIfBlank()?.let { dicQuery["flow"] = it }
+        config.finalMask.nullIfBlank()?.let { dicQuery["fm"] = it }
         config.kcpMtu?.let { dicQuery["mtu"] = it.toString() }
         config.kcpTti?.let { dicQuery["tti"] = it.toString() }
         // Add two keys for compatibility: "insecure" and "allowInsecure"
@@ -144,46 +144,46 @@ open class FmtBase {
         when (networkType) {
             NetworkType.TCP -> {
                 dicQuery["headerType"] = config.headerType?.ifEmpty { "none" }.orEmpty()
-                config.host?.nullIfBlank()?.let { dicQuery["host"] = it }
+                config.host.nullIfBlank()?.let { dicQuery["host"] = it }
             }
 
             NetworkType.KCP -> {
                 dicQuery["headerType"] = config.headerType?.ifEmpty { "none" }.orEmpty()
-                config.seed?.nullIfBlank()?.let { dicQuery["seed"] = it }
+                config.seed.nullIfBlank()?.let { dicQuery["seed"] = it }
             }
 
             NetworkType.WS, NetworkType.HTTP_UPGRADE -> {
-                config.host?.nullIfBlank()?.let { dicQuery["host"] = it }
-                config.path?.nullIfBlank()?.let { dicQuery["path"] = it }
+                config.host.nullIfBlank()?.let { dicQuery["host"] = it }
+                config.path.nullIfBlank()?.let { dicQuery["path"] = it }
             }
 
             NetworkType.XHTTP -> {
-                config.host?.nullIfBlank()?.let { dicQuery["host"] = it }
-                config.path?.nullIfBlank()?.let { dicQuery["path"] = it }
-                config.xhttpMode?.nullIfBlank()?.let { dicQuery["mode"] = it }
-                config.xhttpExtra?.nullIfBlank()?.let { dicQuery["extra"] = it }
+                config.host.nullIfBlank()?.let { dicQuery["host"] = it }
+                config.path.nullIfBlank()?.let { dicQuery["path"] = it }
+                config.xhttpMode.nullIfBlank()?.let { dicQuery["mode"] = it }
+                config.xhttpExtra.nullIfBlank()?.let { dicQuery["extra"] = it }
             }
 
             NetworkType.HTTP, NetworkType.H2 -> {
                 dicQuery["type"] = "http"
-                config.host?.nullIfBlank()?.let { dicQuery["host"] = it }
-                config.path?.nullIfBlank()?.let { dicQuery["path"] = it }
+                config.host.nullIfBlank()?.let { dicQuery["host"] = it }
+                config.path.nullIfBlank()?.let { dicQuery["path"] = it }
             }
 
             NetworkType.GRPC -> {
-                config.mode?.nullIfBlank()?.let { dicQuery["mode"] = it }
-                config.authority?.nullIfBlank()?.let { dicQuery["authority"] = it }
-                config.serviceName?.nullIfBlank()?.let { dicQuery["serviceName"] = it }
+                config.mode.nullIfBlank()?.let { dicQuery["mode"] = it }
+                config.authority.nullIfBlank()?.let { dicQuery["authority"] = it }
+                config.serviceName.nullIfBlank()?.let { dicQuery["serviceName"] = it }
             }
 
             NetworkType.XDRIVE -> {
-                config.remoteFolder?.nullIfBlank()?.let { dicQuery["remoteFolder"] = it }
-                config.service?.nullIfBlank()?.let { dicQuery["service"] = it }
-                config.secrets?.nullIfBlank()?.let { dicQuery["secrets"] = it }
-                config.template?.nullIfBlank()?.let { dicQuery["template"] = it }
-                config.xdriveExtra?.nullIfBlank()?.let { dicQuery["extra"] = it }
+                config.remoteFolder.nullIfBlank()?.let { dicQuery["remoteFolder"] = it }
+                config.service.nullIfBlank()?.let { dicQuery["service"] = it }
+                config.secrets.nullIfBlank()?.let { dicQuery["secrets"] = it }
+                config.template.nullIfBlank()?.let { dicQuery["template"] = it }
+                config.xdriveExtra.nullIfBlank()?.let { dicQuery["extra"] = it }
                 if (config.service == AppConfig.XDRIVE_SERVICE_S3) {
-                    config.s3?.nullIfBlank()?.let { dicQuery["s3"] = it }
+                    config.s3.nullIfBlank()?.let { dicQuery["s3"] = it }
                 }
             }
 

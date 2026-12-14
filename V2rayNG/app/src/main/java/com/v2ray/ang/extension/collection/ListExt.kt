@@ -1,4 +1,4 @@
-package com.v2ray.ang.extension
+package com.v2ray.ang.extension.collection
 
 /**
  * Moves an item to another index while preserving the relative order of the remaining items.

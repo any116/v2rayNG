@@ -9,7 +9,6 @@ import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.data.dao.ProfileDao
 import com.v2ray.ang.dto.connection.RealPingEvent
 import com.v2ray.ang.enums.profile.EConfigType
-import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.util.LogUtil
@@ -233,7 +232,7 @@ class RealPingWorkerService(
             && config.configType != EConfigType.WIREGUARD
             && config.configType != EConfigType.MASQUE
             && config.alpn?.startsWith("h3") != true
-            && config.server.isNotNullEmpty()
+            && !config.server.isNullOrBlank()
             && config.serverPort?.toIntOrNull() != null
         ) {
             val url = config.server.orEmpty()
@@ -264,7 +263,7 @@ class RealPingWorkerService(
             && config.configType != EConfigType.WIREGUARD
             && config.configType != EConfigType.MASQUE
             && config.alpn?.split(',')?.all { it.trim().startsWith("h3") } != true
-            && config.server.isNotNullEmpty()
+            && !config.server.isNullOrBlank()
             && config.serverPort?.toIntOrNull() != null
         ) {
             return runInterruptible(Dispatchers.IO) {

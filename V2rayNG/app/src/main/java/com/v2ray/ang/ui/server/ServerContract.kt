@@ -19,7 +19,7 @@ import com.v2ray.ang.dto.subscription.SubscriptionOption
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.enums.routing.BalancerStrategyType
-import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseUiState
@@ -255,7 +255,7 @@ data class ServerForm(
                 localAddress = profile.localAddress ?: WIREGUARD_LOCAL_ADDRESS_V4,
                 mtu = profile.mtu?.toString() ?: WIREGUARD_LOCAL_MTU,
                 remoteDNS = profile.remoteDNS.orEmpty(),
-                obfs = profile.obfs?.trim()?.lowercase()?.nullIfBlank() ?: HYSTERIA2_OBFS_NONE,
+                obfs = profile.obfs?.trim()?.lowercase().nullIfBlank() ?: HYSTERIA2_OBFS_NONE,
                 obfsPassword = profile.obfsPassword.orEmpty(),
                 minPacketSize = (profile.minPacketSize ?: HYSTERIA2_GECKO_MIN_PACKET_SIZE).toString(),
                 maxPacketSize = (profile.maxPacketSize ?: HYSTERIA2_GECKO_MAX_PACKET_SIZE).toString(),

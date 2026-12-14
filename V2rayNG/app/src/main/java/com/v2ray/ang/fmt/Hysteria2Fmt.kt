@@ -4,8 +4,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
-import com.v2ray.ang.extension.idnHost
-import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.extension.network.hostWithoutBrackets
+import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.util.Utils
 import java.net.URI
 
@@ -21,7 +21,7 @@ object Hysteria2Fmt : FmtBase() {
 
         val uri = URI(Utils.fixIllegalUrl(str))
         config.remarks = Utils.decodeURIComponent(uri.fragment.orEmpty()).ifEmpty { "none" }
-        config.server = uri.idnHost
+        config.server = uri.hostWithoutBrackets
         config.serverPort = uri.port.toString()
         config.password = uri.userInfo
         config.security = AppConfig.TLS
@@ -32,7 +32,7 @@ object Hysteria2Fmt : FmtBase() {
             getItemFormQuery(config, queryParam)
 
             config.security = queryParam["security"] ?: AppConfig.TLS
-            config.obfs = queryParam["obfs"]?.trim()?.lowercase()?.nullIfBlank()
+            config.obfs = queryParam["obfs"]?.trim()?.lowercase().nullIfBlank()
                 ?.takeUnless { it == AppConfig.HYSTERIA2_OBFS_NONE }
             config.obfsPassword = queryParam["obfs-password"]
             config.minPacketSize = queryParam["minPacketSize"]?.toIntOrNull()
@@ -60,11 +60,11 @@ object Hysteria2Fmt : FmtBase() {
         val dicQuery = HashMap<String, String>()
 
         config.security?.let { dicQuery["security"] = it }
-        config.sni?.nullIfBlank()?.let { dicQuery["sni"] = it }
-        config.alpn?.nullIfBlank()?.let { dicQuery["alpn"] = it }
+        config.sni.nullIfBlank()?.let { dicQuery["sni"] = it }
+        config.alpn.nullIfBlank()?.let { dicQuery["alpn"] = it }
         dicQuery["insecure"] = if (config.insecure == true) "1" else "0"
 
-        val obfs = config.obfs?.trim()?.lowercase()?.nullIfBlank()
+        val obfs = config.obfs?.trim()?.lowercase().nullIfBlank()
             ?.takeUnless { it == AppConfig.HYSTERIA2_OBFS_NONE }
         if (obfs != null) {
             dicQuery["obfs"] = obfs

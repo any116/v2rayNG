@@ -9,7 +9,6 @@ import com.v2ray.ang.data.repository.logcat.LogcatCopyResult
 import com.v2ray.ang.data.repository.logcat.LogcatRepository
 import com.v2ray.ang.di.DefaultDispatcher
 import com.v2ray.ang.dto.LogcatRecord
-import com.v2ray.ang.extension.delay
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,6 +16,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.debounce
@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 @HiltViewModel
 class LogcatViewModel @Inject constructor(
@@ -84,7 +85,7 @@ class LogcatViewModel @Inject constructor(
                 currentCoroutineContext().ensureActive()
                 expireSnapshot()
                 refresh(userInitiated = false)
-                delay(REFRESH_INTERVAL_MS)
+                delay(REFRESH_INTERVAL_MS.milliseconds)
             }
         }
     }

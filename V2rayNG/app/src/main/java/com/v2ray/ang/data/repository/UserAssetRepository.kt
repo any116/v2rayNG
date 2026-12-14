@@ -11,8 +11,8 @@ import com.v2ray.ang.data.entities.AssetUrlItem
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.network.UrlContentRequest
-import com.v2ray.ang.extension.concatUrl
-import com.v2ray.ang.extension.toTrafficString
+import com.v2ray.ang.extension.network.concatUrl
+import com.v2ray.ang.extension.text.toTrafficString
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil

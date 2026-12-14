@@ -34,7 +34,6 @@ import androidx.lifecycle.lifecycleScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
-import com.v2ray.ang.extension.delay
 import com.v2ray.ang.enums.platform.PermissionType
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.AppNavHost
@@ -43,8 +42,10 @@ import com.v2ray.ang.ui.base.BaseHelperActivity
 import com.v2ray.ang.util.LogUtil
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 @AndroidEntryPoint
 class MainActivity : BaseHelperActivity() {
@@ -200,7 +201,7 @@ class MainActivity : BaseHelperActivity() {
         is MainEvent.RestartService -> {
             if (event.stopFirst) LauncherManager.stopService(this)
             lifecycleScope.launch {
-                delay(500)
+                delay(500.milliseconds)
                 startCore(event.requireVpnPermission, event.requireLocalNetwork)
             }
             true

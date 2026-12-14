@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.platform.PermissionType
-import com.v2ray.ang.extension.toast
+import com.v2ray.ang.extension.platform.toast
 
 /**
  * Helper for requesting permissions.

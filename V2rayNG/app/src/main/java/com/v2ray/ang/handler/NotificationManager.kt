@@ -18,19 +18,20 @@ import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.PlatformDependencies
-import com.v2ray.ang.extension.delay
-import com.v2ray.ang.extension.toSpeedString
+import com.v2ray.ang.extension.text.toSpeedString
 import com.v2ray.ang.ui.main.MainActivity
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlin.math.min
+import kotlin.time.Duration.Companion.milliseconds
 
 object NotificationManager {
     private const val NOTIFICATION_ID = 1
@@ -61,7 +62,7 @@ object NotificationManager {
             var lastZeroSpeed = false
             try {
                 while (isActive) {
-                    delay(QUERY_INTERVAL_MS)
+                    delay(QUERY_INTERVAL_MS.milliseconds)
                     coroutineContext.ensureActive()
                     val queryTime = SystemClock.elapsedRealtime()
                     val elapsed = queryTime - lastQueryTime

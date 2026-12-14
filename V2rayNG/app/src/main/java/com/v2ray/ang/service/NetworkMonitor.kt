@@ -5,7 +5,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.extension.delay
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -13,7 +12,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Watches the network that carries the tunnel and reports topology changes.
@@ -136,7 +137,7 @@ class NetworkMonitor(
             handoverJob?.cancel()
             handoverJob = monitorScope.launch {
                 try {
-                    delay(HANDOVER_DEBOUNCE_MS)
+                    delay(HANDOVER_DEBOUNCE_MS.milliseconds)
                     onHandover()
                 } catch (e: CancellationException) {
                     throw e

@@ -5,6 +5,7 @@ import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.data.repository.SubRepository
 import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
+import com.v2ray.ang.extension.collection.moveItem
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseText
@@ -126,9 +127,7 @@ class SubSettingViewModel @Inject constructor(
         val list = subscriptions.toMutableList()
         val from = list.indexOfFirst { it.guid == fromId }
         val to = list.indexOfFirst { it.guid == toId }
-        if (from < 0 || to < 0 || from == to) return
-
-        list.add(to, list.removeAt(from))
+        if (!list.moveItem(from, to)) return
         subscriptions = list
         val rows = list.toSubRows()
         setState { copy(subscriptions = rows) }

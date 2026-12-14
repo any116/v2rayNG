@@ -5,7 +5,6 @@ import androidx.compose.runtime.Stable
 import androidx.paging.PagingData
 import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.dto.DropdownOption
-import com.v2ray.ang.extension.toLongEx
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseUiState
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +23,9 @@ data class SubEditForm(
     val allowInsecureUrl: Boolean = false,
     val prevProfile: String = "",
     val nextProfile: String = ""
-)
+) {
+    val updateIntervalMinutes: Long get() = updateInterval.toLongOrNull() ?: 0L
+}
 
 enum class SubField {
     REMARKS,
@@ -108,7 +109,7 @@ fun SubscriptionItem.applySubEditForm(form: SubEditForm): SubscriptionItem = cop
     filter = form.filter
     enabled = form.enabled
     autoUpdate = form.autoUpdate
-    updateInterval = form.updateInterval.toLongEx()
+    updateInterval = form.updateIntervalMinutes
     allowInsecureUrl = form.allowInsecureUrl
     prevProfile = form.prevProfile
     nextProfile = form.nextProfile

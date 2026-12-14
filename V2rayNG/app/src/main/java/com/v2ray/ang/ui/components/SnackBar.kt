@@ -32,15 +32,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.v2ray.ang.extension.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class ToastType { NORMAL, SUCCESS, ERROR, INFO }
 
@@ -108,7 +109,7 @@ class AppSnackbarController internal constructor(val hostState: SnackbarHostStat
                     } else {
                         val elapsed = now - currentStartTime
                         if (elapsed < MinNonErrorDisplayDuration) {
-                            delay(MinNonErrorDisplayDuration - elapsed)
+                            delay((MinNonErrorDisplayDuration - elapsed).milliseconds)
                         }
                         job.cancel()
                         hostState.currentSnackbarData?.dismiss()
