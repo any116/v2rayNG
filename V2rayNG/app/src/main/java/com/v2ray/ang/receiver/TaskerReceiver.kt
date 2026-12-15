@@ -9,9 +9,11 @@ import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class TaskerReceiver : BroadcastReceiver() {
 
@@ -31,20 +33,24 @@ class TaskerReceiver : BroadcastReceiver() {
 
             if (switch == null || TextUtils.isEmpty(guid)) return
             if (!switch) {
-                LauncherManager.stopService(context)
+                LauncherManager.stopServiceFromShortcut()
                 return
             }
 
             // The :daemon process may be cold (Tasker wakes it from nowhere), so this must
             // not pick the run mode from an empty snapshot. goAsync keeps the process alive
-            // while startServiceWhenReady waits for the storage bootstrap.
+            // while the generation-aware wait lets a later stop supersede this request.
+            val generation = LauncherManager.shortcutStartGeneration()
             val pendingResult = goAsync()
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
-                    val started = if (guid == AppConfig.TASKER_DEFAULT_GUID) {
-                        LauncherManager.startServiceWhenReady(context)
-                    } else {
-                        LauncherManager.startServiceWhenReady(context, guid)
+                    if (LauncherManager.awaitShortcutStorage(generation) != true) return@launch
+                    val started = withContext(Dispatchers.Main.immediate) {
+                        LauncherManager.startServiceFromShortcut(
+                            context = context,
+                            generation = generation,
+                            guid = guid.takeUnless { it == AppConfig.TASKER_DEFAULT_GUID }
+                        )
                     }
                     if (!started) {
                         LogUtil.w(AppConfig.TAG, "Tasker: service start skipped; storage not ready or start refused")

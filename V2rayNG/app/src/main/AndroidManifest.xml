@@ -173,7 +173,7 @@
 
         <receiver
             android:name=".receiver.WidgetProvider"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/app_widget_name"
             android:process=":bg">
             <meta-data

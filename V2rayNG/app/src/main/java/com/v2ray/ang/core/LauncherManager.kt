@@ -113,10 +113,11 @@ object LauncherManager {
         }
     }
 
+    /** Tasker shares the shortcut generation so stops also invalidate already queued service intents. */
     @MainThread
-    internal fun startServiceFromShortcut(context: Context, generation: Long): Boolean {
+    internal fun startServiceFromShortcut(context: Context, generation: Long, guid: String? = null): Boolean {
         if (!isShortcutStartCurrent(generation)) return false
-        return startContextService(context, guid = null, shortcutGeneration = generation)
+        return startContextService(context, guid = guid, shortcutGeneration = generation)
     }
 
     internal fun isObsoleteShortcutStart(intent: Intent?): Boolean =

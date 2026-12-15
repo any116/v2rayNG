@@ -18,6 +18,7 @@ import com.v2ray.ang.ui.widget.SwitchWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -43,7 +44,9 @@ class WidgetProvider : GlanceAppWidgetReceiver() {
             AppConfig.BROADCAST_ACTION_ACTIVITY -> {
                 val key = intent.getIntExtra("key", 0)
                 if (WidgetStateManager.fromServiceMessage(key) == null) return
-                handleAsync(context) { WidgetStateManager.publishFromService(key) }
+                stateMessageJob = handleAsync(context, predecessor = stateMessageJob) {
+                    WidgetStateManager.publishFromService(key)
+                }
             }
 
             else -> super.onReceive(context, intent)
@@ -100,11 +103,12 @@ class WidgetProvider : GlanceAppWidgetReceiver() {
         return runCatching { VpnService.prepare(context) != null }.getOrDefault(false)
     }
 
-    private fun handleAsync(context: Context, block: suspend () -> Unit) {
+    private fun handleAsync(context: Context, predecessor: Job? = null, block: suspend () -> Unit): Job {
         // goAsync() hands out the single PendingResult, so super.onReceive must not run as well.
         val pendingResult = goAsync()
-        scope.launch {
+        return scope.launch {
             try {
+                predecessor?.join()
                 StorageBootstrap.retry()
                 if (!StorageBootstrap.awaitReadyOrNull()) {
                     LogUtil.w(AppConfig.TAG, "Widget: storage not ready; broadcast skipped")
@@ -123,6 +127,8 @@ class WidgetProvider : GlanceAppWidgetReceiver() {
     }
 
     private companion object {
+        // onReceive owns this chain across receiver instances; worker lock acquisition is not FIFO delivery.
+        private var stateMessageJob: Job? = null
         private val toggleMutex = Mutex()
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
