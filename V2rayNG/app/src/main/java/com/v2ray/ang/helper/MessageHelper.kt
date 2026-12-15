@@ -5,12 +5,20 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.os.Build
+import android.os.Bundle
+import android.os.IBinder
+import android.os.Message
+import android.os.Messenger
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.connection.TestServiceMessage
 import com.v2ray.ang.service.CoreTestService
 import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 import java.io.Serializable
 
 object MessageHelper {
@@ -74,7 +82,7 @@ object MessageHelper {
      * @param ctx The context.
      * @param message The test service message containing key, subscriptionId, and serverGuids.
      */
-    fun sendMsg2TestService(ctx: Context, message: TestServiceMessage) {
+    suspend fun sendMsg2TestService(ctx: Context, message: TestServiceMessage) {
         try {
             val intent = Intent().apply {
                 component = ComponentName(ctx, CoreTestService::class.java)
@@ -89,13 +97,53 @@ object MessageHelper {
                     }
                 }
 
-                // Do not wake up service just to cancel; stop only if it is already running.
-                AppConfig.MSG_MEASURE_CONFIG_CANCEL -> ctx.stopService(intent)
+                AppConfig.MSG_MEASURE_CONFIG_CANCEL -> sendTestServiceCancel(ctx, intent, message.requestId)
 
                 else -> ctx.startService(intent)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to send message to test service", e)
+            throw e
+        }
+    }
+
+    private suspend fun sendTestServiceCancel(ctx: Context, intent: Intent, requestId: String) {
+        withTimeout(AppConfig.TEST_SERVICE_BIND_TIMEOUT_MS) {
+            val context = ctx.applicationContext
+            val binder = CompletableDeferred<IBinder?>()
+            val connection = object : ServiceConnection {
+                override fun onServiceConnected(name: ComponentName, service: IBinder) {
+                    binder.complete(service)
+                }
+
+                override fun onServiceDisconnected(name: ComponentName) {
+                    binder.complete(null)
+                }
+
+                override fun onBindingDied(name: ComponentName) {
+                    binder.complete(null)
+                }
+
+                override fun onNullBinding(name: ComponentName) {
+                    binder.complete(null)
+                }
+            }
+            val bound = context.bindService(intent, connection, 0)
+            try {
+                if (!bound) return@withTimeout
+                val service = binder.await() ?: return@withTimeout
+                val command = Message.obtain(null, AppConfig.MSG_MEASURE_CONFIG_CANCEL).apply {
+                    data = Bundle().apply { putString("content", requestId) }
+                }
+                Messenger(service).send(command)
+            } finally {
+                if (bound) {
+                    runCatching { context.unbindService(connection) }
+                        .onFailure { LogUtil.e(AppConfig.TAG, "Failed to unbind test service", it) }
+                }
+            }
         }
     }
 

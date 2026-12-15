@@ -432,7 +432,7 @@ open class MainRepository @Inject constructor(
     /** An empty [requestId] cancels every batch request the service still owns. */
     open suspend fun cancelBatchTest(requestId: String) = withIO { sendCancelBatchTest(requestId) }
 
-    private fun sendCancelBatchTest(requestId: String) =
+    private suspend fun sendCancelBatchTest(requestId: String) =
         MessageHelper.sendMsg2TestService(
             app,
             TestServiceMessage(key = AppConfig.MSG_MEASURE_CONFIG_CANCEL, requestId = requestId)

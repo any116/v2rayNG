@@ -59,6 +59,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
     private val notificationKey = params.id.toString()
+    private val notificationOwner = Any()
     private val notificationId = lazy { NotificationHelper.allocateNotificationId(notificationKey) }
     private val initialForegroundInfo by lazy { createForegroundInfo() }
     private var updateStarted = false
@@ -96,6 +97,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
                         channelType = NotificationChannelType.SUBSCRIPTION_UPDATE,
                         context = applicationContext,
                         notificationId = notificationId.value,
+                        owner = notificationOwner
                     )
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "SubscriptionUpdateWorker: notification cleanup failed", e)
@@ -323,6 +325,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
             WorkManager.getInstance(applicationContext).createCancelPendingIntent(id),
         ),
         notificationId = notificationId.value,
+        owner = notificationOwner
     )
 
     private fun showNotification(titleResId: Int, content: String) {
@@ -332,6 +335,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
             title = applicationContext.getString(titleResId),
             content = content,
             notificationId = notificationId.value,
+            owner = notificationOwner
         )
     }
 

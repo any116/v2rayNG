@@ -23,7 +23,9 @@ object NotificationHelper {
 
     // Cached instances for performance
     private var cachedNotificationManager: NotificationManager? = null
-    private val builderCache = mutableMapOf<Int, NotificationCompat.Builder>()
+    private data class NotificationEntry(val owner: Any, val builder: NotificationCompat.Builder)
+
+    private val builderCache = mutableMapOf<Int, NotificationEntry>()
     private val dynamicNotificationIds = mutableMapOf<String, Int>()
     private val builderLock = Any()
 
@@ -69,11 +71,14 @@ object NotificationHelper {
         title: String,
         content: String,
         notificationId: Int = channelType.notificationId,
+        owner: Any = context
     ) {
-        ensureChannelCreated(channelType, context)
-        val notificationManager = getNotificationManager(context)
-        val builder = buildNotificationBuilder(channelType, context, title, content)
-        notificationManager.notify(notificationId, builder.build())
+        synchronized(builderLock) {
+            ensureChannelCreated(channelType, context)
+            val builder = buildNotificationBuilder(channelType, context, title, content)
+            getNotificationManager(context).notify(notificationId, builder.build())
+            builderCache[notificationId] = NotificationEntry(owner, builder)
+        }
     }
 
     /**
@@ -91,18 +96,15 @@ object NotificationHelper {
         title: String,
         content: String,
         notificationId: Int = channelType.notificationId,
+        owner: Any = context
     ) {
-        val notificationManager = getNotificationManager(context)
-
-        val notification = synchronized(builderLock) {
-            val builder = builderCache.getOrPut(notificationId) {
-                buildNotificationBuilder(channelType, context, title, content)
-            }
-            builder.setContentTitle(title.ifEmpty { context.getString(R.string.app_name) })
-            builder.setContentText(content)
-            builder.build()
+        synchronized(builderLock) {
+            val entry = builderCache[notificationId] ?: return
+            if (entry.owner !== owner) return
+            entry.builder.setContentTitle(title.ifEmpty { context.getString(R.string.app_name) })
+            entry.builder.setContentText(content)
+            getNotificationManager(context).notify(notificationId, entry.builder.build())
         }
-        notificationManager.notify(notificationId, notification)
     }
 
     /**
@@ -119,14 +121,16 @@ object NotificationHelper {
         channelType: NotificationChannelType,
         title: String,
         content: String,
-        action: NotificationCompat.Action? = null
+        action: NotificationCompat.Action? = null,
+        owner: Any = service
     ) {
-        ensureChannelCreated(channelType, service)
-        val builder = buildNotificationBuilder(channelType, service, title, content, action)
         synchronized(builderLock) {
-            builderCache[channelType.notificationId] = builder
+            ensureChannelCreated(channelType, service)
+            val builder = buildNotificationBuilder(channelType, service, title, content, action)
+            builderCache.remove(channelType.notificationId)
+            service.startForeground(channelType.notificationId, builder.build())
+            builderCache[channelType.notificationId] = NotificationEntry(owner, builder)
         }
-        service.startForeground(channelType.notificationId, builder.build())
     }
 
     /**
@@ -143,24 +147,24 @@ object NotificationHelper {
         content: String,
         action: NotificationCompat.Action? = null,
         notificationId: Int = channelType.notificationId,
-    ): ForegroundInfo {
+        owner: Any = context
+    ): ForegroundInfo = synchronized(builderLock) {
         ensureChannelCreated(channelType, context)
         val builder = buildNotificationBuilder(channelType, context, title, content, action)
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        synchronized(builderLock) {
-            builderCache[notificationId] = builder
-        }
         val notification = builder.build()
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
                 notificationId,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             )
         } else {
             ForegroundInfo(notificationId, notification)
         }
+        builderCache[notificationId] = NotificationEntry(owner, builder)
+        info
     }
 
     /**
@@ -168,8 +172,17 @@ object NotificationHelper {
      *
      * @param service The service to stop foreground on
      */
-    fun stopForeground(service: Service) {
-        service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
+    fun stopForeground(
+        service: Service,
+        channelType: NotificationChannelType,
+        owner: Any = service
+    ) {
+        synchronized(builderLock) {
+            val entry = builderCache[channelType.notificationId]
+            if (entry != null && entry.owner !== owner) return
+            builderCache.remove(channelType.notificationId)
+            service.stopForeground(Service.STOP_FOREGROUND_REMOVE)
+        }
     }
 
     /**
@@ -182,13 +195,13 @@ object NotificationHelper {
         channelType: NotificationChannelType,
         context: Context,
         notificationId: Int = channelType.notificationId,
+        owner: Any = context
     ) {
-        try {
+        synchronized(builderLock) {
+            val entry = builderCache[notificationId] ?: return
+            if (entry.owner !== owner) return
+            builderCache.remove(notificationId)
             getNotificationManager(context).cancel(notificationId)
-        } finally {
-            synchronized(builderLock) {
-                builderCache.remove(notificationId)
-            }
         }
     }
 
@@ -198,7 +211,7 @@ object NotificationHelper {
         return synchronized(builderLock) {
             if (cachedNotificationManager == null) {
                 cachedNotificationManager =
-                    context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    context.applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             }
             cachedNotificationManager!!
         }

@@ -24,7 +24,7 @@ Room 的跨进程一致性靠 `DatabaseModule` 的 `enableMultiInstanceInvalidat
   - `sendMsg2Service` / `sendMsg2UI` —— `sendBroadcast`（action = `BROADCAST_ACTION_SERVICE` / `_ACTIVITY`）；
   - `sendMsg2ServiceForResult` —— `sendOrderedBroadcast`，回调 `handled`（守护接收则 `RESULT_OK`，
     无守护则为初始的 `RESULT_CANCELED`），返回状态的真值以它为准（样板：`WidgetStateManager.queryDaemon`）；
-  - `sendMsg2TestService` —— 启动 / 停止对应 Service，内容放在 `"content"` extra。
+  - `sendMsg2TestService` —— 启动命令放在 `"content"` extra；取消通过不带 `BIND_AUTO_CREATE` 的绑定 + Messenger 按 `requestId` 投递，不唤起未运行的 Service；启动失败向调用方抛出。
 - UI 侧接收只有一个入口：`MainRepository` 内部的 `BroadcastReceiver`
   （`IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY)`，flags 用 `Utils.receiverFlags()`），
   翻译成 `MainServiceEvent` 密封接口后 `tryEmit`。

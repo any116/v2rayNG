@@ -4,7 +4,10 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.Messenger
 import androidx.core.app.NotificationCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
@@ -29,6 +32,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -47,7 +51,11 @@ class CoreTestService : Service() {
      * One unit of work, tagged with the request that owns it. Removal from [units] is the atomic
      * claim: the winner is the only party allowed to report a finish or a cancel for the unit.
      */
-    private class BatchUnit(val requestId: String, val subscriptionId: String) {
+    private class BatchUnit(
+        val requestId: String,
+        val subscriptionId: String,
+        val notificationOwner: Any
+    ) {
         lateinit var worker: RealPingWorkerService
     }
 
@@ -78,6 +86,25 @@ class CoreTestService : Service() {
      * cancelled, and a finishing request is never forgotten by the destroy path.
      */
     private val finalizingRequests: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val finalizingJobs = mutableMapOf<String, Job>()
+    private var notificationOwner = Any()
+    private var destroyed = false
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val controlMessenger by lazy {
+        Messenger(Handler(Looper.getMainLooper()) { command ->
+            if (!destroyed && command.what == AppConfig.MSG_MEASURE_CONFIG_CANCEL) {
+                handleMeasureCancel(
+                    TestServiceMessage(
+                        key = command.what,
+                        requestId = command.data.getString("content").orEmpty()
+                    )
+                )
+                true
+            } else {
+                false
+            }
+        })
+    }
 
     private val serviceScope by lazy { CoroutineScope(SupervisorJob() + io) }
     private val resultWriter by lazy {
@@ -128,10 +155,11 @@ class CoreTestService : Service() {
         resultWriter.start()
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onBind(intent: Intent?): IBinder = controlMessenger.binder
 
     /** Service death invalidates every request, so each one gets its own cancel reply. */
     override fun onDestroy() {
+        destroyed = true
         LogUtil.i(
             AppConfig.TAG,
             "CoreTestService destroyed, cancelling ${units.size} units, " +
@@ -149,19 +177,12 @@ class CoreTestService : Service() {
                 .onFailure { LogUtil.e(AppConfig.TAG, "CoreTestService: final result flush failed", it) }
         }
         serviceScope.cancel()
-        NotificationHelper.stopForeground(this)
+        NotificationHelper.stopForeground(this, NotificationChannelType.CORE_TEST, notificationOwner)
         super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
-        NotificationHelper.startForeground(
-            this,
-            NotificationChannelType.CORE_TEST,
-            getString(R.string.app_name),
-            getString(R.string.title_real_ping_all_server),
-            cancelAction
-        )
         val message = intent?.serializable<TestServiceMessage>("content")
         if (message == null) {
             stopIfIdle()
@@ -169,14 +190,26 @@ class CoreTestService : Service() {
         }
 
         when (message.key) {
-            AppConfig.MSG_MEASURE_CONFIG_START -> handleMeasureStart(message)
+            AppConfig.MSG_MEASURE_CONFIG_START -> {
+                val owner = Any()
+                notificationOwner = owner
+                NotificationHelper.startForeground(
+                    this,
+                    NotificationChannelType.CORE_TEST,
+                    getString(R.string.app_name),
+                    getString(R.string.title_real_ping_all_server),
+                    cancelAction,
+                    owner
+                )
+                handleMeasureStart(message, owner)
+            }
             AppConfig.MSG_MEASURE_CONFIG_CANCEL -> handleMeasureCancel(message)
             else -> stopIfIdle()
         }
         return START_NOT_STICKY
     }
 
-    private fun handleMeasureStart(message: TestServiceMessage) {
+    private fun handleMeasureStart(message: TestServiceMessage, owner: Any) {
         val requestId = message.requestId
         if (requestId.isEmpty()) {
             LogUtil.w(AppConfig.TAG, "CoreTestService rejected a batch start without a request id")
@@ -227,7 +260,7 @@ class CoreTestService : Service() {
                 return@launch
             }
 
-            val unit = BatchUnit(requestId, message.subscriptionId)
+            val unit = BatchUnit(requestId, message.subscriptionId, owner)
             unit.worker = RealPingWorkerService(
                 context = this@CoreTestService,
                 profileDao = dao,
@@ -268,7 +301,8 @@ class CoreTestService : Service() {
                     channelType = NotificationChannelType.CORE_TEST,
                     context = this,
                     title = getString(R.string.app_name),
-                    content = getString(R.string.connection_running_task_left, event.text)
+                    content = getString(R.string.connection_running_task_left, event.text),
+                    owner = unit.notificationOwner
                 )
                 sendNotify(AppConfig.MSG_MEASURE_CONFIG_NOTIFY, unit.requestId, event.text)
             }
@@ -283,7 +317,7 @@ class CoreTestService : Service() {
             RealPingEvent.Finish -> {
                 // Losing the claim means the unit was already cancelled; do not also finish it.
                 if (!claimForFinalize(unit)) return
-                serviceScope.launch {
+                val finalizingJob = serviceScope.launch(start = CoroutineStart.LAZY) {
                     try {
                         // Barrier: waits for any windowed flush still in flight, so
                         // post-processing reads every result recorded before this point.
@@ -311,6 +345,14 @@ class CoreTestService : Service() {
                         stopIfIdle()
                     }
                 }
+                synchronized(claimLock) {
+                    if (unit.requestId in finalizingRequests) {
+                        finalizingJobs[unit.requestId] = finalizingJob
+                        finalizingJob.start()
+                    } else {
+                        finalizingJob.cancel()
+                    }
+                }
             }
         }
     }
@@ -327,6 +369,7 @@ class CoreTestService : Service() {
         }
         LogUtil.i(AppConfig.TAG, "CoreTestService cancelling ${targets.size} units, $pendingCount pending")
         cancelUnits(targets)
+        cancelFinalizing(requestId)
         stopIfIdle()
     }
 
@@ -370,12 +413,17 @@ class CoreTestService : Service() {
     }
 
     /** @return true when the caller won the terminal claim and must report the request's end. */
-    private fun claimTerminal(requestId: String): Boolean =
-        synchronized(claimLock) { finalizingRequests.remove(requestId) }
+    private fun claimTerminal(requestId: String): Boolean = synchronized(claimLock) {
+        finalizingJobs.remove(requestId)
+        finalizingRequests.remove(requestId)
+    }
 
     /** Idempotent release for the tail's finally; a claimed terminal is already removed. */
     private fun releaseFinalize(requestId: String) {
-        synchronized(claimLock) { finalizingRequests.remove(requestId) }
+        synchronized(claimLock) {
+            finalizingJobs.remove(requestId)
+            finalizingRequests.remove(requestId)
+        }
     }
 
     /**
@@ -383,13 +431,17 @@ class CoreTestService : Service() {
      * cancelled: without it, cancelling the scope would kill the tail before its own terminal
      * message and the request would dangle on the UI side.
      */
-    private fun cancelFinalizing() {
+    private fun cancelFinalizing(requestId: String? = null) {
         val claimed = synchronized(claimLock) {
-            finalizingRequests.toList().also { finalizingRequests.clear() }
+            val ids = if (requestId == null) finalizingRequests.toList() else listOf(requestId)
+            ids.mapNotNull { id ->
+                if (finalizingRequests.remove(id)) id to finalizingJobs.remove(id) else null
+            }
         }
-        claimed.forEach { requestId ->
-            runCatching { sendCanceled(requestId) }
-                .onFailure { LogUtil.e(AppConfig.TAG, "Failed to report cancel of finalizing $requestId", it) }
+        claimed.forEach { (id, job) ->
+            job?.cancel()
+            runCatching { sendCanceled(id) }
+                .onFailure { LogUtil.e(AppConfig.TAG, "Failed to report cancel of finalizing $id", it) }
         }
     }
 
@@ -411,15 +463,17 @@ class CoreTestService : Service() {
 
     /** A request still preparing or still finalizing counts as work: stopping now would kill it. */
     private fun stopIfIdle() {
-        val idle = synchronized(claimLock) {
-            units.isEmpty() && pendingRequests.isEmpty() && finalizingRequests.isEmpty()
-        }
-        if (!idle) return
-        NotificationHelper.stopForeground(this)
-        // stopSelfResult only stops when lastStartId is still the newest start command, so a
-        // command that raced in after the idle check above is not killed with the service.
-        if (!stopSelfResult(lastStartId)) {
-            LogUtil.i(AppConfig.TAG, "CoreTestService: start id $lastStartId is stale; staying up")
+        mainHandler.post {
+            if (destroyed) return@post
+            val idle = synchronized(claimLock) {
+                units.isEmpty() && pendingRequests.isEmpty() && finalizingRequests.isEmpty()
+            }
+            if (!idle) return@post
+            if (stopSelfResult(lastStartId)) {
+                NotificationHelper.stopForeground(this, NotificationChannelType.CORE_TEST, notificationOwner)
+            } else {
+                LogUtil.i(AppConfig.TAG, "CoreTestService: start id $lastStartId is stale; staying up")
+            }
         }
     }
 }
