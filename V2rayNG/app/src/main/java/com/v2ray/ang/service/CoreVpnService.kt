@@ -31,6 +31,7 @@ import com.v2ray.ang.root.RootLanSharing
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -117,7 +118,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
         if (!tryLockStart()) {
             LogUtil.w(AppConfig.TAG, "StartCore-VPN: Start already in progress")
-            return START_NOT_STICKY
+            return START_STICKY
         }
 
         val requestToken = CoreServiceManager.beginStart(this) ?: run {
@@ -129,11 +130,26 @@ class CoreVpnService : VpnService(), ServiceControl {
 
         val previousStart = startJob
         startJob = serviceScope.launch {
-            previousStart?.cancelAndJoin()
-            if (CoreServiceManager.isRunning()) return@launch
-            if (!startSequence(requestedGuid, requestToken)) {
-                unlockStart()
-                stopSelf()
+            try {
+                previousStart?.cancelAndJoin()
+                if (CoreServiceManager.isRunning()) return@launch
+                if (!startSequence(requestedGuid, requestToken)) {
+                    stopAllService()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                LogUtil.e(AppConfig.TAG, "StartCore-VPN: setup failed unexpectedly", e)
+                try {
+                    MessageHelper.sendMsg2UI(
+                        this@CoreVpnService,
+                        AppConfig.MSG_STATE_START_FAILURE,
+                        e.message.orEmpty()
+                    )
+                } finally {
+                    stopAllService()
+                }
             }
         }
         return START_STICKY

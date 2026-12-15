@@ -222,6 +222,7 @@ class CoreTestService : Service() {
         // requests are cancelled and reported, never dropped.
         cancelPending(null)
         cancelUnits(units.toList())
+        cancelFinalizing()
         pendingRequests.add(requestId)
 
         serviceScope.launch {
@@ -309,8 +310,10 @@ class CoreTestService : Service() {
 
             is RealPingEvent.Result -> {
                 // Buffered, not written: one transaction per window instead of one per result.
-                resultWriter.record(event.guid, event.delayMillis)
-                if (unit !in units) return
+                synchronized(claimLock) {
+                    if (unit !in units) return
+                    resultWriter.record(event.guid, event.delayMillis)
+                }
                 sendNotify(AppConfig.MSG_MEASURE_CONFIG_SUCCESS, unit.requestId, event.guid)
             }
 
@@ -389,7 +392,7 @@ class CoreTestService : Service() {
     /** Cancels each unit in isolation, so one failure cannot block the remaining requests. */
     private fun cancelUnits(targets: List<BatchUnit>) {
         targets.forEach { unit ->
-            if (!units.remove(unit)) return@forEach
+            if (!synchronized(claimLock) { units.remove(unit) }) return@forEach
             runCatching { unit.worker.cancel() }
                 .onFailure { LogUtil.e(AppConfig.TAG, "Failed to cancel worker of ${unit.requestId}", it) }
             runCatching { sendCanceled(unit.requestId) }

@@ -58,9 +58,12 @@ class QSTileService : TileService() {
         } else {
             setState(Tile.STATE_INACTIVE)
         }
-        mMsgReceive = ReceiveMessageHandler(this)
-        val mFilter = IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY)
-        ContextCompat.registerReceiver(applicationContext, mMsgReceive, mFilter, Utils.receiverFlags())
+        if (mMsgReceive == null) {
+            val receiver = ReceiveMessageHandler(this)
+            val filter = IntentFilter(AppConfig.BROADCAST_ACTION_ACTIVITY)
+            ContextCompat.registerReceiver(applicationContext, receiver, filter, Utils.receiverFlags())
+            mMsgReceive = receiver
+        }
         MessageHelper.sendMsg2Service(this, AppConfig.MSG_REGISTER_CLIENT, "")
     }
 
@@ -68,15 +71,23 @@ class QSTileService : TileService() {
      * Called when the tile stops listening.
      */
     override fun onStopListening() {
+        unregisterMessageReceiver()
         super.onStopListening()
+    }
 
+    override fun onDestroy() {
+        unregisterMessageReceiver()
+        super.onDestroy()
+    }
+
+    private fun unregisterMessageReceiver() {
+        val receiver = mMsgReceive ?: return
+        mMsgReceive = null
         try {
-            applicationContext.unregisterReceiver(mMsgReceive)
-            mMsgReceive = null
+            applicationContext.unregisterReceiver(receiver)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to unregister receiver", e)
         }
-
     }
 
     /**
@@ -84,7 +95,7 @@ class QSTileService : TileService() {
      */
     override fun onClick() {
         super.onClick()
-        when (qsTile.state) {
+        when (qsTile?.state) {
             Tile.STATE_INACTIVE -> {
                 // Cold start: :daemon may not have settled its storage bootstrap yet, and the
                 // run mode (VPN / root / proxy-only) must not be picked from a cold snapshot.
