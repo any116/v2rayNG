@@ -185,7 +185,8 @@ fun FormDropdownField(
     enabled: Boolean = true,
     isError: Boolean = false,
     placeholder: String? = null,
-    supportingText: String? = null
+    supportingText: String? = null,
+    onSelect: ((String) -> Unit)? = null
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val menuScrollState = rememberScrollState()
@@ -238,7 +239,9 @@ fun FormDropdownField(
                 DropdownMenuItem(
                     text = { Text(option) },
                     onClick = {
-                        if (state.text.toString() != option) {
+                        if (onSelect != null) {
+                            onSelect(option)
+                        } else if (state.text.toString() != option) {
                             state.setTextAndPlaceCursorAtEnd(option)
                         }
                         expanded = false

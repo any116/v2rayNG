@@ -179,7 +179,8 @@ private fun ProtocolFields(
                 derivedStateOf { editor.text(ServerField.OBFS) }
             }
             ServerDropdownField(
-                R.string.server_obfs_type, ServerField.OBFS, editor, options.hysteria2ObfsTypes, fieldErrors
+                R.string.server_obfs_type, ServerField.OBFS, editor, options.hysteria2ObfsTypes, fieldErrors,
+                onSelect = editor::selectObfs
             )
             if (obfs.isNotBlank() && obfs != HYSTERIA2_OBFS_NONE) {
                 ServerTextField(

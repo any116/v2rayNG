@@ -12,6 +12,10 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
+import com.v2ray.ang.AppConfig.HYSTERIA2_GECKO_MAX_PACKET_SIZE
+import com.v2ray.ang.AppConfig.HYSTERIA2_GECKO_MIN_PACKET_SIZE
+import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_GECKO
+import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_NONE
 import com.v2ray.ang.extension.collection.moveItem
 import com.v2ray.ang.ui.components.restoreTextField
 import com.v2ray.ang.ui.components.saveTextField
@@ -38,6 +42,24 @@ internal class ServerEditorState private constructor(
     }
 
     fun text(field: ServerField): String = this[field].text.toString()
+
+    fun selectObfs(obfs: String) {
+        this[ServerField.OBFS].setTextAndPlaceCursorAtEnd(obfs)
+        if (obfs == HYSTERIA2_OBFS_NONE) {
+            this[ServerField.OBFS_PASSWORD].setTextAndPlaceCursorAtEnd("")
+        }
+        if (obfs != HYSTERIA2_OBFS_GECKO) {
+            this[ServerField.MIN_PACKET_SIZE].setTextAndPlaceCursorAtEnd("")
+            this[ServerField.MAX_PACKET_SIZE].setTextAndPlaceCursorAtEnd("")
+        } else {
+            if (text(ServerField.MIN_PACKET_SIZE).isBlank()) {
+                this[ServerField.MIN_PACKET_SIZE].setTextAndPlaceCursorAtEnd(HYSTERIA2_GECKO_MIN_PACKET_SIZE.toString())
+            }
+            if (text(ServerField.MAX_PACKET_SIZE).isBlank()) {
+                this[ServerField.MAX_PACKET_SIZE].setTextAndPlaceCursorAtEnd(HYSTERIA2_GECKO_MAX_PACKET_SIZE.toString())
+            }
+        }
+    }
 
     fun toggleMasqueWarp(enabled: Boolean) {
         masqueWarpEnabled = enabled

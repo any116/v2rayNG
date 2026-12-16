@@ -88,7 +88,8 @@ internal fun ServerDropdownField(
     editor: ServerEditorState,
     options: StringOptions,
     fieldErrors: Map<ServerField, Int>,
-    editable: Boolean = false
+    editable: Boolean = false,
+    onSelect: ((String) -> Unit)? = null
 ) {
     val error = fieldErrors[field]
     FormDropdownField(
@@ -97,7 +98,8 @@ internal fun ServerDropdownField(
         options = options,
         editable = editable,
         isError = error != null,
-        supportingText = error?.let { stringResource(it) }
+        supportingText = error?.let { stringResource(it) },
+        onSelect = onSelect
     )
 }
 

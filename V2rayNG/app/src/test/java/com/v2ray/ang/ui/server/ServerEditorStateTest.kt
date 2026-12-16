@@ -91,7 +91,7 @@ class ServerEditorStateTest {
     }
 
     @Test
-    fun geckoEditorSuppliesDefaultsAndPreservesHiddenDraftFields() {
+    fun disablingObfsClearsCredentialsAndPacketSizesAcrossRestoration() {
         val initial = ProfileItem(configType = EConfigType.HYSTERIA2).apply { obfs = "gecko" }
         val editor = ServerEditorState()
         editor.initialize(ServerForm.from(initial), "")
@@ -100,20 +100,86 @@ class ServerEditorStateTest {
 
         editor[ServerField.OBFS_PASSWORD].setTextAndPlaceCursorAtEnd("secret")
         editor[ServerField.MIN_PACKET_SIZE].setTextAndPlaceCursorAtEnd("600")
-        editor[ServerField.OBFS].setTextAndPlaceCursorAtEnd("none")
+        editor.selectObfs("none")
         val saved = checkNotNull(with(ServerEditorState.Saver) { saverScope.save(editor) })
         val restored = checkNotNull(ServerEditorState.Saver.restore(serializedCopy(saved)))
         val disabled = restored.snapshot().form.toProfileItem(initial, EConfigType.HYSTERIA2)
 
         assertNull(disabled.obfs)
+        assertNull(disabled.obfsPassword)
+        assertNull(disabled.minPacketSize)
+        assertNull(disabled.maxPacketSize)
         assertEquals("none", restored.text(ServerField.OBFS))
-        assertEquals("secret", restored.text(ServerField.OBFS_PASSWORD))
-        assertEquals("600", restored.text(ServerField.MIN_PACKET_SIZE))
-        restored[ServerField.OBFS].setTextAndPlaceCursorAtEnd("gecko")
+        assertEquals("", restored.text(ServerField.OBFS_PASSWORD))
+        assertEquals("", restored.text(ServerField.MIN_PACKET_SIZE))
+        assertEquals("", restored.text(ServerField.MAX_PACKET_SIZE))
+
+        restored.selectObfs("gecko")
         val enabled = restored.snapshot().form.toProfileItem(initial, EConfigType.HYSTERIA2)
         assertEquals("gecko", enabled.obfs)
-        assertEquals(600, enabled.minPacketSize)
+        assertEquals(512, enabled.minPacketSize)
         assertEquals(1200, enabled.maxPacketSize)
+        assertEquals("512", restored.text(ServerField.MIN_PACKET_SIZE))
+        assertEquals("1200", restored.text(ServerField.MAX_PACKET_SIZE))
+    }
+
+    @Test
+    fun switchingGeckoToSalamanderClearsPacketSizesButKeepsPassword() {
+        val initial = ProfileItem(configType = EConfigType.HYSTERIA2).apply {
+            obfs = "gecko"
+            obfsPassword = "secret"
+            minPacketSize = 600
+            maxPacketSize = 1100
+        }
+        val editor = ServerEditorState()
+        editor.initialize(ServerForm.from(initial), "")
+
+        editor.selectObfs("salamander")
+        val saved = checkNotNull(with(ServerEditorState.Saver) { saverScope.save(editor) })
+        val restored = checkNotNull(ServerEditorState.Saver.restore(serializedCopy(saved)))
+        val profile = restored.snapshot().form.toProfileItem(initial, EConfigType.HYSTERIA2)
+
+        assertEquals("salamander", profile.obfs)
+        assertEquals("secret", profile.obfsPassword)
+        assertNull(profile.minPacketSize)
+        assertNull(profile.maxPacketSize)
+        assertEquals("", restored.text(ServerField.MIN_PACKET_SIZE))
+        assertEquals("", restored.text(ServerField.MAX_PACKET_SIZE))
+    }
+
+    @Test
+    fun savingNonGeckoObfsDropsStalePacketSizes() {
+        val initial = ProfileItem(configType = EConfigType.HYSTERIA2)
+        for (obfs in listOf("salamander", "none", "NONE", "")) {
+            val form = ServerForm(
+                obfs = obfs,
+                obfsPassword = "secret",
+                minPacketSize = "600",
+                maxPacketSize = "1100"
+            )
+            val profile = form.toProfileItem(initial, EConfigType.HYSTERIA2)
+
+            assertNull(profile.minPacketSize, obfs)
+            assertNull(profile.maxPacketSize, obfs)
+            if (obfs == "salamander") {
+                assertEquals("salamander", profile.obfs)
+                assertEquals("secret", profile.obfsPassword)
+            } else {
+                assertNull(profile.obfs, obfs)
+                assertNull(profile.obfsPassword, obfs)
+            }
+        }
+    }
+
+    @Test
+    fun selectingGeckoPreservesCustomPacketSizes() {
+        val editor = ServerEditorState()
+        editor.initialize(ServerForm(obfs = "gecko", minPacketSize = "600", maxPacketSize = "1100"), "")
+
+        editor.selectObfs("gecko")
+
+        assertEquals("600", editor.text(ServerField.MIN_PACKET_SIZE))
+        assertEquals("1100", editor.text(ServerField.MAX_PACKET_SIZE))
     }
 
     @Test

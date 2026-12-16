@@ -5,6 +5,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.DEFAULT_PORT
 import com.v2ray.ang.AppConfig.HYSTERIA2_GECKO_MAX_PACKET_SIZE
 import com.v2ray.ang.AppConfig.HYSTERIA2_GECKO_MIN_PACKET_SIZE
+import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_GECKO
 import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_NONE
 import com.v2ray.ang.AppConfig.REALITY
 import com.v2ray.ang.AppConfig.TLS
@@ -123,6 +124,12 @@ data class ServerForm(
         val isHysteria2 = configType == EConfigType.HYSTERIA2
         val isMasque = configType == EConfigType.MASQUE
         val isXdrive = network == NetworkType.XDRIVE.type
+        val hysteria2Obfs = if (isHysteria2) {
+            obfs.trim().lowercase().nullIfBlank()?.takeUnless { it == HYSTERIA2_OBFS_NONE }
+        } else {
+            null
+        }
+        val isGeckoObfs = hysteria2Obfs == HYSTERIA2_OBFS_GECKO
 
         return initial.copy(
             configType = configType,
@@ -161,14 +168,10 @@ data class ServerForm(
             localAddress = if (isWireguard) localAddress else null,
             mtu = if (isWireguard) mtu.toIntOrNull() else null,
             remoteDNS = if (isWireguard || isMasque) remoteDNS.nullIfBlank() else null,
-            obfs = if (isHysteria2) {
-                obfs.trim().lowercase().nullIfBlank()?.takeUnless { it == HYSTERIA2_OBFS_NONE }
-            } else {
-                null
-            },
-            obfsPassword = if (isHysteria2) obfsPassword else null,
-            minPacketSize = if (isHysteria2) minPacketSize.toIntOrNull() else null,
-            maxPacketSize = if (isHysteria2) maxPacketSize.toIntOrNull() else null,
+            obfs = hysteria2Obfs,
+            obfsPassword = if (hysteria2Obfs != null) obfsPassword else null,
+            minPacketSize = if (isGeckoObfs) minPacketSize.toIntOrNull() else null,
+            maxPacketSize = if (isGeckoObfs) maxPacketSize.toIntOrNull() else null,
             portHopping = if (isHysteria2) portHopping else null,
             portHoppingInterval = if (isHysteria2) portHoppingInterval else null,
             bandwidthDown = if (isHysteria2) bandwidthDown else null,
