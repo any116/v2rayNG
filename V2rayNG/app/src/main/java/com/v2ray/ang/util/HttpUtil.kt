@@ -29,17 +29,31 @@ object HttpUtil {
     val sharedClient: OkHttpClient by lazy { OkHttpClient() }
 
     /**
-     * Converts the domain part of a URL string to its IDN (Punycode, ASCII Compatible Encoding) format.
-     *
-     * For example, a URL like "https://例子.中国/path" will be converted to "https://xn--fsqu00a.xn--fiqs8s/path".
+     * Convert only the URL authority's hostname to IDN ASCII, preserving credentials and request data.
      *
      * @param str The URL string to convert (can contain non-ASCII characters in the domain).
-     * @return The URL string with the domain part converted to ASCII-compatible (Punycode) format.
+     * @return The URL string with only its hostname converted to ASCII-compatible format.
      */
     fun toIdnUrl(str: String): String {
         val host = URL(str).host
+        if (host.all { it.code < 128 }) return str
         val asciiHost = IDN.toASCII(host, IDN.ALLOW_UNASSIGNED)
-        return if (host == asciiHost) str else str.replace(host, asciiHost)
+        if (host == asciiHost) return str
+
+        val schemeEnd = str.indexOf("://")
+        if (schemeEnd < 0) return str
+        val authorityStart = schemeEnd + 3
+        val authorityEnd = str.indexOfAny(charArrayOf('/', '?', '#'), authorityStart)
+            .takeIf { it >= 0 } ?: str.length
+        val authority = str.substring(authorityStart, authorityEnd)
+        val hostStart = authority.lastIndexOf('@') + 1
+        val portSeparator = authority.indexOf(':', hostStart)
+            .takeIf { it >= 0 } ?: authority.length
+        val sourceHost = authority.substring(hostStart, portSeparator)
+        if (sourceHost != host) return str
+
+        val absoluteHostStart = authorityStart + hostStart
+        return str.replaceRange(absoluteHostStart, absoluteHostStart + sourceHost.length, asciiHost)
     }
 
     /**
@@ -112,19 +126,6 @@ object HttpUtil {
             null
         }
     }
-
-    /**
-     * Retrieves the content of a URL as a string with a custom User-Agent header.
-     *
-     * @param url The URL to fetch content from.
-     * @param timeout The timeout value in milliseconds.
-     * @param httpPort The HTTP port to use.
-     * @return The content of the URL as a string.
-     * @throws IOException If an I/O error occurs.
-     */
-    @Throws(IOException::class)
-    fun getUrlContentWithUserAgent(request: UrlContentRequest): String =
-        readUrlContentWithUserAgent(request) { it?.string().orEmpty() }
 
     /** Streams a subscription to a disposable spool; [checkActive] keeps long downloads cancellable. */
     @Throws(IOException::class)

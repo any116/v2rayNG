@@ -83,6 +83,7 @@ class SettingsStore @Inject constructor(
                 synchronized(snapshotLock) {
                     snapshot.putAll(fresh)
                     snapshot.keys.retainAll(fresh.keys)
+                    LogUtil.setLogLevel(snapshot[AppConfig.PREF_LOGLEVEL])
                 }
             }
         } catch (t: Throwable) {
@@ -244,6 +245,7 @@ class SettingsStore @Inject constructor(
 
     private fun patch(key: String, value: String?) {
         if (value == null) snapshot.remove(key) else snapshot[key] = value
+        if (key == AppConfig.PREF_LOGLEVEL) LogUtil.setLogLevel(value)
     }
 
     companion object {

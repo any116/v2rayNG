@@ -60,6 +60,44 @@ class UtilsTest {
     }
 
     @Test
+    fun pureIpAddressesRejectPortsAndMalformedCompression() {
+        listOf(
+            "::", "::1", "2001:db8::1", "1:2:3:4:5:6:7:8", "[2001:db8::1]",
+            "::ffff:192.0.2.1", "::192.0.2.1", "1:2:3:4:5:6:192.0.2.1"
+        ).forEach { assertTrue(Utils.isPureIpAddress(it), it) }
+        listOf(
+            "[::1]:443", "[::1]suffix", "[::1]]", "[::1", "::1]", "127.0.0.1:80",
+            "2001:db8::/64", "1:2:3:4:5:6:7:8::", "::1:2:3:4:5:6:7:8", "1::2::3",
+            ":::1", "1:2:3:4:5:6:7", "::ffff:999.0.0.1", "fe80::1%wlan0", "::１２"
+        ).forEach { assertFalse(Utils.isPureIpAddress(it), it) }
+    }
+
+    @Test
+    fun ipEndpointsAndCidrsValidateTheirEntireSuffix() {
+        listOf("127.0.0.1:80", "[::1]:80", "[::ffff:192.168.1.1]:443", "::/128", "0.0.0.0/32")
+            .forEach { assertTrue(Utils.isIpAddress(it), it) }
+        listOf(
+            "127.0.0.1:invalid", "127.0.0.1:65536", "[::1]:invalid", "[::1]:65536",
+            "[::1]suffix", "127.0.0.1/33", "::1/129", "127.0.0.1/-1", "::1/64/1"
+        ).forEach { assertFalse(Utils.isIpAddress(it), it) }
+    }
+
+    @Test
+    fun subscriptionHttpExceptionsUseOnlyTheParsedHost() {
+        listOf(
+            "https://example.com/sub", "http://127.0.0.1/sub", "http://127.0.0.2:8080/sub",
+            "http://192.168.1.1/sub", "http://10.0.0.1/sub", "http://172.16.0.1/sub"
+        ).forEach { assertTrue(Utils.isValidSubUrl(it), it) }
+        listOf(
+            "http://example.com/sub?note=127.0.0.1", "http://example.com/127.0.0.1/sub",
+            "http://127.0.0.1@example.com/sub", "http://127.0.0.1.example.com/sub",
+            "http://example.com/sub#127.0.0.1", "http://8.8.8.8/sub", "https://",
+            "ftp://127.0.0.1/sub", ""
+        ).forEach { assertFalse(Utils.isValidSubUrl(it), it) }
+        assertFalse(Utils.isValidSubUrl(null))
+    }
+
+    @Test
     fun test_coreDnsAddressIncludesTlsSchemes() {
         assertTrue(Utils.isCoreDNSAddress("tls://dns.example:853"))
         assertTrue(Utils.isCoreDNSAddress("tls+local://dns.example:853"))

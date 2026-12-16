@@ -32,7 +32,7 @@ object CoreNativeManager {
         }
         try {
             Seq.setContext(context?.applicationContext)
-            Libv2ray.initCoreEnv(Utils.userAssetPath(context), Utils.getDeviceIdForXUDPBaseKey())
+            Libv2ray.initCoreEnv(Utils.userAssetPath(context), Utils.getDeviceIdForXUDPBaseKey(context))
             initialized = true
             LogUtil.i(AppConfig.TAG, "V2Ray core environment initialized successfully")
         } catch (e: Exception) {

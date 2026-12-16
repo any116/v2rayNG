@@ -196,7 +196,10 @@ object RootCertificateManager {
 
     private fun applyDnsCertificateFile(address: String, path: String): String {
         val uri = Uri.parse(address)
-        if (uri.getQueryParameter(DNS_CERTIFICATE_FILE_QUERY) != null) return address
+        val scheme = uri.scheme?.lowercase() ?: return address
+        if (scheme !in TLS_DNS_SCHEMES || uri.getQueryParameter(DNS_CERTIFICATE_FILE_QUERY) != null) {
+            return address
+        }
         return uri.buildUpon()
             .appendQueryParameter(DNS_CERTIFICATE_FILE_QUERY, path)
             .build()

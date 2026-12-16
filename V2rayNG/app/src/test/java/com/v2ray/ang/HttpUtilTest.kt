@@ -7,6 +7,21 @@ import org.junit.jupiter.api.Test
 class HttpUtilTest {
 
     @Test
+    fun idnConversionPreservesCredentialsPathQueryAndFragment() {
+        val host = "例子.测试"
+        val url = "https://$host:$host@$host:8443/$host/a%2Fb?token=$host%26x#$host"
+        val expected = "https://$host:$host@xn--fsqu00a.xn--0zwm56d:8443/$host/a%2Fb?token=$host%26x#$host"
+
+        assertEquals(expected, HttpUtil.toIdnUrl(url))
+    }
+
+    @Test
+    fun idnConversionLeavesIpv6UrlsUntouched() {
+        val url = "https://user:pass@[2001:db8::1]:8443/sub?token=a%2Fb#group"
+        assertEquals(url, HttpUtil.toIdnUrl(url))
+    }
+
+    @Test
     fun testIdnToASCII() {
         // Regular URL remains unchanged
         val regularUrl = "https://example.com/path"

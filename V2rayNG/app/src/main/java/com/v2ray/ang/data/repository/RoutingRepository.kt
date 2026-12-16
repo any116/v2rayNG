@@ -180,7 +180,6 @@ open class RoutingRepository @Inject constructor(
         val list = routingDao.all()
         if (list.isEmpty()) return@runIO false
         Utils.setClipboard(app, JsonUtil.toJson(list))
-        true
     }
 
     private companion object {

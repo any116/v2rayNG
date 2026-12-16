@@ -8,10 +8,9 @@ import java.util.Locale
 object LogUtil {
 
     private const val DEFAULT_LEVEL = "warning"
-    private const val CACHE_UNSET = Int.MIN_VALUE
 
     @Volatile
-    private var cachedMinPriority: Int = CACHE_UNSET
+    private var cachedMinPriority: Int = Log.WARN
 
     private fun parsePriority(level: String?): Int = when ((level ?: DEFAULT_LEVEL).lowercase(Locale.US)) {
         "verbose" -> Log.VERBOSE
@@ -23,30 +22,16 @@ object LogUtil {
         else -> Log.WARN
     }
 
-    @Suppress("unused")
     fun refreshLogLevel() {
-        cachedMinPriority = parsePriority(Prefs.string(AppConfig.PREF_LOGLEVEL, DEFAULT_LEVEL))
+        setLogLevel(Prefs.string(AppConfig.PREF_LOGLEVEL, DEFAULT_LEVEL))
     }
 
-    private fun minPriority(): Int {
-        val cached = cachedMinPriority
-        if (cached != CACHE_UNSET) {
-            return cached
-        }
-
-        return synchronized(this) {
-            val current = cachedMinPriority
-            if (current != CACHE_UNSET) {
-                current
-            } else {
-                parsePriority(DEFAULT_LEVEL).also {
-                    cachedMinPriority = it
-                }
-            }
-        }
+    /** Accepts the committed process snapshot, including settings received from other processes. */
+    internal fun setLogLevel(level: String?) {
+        cachedMinPriority = parsePriority(level)
     }
 
-    private fun isEnabled(priority: Int): Boolean = priority >= minPriority()
+    private fun isEnabled(priority: Int): Boolean = priority >= cachedMinPriority
 
     private fun log(priority: Int, tag: String, message: String, throwable: Throwable? = null) {
         if (!isEnabled(priority)) return

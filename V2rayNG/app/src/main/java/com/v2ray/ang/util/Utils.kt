@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.LocaleList
 import android.provider.Settings
 import android.util.Base64
@@ -13,11 +12,10 @@ import android.webkit.URLUtil
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.AppConfig.LOOPBACK
 import com.v2ray.ang.BuildConfig
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.IOException
 import java.net.ServerSocket
-import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
@@ -29,7 +27,6 @@ object Utils {
 
     private val IPV4_REGEX =
         Regex("^([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])$")
-    private val IPV6_REGEX = Regex("^((?:[0-9A-Fa-f]{1,4}))?((?::[0-9A-Fa-f]{1,4}))*::((?:[0-9A-Fa-f]{1,4}))?((?::[0-9A-Fa-f]{1,4}))*|((?:[0-9A-Fa-f]{1,4}))((?::[0-9A-Fa-f]{1,4})){7}$")
 
     /** Schemes that Xray's built-in DNS clients accept as a server address prefix. */
     private val CORE_DNS_PREFIXES = listOf("https", "tcp", "quic", "tls", "dot")
@@ -65,9 +62,7 @@ object Utils {
      * @param context The context to use.
      * @param content The text to set to the clipboard.
      */
-    fun setClipboard(context: Context, content: String) {
-        trySetClipboard(context, content)
-    }
+    fun setClipboard(context: Context, content: String): Boolean = trySetClipboard(context, content)
 
     /** Allows callers that provide copy feedback to distinguish a failed platform write. */
     internal fun trySetClipboard(context: Context, content: String): Boolean = try {
@@ -119,41 +114,44 @@ object Utils {
      * @return True if the string is a valid IP address, false otherwise.
      */
     fun isIpAddress(value: String?): Boolean {
-        if (value.isNullOrEmpty()) return false
-
-        try {
-            var addr = value.trim()
-            if (addr.isEmpty()) return false
-
-            //CIDR
-            if (addr.contains("/")) {
-                val parts = addr.split("/")
-                val prefix = parts.getOrNull(1)?.toIntOrNull()
-                if (parts.size == 2 && prefix != null && prefix > -1) {
-                    addr = parts[0]
-                }
+        val address = value?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        if ('/' in address) {
+            val parts = address.split('/')
+            if (parts.size != 2) return false
+            val prefix = parts[1].toIntOrNull() ?: return false
+            val ip = parts[0]
+            val maxPrefix = when {
+                isIpv4Address(ip) -> 32
+                isIpv6Address(ip) -> 128
+                else -> return false
             }
-
-            // Handle IPv4-mapped IPv6 addresses
-            if (addr.startsWith("::ffff:") && '.' in addr) {
-                addr = addr.drop(7)
-            } else if (addr.startsWith("[::ffff:") && '.' in addr) {
-                addr = addr.drop(8).replace("]", "")
-            }
-
-            val octets = addr.split('.')
-            if (octets.size == 4) {
-                if (octets[3].contains(":")) {
-                    addr = addr.substring(0, addr.indexOf(":"))
-                }
-                return isIpv4Address(addr)
-            }
-
-            return isIpv6Address(addr)
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to validate IP address", e)
-            return false
+            return prefix in 0..maxPrefix
         }
+
+        return isIpv4Address(address) ||
+            isIpv6Address(address) ||
+            isIpv4Endpoint(address) ||
+            isIpv6Endpoint(address)
+    }
+
+    private fun isIpv4Endpoint(value: String): Boolean {
+        val separator = value.lastIndexOf(':')
+        if (separator <= 0 || value.indexOf(':') != separator) return false
+        val port = value.substring(separator + 1).toIntOrNull() ?: return false
+        return port in 0..65535 && isIpv4Address(value.substring(0, separator))
+    }
+
+    private fun isIpv6Endpoint(value: String): Boolean {
+        if (!value.startsWith('[')) return false
+        val closingBracket = value.indexOf(']')
+        if (closingBracket <= 1 || value.indexOf(']', closingBracket + 1) >= 0) return false
+        val suffix = value.substring(closingBracket + 1)
+        if (suffix.isNotEmpty()) {
+            if (!suffix.startsWith(':')) return false
+            val port = suffix.substring(1).toIntOrNull() ?: return false
+            if (port !in 0..65535) return false
+        }
+        return isIpv6Address(value.substring(0, closingBracket + 1))
     }
 
     /**
@@ -162,9 +160,7 @@ object Utils {
      * @param value The string to check.
      * @return True if the string is a pure IP address, false otherwise.
      */
-    fun isPureIpAddress(value: String): Boolean {
-        return isIpv4Address(value) || isIpv6Address(value)
-    }
+    fun isPureIpAddress(value: String): Boolean = isIpv4Address(value) || isIpv6Address(value)
 
     /**
      * Check if a string is a valid domain name.
@@ -198,13 +194,45 @@ object Utils {
      * @return True if the string is a valid IPv6 address, false otherwise.
      */
     private fun isIpv6Address(value: String): Boolean {
-        var addr = value
-        if (addr.startsWith("[")) {
-            val closingBracket = addr.lastIndexOf(']')
-            if (closingBracket <= 1) return false
-            addr = addr.substring(1, closingBracket)
+        var address = value
+        if (address.startsWith('[')) {
+            if (!address.endsWith(']') || address.indexOf(']', 1) != address.lastIndex) return false
+            address = address.substring(1, address.lastIndex)
+        } else if ('[' in address || ']' in address) {
+            return false
         }
-        return IPV6_REGEX.matches(addr)
+        if (address.isEmpty() || '%' in address) return false
+
+        // IPv4-mapped and other IPv4-embedded IPv6 forms use two 16-bit groups for the tail.
+        if ('.' in address) {
+            val ipv4 = address.substringAfterLast(':')
+            if (!isIpv4Address(ipv4)) return false
+            val value32 = ipv4ToLong(ipv4)
+            val ipv6Tail = "${(value32 shr 16).toString(16)}:${(value32 and 0xffff).toString(16)}"
+            address = address.substringBeforeLast(':') + ":" + ipv6Tail
+        }
+
+        val compression = address.indexOf("::")
+        if (compression >= 0 && address.indexOf("::", compression + 2) >= 0) return false
+
+        fun groupCount(part: String): Int? {
+            if (part.isEmpty()) return 0
+            val groups = part.split(':')
+            if (groups.any { group ->
+                    group.isEmpty() || group.length > 4 || group.any { char ->
+                        char !in '0'..'9' && char !in 'a'..'f' && char !in 'A'..'F'
+                    }
+                }
+            ) {
+                return null
+            }
+            return groups.size
+        }
+
+        if (compression < 0) return groupCount(address) == 8
+        val left = groupCount(address.substring(0, compression)) ?: return false
+        val right = groupCount(address.substring(compression + 2)) ?: return false
+        return left + right < 8
     }
 
     /**
@@ -333,10 +361,14 @@ object Utils {
      *
      * @return The device ID for XUDP base key.
      */
-    fun getDeviceIdForXUDPBaseKey(): String {
+    fun getDeviceIdForXUDPBaseKey(context: Context?): String {
+        if (context == null) return ""
         return try {
-            val androidId = Settings.Secure.ANDROID_ID.toByteArray(Charsets.UTF_8)
-            Base64.encodeToString(androidId.copyOf(32), Base64.NO_PADDING.or(Base64.URL_SAFE))
+            val androidId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+                ?.takeIf { it.isNotBlank() }
+                ?.toByteArray(Charsets.UTF_8)
+                ?: return ""
+            Base64.encodeToString(androidId.copyOf(32), Base64.NO_PADDING or Base64.URL_SAFE or Base64.NO_WRAP)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to generate device ID", e)
             ""
@@ -394,23 +426,8 @@ object Utils {
      * @return True if the string is a valid subscription URL, false otherwise.
      */
     fun isValidSubUrl(value: String?): Boolean {
-        if (value.isNullOrEmpty()) return false
-
-        try {
-            if (URLUtil.isHttpsUrl(value)) return true
-            if (URLUtil.isHttpUrl(value)) {
-                if (value.contains(LOOPBACK)) return true
-
-                //Check private ip address
-                val uri = URI(fixIllegalUrl(value))
-                if (isIpAddress(uri.host) && AppConfig.PRIVATE_IP_LIST.any { isIpInCidr(uri.host, it) }) {
-                    return true
-                }
-            }
-        } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "Failed to validate subscription URL", e)
-        }
-        return false
+        val url = value?.let { fixIllegalUrl(it).toHttpUrlOrNull() } ?: return false
+        return url.isHttps || AppConfig.PRIVATE_IP_LIST.any { isIpInCidr(url.host, it) }
     }
 
     /** Receiver flags for same-UID IPC and system broadcasts. */
