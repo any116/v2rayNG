@@ -331,7 +331,10 @@ private fun NetworkFields(
     }
     Column(verticalArrangement = Arrangement.spacedBy(ServerDimens.FieldSpacing)) {
         ServerDropdownField(
-            R.string.server_lab_network, ServerField.NETWORK, editor, networkOptions, fieldErrors
+            R.string.server_lab_network, ServerField.NETWORK, editor, networkOptions, fieldErrors,
+            onSelect = { selectedNetwork ->
+                editor.selectNetwork(selectedNetwork, options.headerOptionsFor(selectedNetwork))
+            }
         )
 
         if (network == NetworkType.XDRIVE.type) {
@@ -381,11 +384,9 @@ private fun NetworkFields(
         }
 
         val headerOptions = when (network) {
-            NetworkType.TCP.type -> options.tcpHeaders
-            NetworkType.KCP.type -> options.kcpHeaders
             NetworkType.GRPC.type -> options.grpcModes
             NetworkType.XHTTP.type -> options.xhttpModes
-            else -> null
+            else -> options.headerOptionsFor(network)
         }
         if (headerOptions != null && headerOptions.size > 1) {
             val headerField = when (network) {

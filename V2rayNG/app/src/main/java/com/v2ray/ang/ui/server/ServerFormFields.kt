@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
+import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.ui.components.FieldHorizontalPad
 import com.v2ray.ang.ui.components.FieldVerticalPad
 import com.v2ray.ang.ui.components.FormDropdownField
@@ -175,7 +176,13 @@ internal data class FieldOptions(
     val flows: StringOptions,
     val xdriveServices: StringOptions,
     val policyGroupTypes: StringOptions
-)
+) {
+    fun headerOptionsFor(network: String): StringOptions? = when (network) {
+        NetworkType.TCP.type -> tcpHeaders
+        NetworkType.KCP.type -> kcpHeaders
+        else -> null
+    }
+}
 
 @Composable
 internal fun rememberFieldOptions(): FieldOptions = FieldOptions(

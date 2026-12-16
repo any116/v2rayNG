@@ -17,6 +17,7 @@ import com.v2ray.ang.AppConfig.HYSTERIA2_GECKO_MIN_PACKET_SIZE
 import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_GECKO
 import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_NONE
 import com.v2ray.ang.extension.collection.moveItem
+import com.v2ray.ang.ui.components.StringOptions
 import com.v2ray.ang.ui.components.restoreTextField
 import com.v2ray.ang.ui.components.saveTextField
 import java.util.UUID
@@ -59,6 +60,14 @@ internal class ServerEditorState private constructor(
                 this[ServerField.MAX_PACKET_SIZE].setTextAndPlaceCursorAtEnd(HYSTERIA2_GECKO_MAX_PACKET_SIZE.toString())
             }
         }
+    }
+
+    fun selectNetwork(network: String, headerOptions: StringOptions?) {
+        if (network == text(ServerField.NETWORK)) return
+        if (headerOptions != null && text(ServerField.HEADER_TYPE) !in headerOptions) {
+            this[ServerField.HEADER_TYPE].setTextAndPlaceCursorAtEnd("none")
+        }
+        this[ServerField.NETWORK].setTextAndPlaceCursorAtEnd(network)
     }
 
     fun toggleMasqueWarp(enabled: Boolean) {
