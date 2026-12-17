@@ -1,17 +1,5 @@
-diff --git a/core/xray.go b/core/xray.go
-index e464e4d..109e18f 100644
---- a/core/xray.go
-+++ b/core/xray.go
-@@ -68,6 +68,7 @@ func (s *Instance) DNS() dnstypes.Client               { return s.dns }
- func (s *Instance) Router() *router.Router             { return s.router }
- func (s *Instance) OutboundManager() *outbound.Manager { return s.outbound }
- func (s *Instance) Logger() *log.Instance              { return s.logger }
-+func (s *Instance) Stats() *stats.Instance             { return s.stats }
- 
- func (s *Instance) proxyDependencies() proxy.Dependencies {
- 	var dispatch routing.Dispatcher
 diff --git a/transport/internet/finalmask/realm/client.go b/transport/internet/finalmask/realm/client.go
-index b47b9d5..0ac19c4 100644
+index 9c60d0c..0852300 100644
 --- a/transport/internet/finalmask/realm/client.go
 +++ b/transport/internet/finalmask/realm/client.go
 @@ -1,3 +1,5 @@
@@ -21,7 +9,7 @@ index b47b9d5..0ac19c4 100644
  
  import (
 diff --git a/transport/internet/finalmask/realm/config.go b/transport/internet/finalmask/realm/config.go
-index 4ad7dc9..cf5c037 100644
+index 42b62c4..0227516 100644
 --- a/transport/internet/finalmask/realm/config.go
 +++ b/transport/internet/finalmask/realm/config.go
 @@ -1,3 +1,5 @@
@@ -40,6 +28,16 @@ index 2f58ee8..3f4c121 100644
  package realm
  
  import (
+diff --git a/transport/internet/finalmask/realm/portmap.go b/transport/internet/finalmask/realm/portmap.go
+index edd4d17..7f30bda 100644
+--- a/transport/internet/finalmask/realm/portmap.go
++++ b/transport/internet/finalmask/realm/portmap.go
+@@ -1,3 +1,5 @@
++//go:build !android
++
+ package realm
+ 
+ import (
 diff --git a/transport/internet/finalmask/realm/punch.go b/transport/internet/finalmask/realm/punch.go
 index 92174f6..1334354 100644
 --- a/transport/internet/finalmask/realm/punch.go
@@ -51,7 +49,7 @@ index 92174f6..1334354 100644
  
  import (
 diff --git a/transport/internet/finalmask/realm/server.go b/transport/internet/finalmask/realm/server.go
-index 1cca665..9855215 100644
+index 91a1a96..b1c112b 100644
 --- a/transport/internet/finalmask/realm/server.go
 +++ b/transport/internet/finalmask/realm/server.go
 @@ -1,3 +1,5 @@
@@ -61,7 +59,7 @@ index 1cca665..9855215 100644
  
  import (
 diff --git a/transport/internet/finalmask/realm/stun.go b/transport/internet/finalmask/realm/stun.go
-index d7dbe3f..89db97d 100644
+index efc2969..e7c41a8 100644
 --- a/transport/internet/finalmask/realm/stun.go
 +++ b/transport/internet/finalmask/realm/stun.go
 @@ -1,3 +1,5 @@

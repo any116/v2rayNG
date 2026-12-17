@@ -1,5 +1,5 @@
 diff --git a/libv2ray_main.go b/libv2ray_main.go
-index 63db8ec..c5c0559 100644
+index 63db8ec..1c46407 100644
 --- a/libv2ray_main.go
 +++ b/libv2ray_main.go
 @@ -10,9 +10,9 @@ import (
@@ -49,58 +49,22 @@ index 63db8ec..c5c0559 100644
  	return &CoreController{callback: s}
  }
  
-@@ -140,13 +136,12 @@ func (x *CoreController) StartLoop(configContent string, tunFd int32) error {
- 		return nil
- 	}
- 
--	instance, err := startCore(configContent, tunFd)
-+	instance, err := x.startCore(configContent, tunFd)
- 	if err != nil {
+@@ -145,8 +141,8 @@ func (x *CoreController) StartLoop(configContent string, tunFd int32) error {
  		return err
  	}
  	x.instance = instance
 -	x.probeContext, x.cancelProbes = context.WithCancel(context.Background())
 -	x.stats, _ = instance.GetFeature(corestats.ManagerType()).(corestats.Manager)
-+	x.stats = instance.Stats()
++	x.probeContext, x.cancelProbes = context.WithCancel(instance.Ctx)
++	x.stats = instance.Stats
  	x.queueNotification(true)
  	return nil
  }
-@@ -224,7 +219,7 @@ func ReconcileBrowserDialer(dialerAddr string) {
- 	browser_dialer.Reload()
- }
- 
--func startCore(configContent string, tunFd int32) (*core.Instance, error) {
-+func (x *CoreController) startCore(configContent string, tunFd int32) (*core.Instance, error) {
- 	coreInitMu.Lock()
- 	defer coreInitMu.Unlock()
- 
-@@ -235,16 +230,21 @@ func startCore(configContent string, tunFd int32) (*core.Instance, error) {
- 
- 	// Xray reads this process-wide descriptor when starting its TUN inbound.
- 	setEnvVariable(tunFdKey, strconv.FormatInt(int64(tunFd), 10))
--	instance, err := core.New(config)
-+	// Share the core lifetime with delay probes.
-+	ctx, cancel := context.WithCancel(context.Background())
-+	instance, err := core.NewWithContext(ctx, config)
- 	if err != nil {
-+		cancel()
- 		return nil, fmt.Errorf("core init failed: %w", err)
- 	}
- 	if err := instance.Start(); err != nil {
-+		cancel()
- 		if closeErr := instance.Close(); closeErr != nil {
- 			log.Printf("core startup cleanup error: %v", closeErr)
- 		}
- 		return nil, fmt.Errorf("startup failed: %w", err)
- 	}
-+	x.probeContext, x.cancelProbes = ctx, cancel
- 	return instance, nil
- }
- 
 diff --git a/libv2ray_utils.go b/libv2ray_utils.go
+index c1e5766..ff52173 100644
 --- a/libv2ray_utils.go
 +++ b/libv2ray_utils.go
-@@ -7,21 +7,22 @@
+@@ -7,21 +7,23 @@ import (
  	"io"
  	"net"
  	"net/http"
@@ -110,6 +74,7 @@ diff --git a/libv2ray_utils.go b/libv2ray_utils.go
  	"time"
  
 +	corestats "github.com/xtls/xray-core/app/stats"
++	xctx "github.com/xtls/xray-core/common/ctx"
  	corenet "github.com/xtls/xray-core/common/net"
  	"github.com/xtls/xray-core/common/serial"
  	core "github.com/xtls/xray-core/core"
@@ -126,7 +91,7 @@ diff --git a/libv2ray_utils.go b/libv2ray_utils.go
  // Returns an empty string if the stats manager is not initialized or no counters exist.
  func (x *CoreController) QueryAllOutboundTrafficStats() string {
  	x.mu.Lock()
-@@ -34,18 +35,21 @@
+@@ -34,18 +36,21 @@ func (x *CoreController) QueryAllOutboundTrafficStats() string {
  
  	x.stats.VisitCounters(func(name string, counter corestats.Counter) bool {
  		parts := strings.Split(name, ">>>")
@@ -152,7 +117,7 @@ diff --git a/libv2ray_utils.go b/libv2ray_utils.go
  		b.WriteByte(',')
  		b.WriteString(direct)
  		b.WriteByte(',')
-@@ -57,8 +61,8 @@
+@@ -57,8 +62,8 @@ func (x *CoreController) QueryAllOutboundTrafficStats() string {
  }
  
  // MeasureDelay measures network latency to a specified URL through the current core instance
@@ -163,7 +128,17 @@ diff --git a/libv2ray_utils.go b/libv2ray_utils.go
  func (x *CoreController) MeasureDelay(url string) (int64, error) {
  	x.mu.Lock()
  	instance := x.instance
-@@ -160,7 +164,7 @@
+@@ -131,6 +136,9 @@ func newProbeInstance(ctx context.Context, configContent string) (*core.Instance
+ 
+ // measureInstDelay measures the delay for an instance to a given URL
+ func measureInstDelay(ctx context.Context, inst *core.Instance, url string) (int64, error) {
++	ctx, cancel := xctx.ContextWithParents(ctx, inst.Ctx)
++	defer cancel()
++
+ 	if url == "" {
+ 		url = "https://www.google.com/generate_204"
+ 	}
+@@ -160,7 +168,7 @@ func measureInstDelay(ctx context.Context, inst *core.Instance, url string) (int
  
  	defer tr.CloseIdleConnections()
  
