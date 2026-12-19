@@ -45,6 +45,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onLayoutRectChanged
@@ -257,9 +258,11 @@ fun FormPagedDropdownField(
 ) {
     val saver = remember(query) { DropdownQueryState.saver(query) }
     val queries = rememberSaveable(state, saver = saver) {
-        DropdownQueryState(state.text.toString(), query)
+        val initialText = Snapshot.withoutReadObservation { state.text.toString() }
+        DropdownQueryState(initialText, query)
     }
     var anchorRect by remember { mutableStateOf<IntRect?>(null) }
+    val anchorHolder = remember { AnchorRectHolder() }
 
     val listState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
@@ -268,7 +271,10 @@ fun FormPagedDropdownField(
     val currentOnQueryChange by rememberUpdatedState(onQueryChange)
     val expandOnUserEdit = remember(queries) {
         InputTransformation {
-            if (changes.changeCount > 0) queries.expanded = true
+            if (changes.changeCount > 0) {
+                anchorRect = anchorHolder.rect
+                queries.expanded = true
+            }
         }
     }
 
@@ -291,14 +297,21 @@ fun FormPagedDropdownField(
         expanded = queries.expanded,
         onExpandedChange = { newExpanded ->
             if (!enabled) return@ExposedDropdownMenuBox
-            if (newExpanded) queries.expanded = true else dismissDropdown()
+            if (newExpanded) {
+                anchorRect = anchorHolder.rect
+                queries.expanded = true
+            } else {
+                dismissDropdown()
+            }
         },
         modifier = modifier
             .fillMaxWidth()
             .then(rememberFormFieldVisibilityModifier())
             .padding(horizontal = FieldHorizontalPad, vertical = FieldVerticalPad)
             .onLayoutRectChanged(throttleMillis = 0, debounceMillis = 0) { bounds ->
-                anchorRect = bounds.boundsInWindow
+                val rect = bounds.boundsInWindow
+                anchorHolder.rect = rect
+                if (queries.expanded) anchorRect = rect
             }
     ) {
         OutlinedTextField(
@@ -319,18 +332,20 @@ fun FormPagedDropdownField(
                 .fillMaxWidth()
         )
 
-        val rect = anchorRect
-        if (queries.expanded && enabled && rect != null) {
-            PagedDropdownPopup(
-                anchor = rect,
-                items = items,
-                listState = listState,
-                onDismiss = dismissDropdown,
-                onPick = { picked ->
-                    queries.pick(state, picked)
-                    focusManager.clearFocus()
-                }
-            )
+        if (queries.expanded && enabled) {
+            val rect = anchorRect
+            if (rect != null) {
+                PagedDropdownPopup(
+                    anchor = rect,
+                    items = items,
+                    listState = listState,
+                    onDismiss = dismissDropdown,
+                    onPick = { picked ->
+                        queries.pick(state, picked)
+                        focusManager.clearFocus()
+                    }
+                )
+            }
         }
     }
 
@@ -418,12 +433,8 @@ private fun PagedDropdownPopup(
     val positionProvider = remember(viewport) {
         AnchoredDropdownPositionProvider(viewport)
     }
-    val currentOnDismiss by rememberUpdatedState(onDismiss)
-
-    Popup(
-        popupPositionProvider = positionProvider,
-        onDismissRequest = { currentOnDismiss() },
-        properties = PopupProperties(
+    val popupProperties = remember {
+        PopupProperties(
             // Stay non-focusable and below the IME so keyboard controls are not outside taps.
             flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
@@ -433,6 +444,13 @@ private fun PagedDropdownPopup(
             dismissOnClickOutside = true,
             usePlatformDefaultWidth = false
         )
+    }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+
+    Popup(
+        popupPositionProvider = positionProvider,
+        onDismissRequest = { currentOnDismiss() },
+        properties = popupProperties
     ) {
         Surface(
             shape = MaterialTheme.shapes.extraSmall,
@@ -544,6 +562,10 @@ private fun PagedDropdownRetry(@StringRes messageRes: Int, onRetry: () -> Unit) 
         trailingIcon = { Text(stringResource(R.string.action_retry), color = MaterialTheme.colorScheme.primary) },
         onClick = onRetry
     )
+}
+
+private class AnchorRectHolder {
+    var rect: IntRect? = null
 }
 
 /** Use Popup's live anchor bounds so scrolling during IME resize cannot leave a stale position. */
