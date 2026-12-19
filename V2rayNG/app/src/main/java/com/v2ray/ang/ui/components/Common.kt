@@ -40,6 +40,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -161,7 +162,8 @@ private fun SearchInputField(
     LaunchedEffect(Unit) {
         val _ = runCatching { focusRequester.requestFocus() }
     }
-    val clearSearch: () -> Unit = { state.clearText() }
+    val hasText by remember(state) { derivedStateOf { state.text.isNotEmpty() } }
+    val clearSearch = remember(state) { { state.clearText() } }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             state = state,
@@ -182,7 +184,7 @@ private fun SearchInputField(
                 .weight(1f)
                 .focusRequester(focusRequester)
         )
-        if (state.text.isNotEmpty()) {
+        if (hasText) {
             IconButton(onClick = clearSearch) {
                 Icon(
                     painter = painterResource(R.drawable.ic_clear_24dp),
