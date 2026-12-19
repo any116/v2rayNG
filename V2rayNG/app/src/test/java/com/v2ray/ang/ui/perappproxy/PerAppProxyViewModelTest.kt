@@ -66,19 +66,19 @@ class PerAppProxyViewModelTest {
     }
 
     @Test
-    fun failedSaveKeepsThePageOpenAndCanBeRetried() = runTest(dispatcher) {
+    fun failedSwitchWriteKeepsPreviousValueAndCanBeRetried() = runTest(dispatcher) {
         var fail = true
         val vm = viewModel { if (fail) error("could not save") }
 
         vm.onAction(PerAppProxyAction.PerAppProxyChanged(true))
-        vm.onAction(PerAppProxyAction.Back)
         mockStatic(Log::class.java).use { runCurrent() }
 
         assertTrue(vm.events.first() is BaseEvent.Message)
         assertFalse(vm.uiState.value.isClosing)
-        assertTrue(vm.uiState.value.perAppProxyEnabled)
+        assertFalse(vm.uiState.value.perAppProxyEnabled)
 
         fail = false
+        vm.onAction(PerAppProxyAction.PerAppProxyChanged(true))
         vm.onAction(PerAppProxyAction.Back)
         assertEquals(BaseEvent.Finish(BaseResult.Changed(restartService = true, refreshList = false)), vm.events.first())
     }

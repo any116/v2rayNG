@@ -39,9 +39,9 @@ class PerAppProxyViewModel @Inject constructor(
         if (state.isClosing) return
         when (action) {
             PerAppProxyAction.Back -> finish()
-            is PerAppProxyAction.ToggleApp -> editPreferences { copy(selected = toggled(action.packageName)) }
-            is PerAppProxyAction.PerAppProxyChanged -> editPreferences { copy(perAppProxyEnabled = action.enabled) }
-            is PerAppProxyAction.BypassModeChanged -> editPreferences { copy(bypassMode = action.enabled) }
+            is PerAppProxyAction.ToggleApp -> editSelection { toggled(action.packageName) }
+            is PerAppProxyAction.PerAppProxyChanged -> changeRoutingSwitch { copy(perAppProxyEnabled = action.enabled) }
+            is PerAppProxyAction.BypassModeChanged -> changeRoutingSwitch { copy(bypassMode = action.enabled) }
             PerAppProxyAction.SearchOpen -> setState { copy(searchActive = true) }
             PerAppProxyAction.SearchClose -> applyQuery("", searchActive = false, debounce = false)
             is PerAppProxyAction.QueryChanged -> changeQuery(action.value)
@@ -86,15 +86,19 @@ class PerAppProxyViewModel @Inject constructor(
         if (packageName in this) this - packageName else this + packageName
     }
 
-    private fun editPreferences(change: PerAppProxyPreferences.() -> PerAppProxyPreferences) {
+    private fun editSelection(change: (Set<String>) -> Set<String>) {
         selectionJob?.cancel()
-        updatePreferences(state.preferences().change())
+        val current = state.preferences()
+        val selected = change(current.selected)
+        if (selected == current.selected) return
+        updateSelection(selected)
     }
 
     private fun mutateVisible(operation: (Set<String>, Collection<String>) -> Set<String>) {
         if (!state.canMutateVisible) return
+        selectionJob?.cancel()
         val visible = state.apps.map { it.packageName }
-        editPreferences { copy(selected = operation(selected, visible), perAppProxyEnabled = true) }
+        updateSelection(operation(state.selected, visible), enableRouting = true)
     }
 
     private fun selectRecommended() = replaceSelection {
@@ -106,7 +110,7 @@ class PerAppProxyViewModel @Inject constructor(
             toastError()
             return@replaceSelection
         }
-        updatePreferences(state.preferences().copy(selected = selection, perAppProxyEnabled = true), notify = true)
+        updateSelection(selection, enableRouting = true, notify = true)
     }
 
     private fun importSelection() = replaceSelection {
@@ -123,8 +127,10 @@ class PerAppProxyViewModel @Inject constructor(
             toastError(R.string.toast_decoding_failed)
             return@replaceSelection
         }
-        updatePreferences(
-            PerAppProxyPreferences(selection.selected, perAppProxyEnabled = true, bypassMode = selection.bypassMode),
+        updateSelection(
+            selection.selected,
+            enableRouting = true,
+            bypassMode = selection.bypassMode,
             notify = true
         )
     }
@@ -152,16 +158,52 @@ class PerAppProxyViewModel @Inject constructor(
         if (repo.exportSelection(state.bypassMode, selection)) toastSuccess() else toastError()
     }
 
-    private fun updatePreferences(next: PerAppProxyPreferences, notify: Boolean = false) {
-        if (next == state.preferences() && !notify) return
-        setState {
-            copy(selected = next.selected, perAppProxyEnabled = next.perAppProxyEnabled, bypassMode = next.bypassMode)
+    private fun changeRoutingSwitch(change: PerAppProxyPreferences.() -> PerAppProxyPreferences) {
+        selectionJob?.cancel()
+        val previous = persistJob
+        persistJob = launch(onError = { if (!state.isClosing) toastError() }) {
+            previous?.join()
+            val current = state.preferences()
+            val next = current.change()
+            if (next == current) return@launch
+            savePreferences(next)
+            setState {
+                copy(
+                    perAppProxyEnabled = next.perAppProxyEnabled,
+                    bypassMode = next.bypassMode
+                )
+            }
         }
+    }
+
+    private fun updateSelection(
+        selected: Set<String>,
+        enableRouting: Boolean = false,
+        bypassMode: Boolean? = null,
+        notify: Boolean = false
+    ) {
+        val current = state.preferences()
+        val unchanged = selected == current.selected &&
+            (!enableRouting || current.perAppProxyEnabled) &&
+            (bypassMode == null || bypassMode == current.bypassMode)
+        if (unchanged && !notify) return
+        setState { copy(selected = selected) }
         val previous = persistJob
         persistJob = launch(loading = notify, onError = { if (!state.isClosing) toastError() }) {
             previous?.join()
-            savePreferences(next)
-            if (notify && !state.isClosing && next == state.preferences()) toastSuccess()
+            val latest = state.preferences()
+            val target = latest.copy(
+                perAppProxyEnabled = if (enableRouting) true else latest.perAppProxyEnabled,
+                bypassMode = bypassMode ?: latest.bypassMode
+            )
+            savePreferences(target)
+            setState {
+                copy(
+                    perAppProxyEnabled = target.perAppProxyEnabled,
+                    bypassMode = target.bypassMode
+                )
+            }
+            if (notify && !state.isClosing) toastSuccess()
         }
     }
 
