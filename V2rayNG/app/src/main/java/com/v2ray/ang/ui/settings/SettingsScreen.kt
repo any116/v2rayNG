@@ -9,9 +9,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -94,14 +95,14 @@ private val ContentBottomGap = 24.dp
 /** Collapse state is pure UI state; one holder replaces eight remembered booleans. */
 @Stable
 private class SectionState(expanded: Set<Section>) {
-    private val flags = mutableStateMapOf<Section, Boolean>().apply {
-        Section.entries.forEach { put(it, it in expanded) }
+    private val flags: Map<Section, MutableState<Boolean>> = Section.entries.associateWith { section ->
+        mutableStateOf(section in expanded)
     }
 
-    operator fun get(section: Section): Boolean = flags[section] == true
+    operator fun get(section: Section): Boolean = flags.getValue(section).value
 
     fun set(section: Section, expanded: Boolean) {
-        flags[section] = expanded
+        flags.getValue(section).value = expanded
     }
 
     private fun expandedNames(): List<String> = Section.entries.filter { get(it) }.map { it.name }
