@@ -5,11 +5,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +31,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
@@ -244,7 +245,6 @@ private fun ServerRowPlaceholder(modifier: Modifier = Modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
         ) {
             Spacer(Modifier.width(SelectionGutterWidth))
             Column(
@@ -273,10 +273,14 @@ private fun ServerRow(
     modifier: Modifier = Modifier
 ) {
     val clickGuard = remember { LongPressClickGuard() }
+    val selectionColor = MaterialTheme.colorScheme.primary
+    val bodyLarge = MaterialTheme.typography.bodyLarge
+    val remarksStyle = remember(bodyLarge) {
+        bodyLarge.copy(lineBreak = LineBreak.Paragraph)
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .trackLongPress(clickGuard)
             .selectable(
                 selected = isSelected,
@@ -285,21 +289,23 @@ private fun ServerRow(
                     if (!clickGuard.suppressSelection) callbacks.onSelect(row.guid)
                 }
             )
-    ) {
-        Box(Modifier.width(SelectionGutterWidth).fillMaxHeight()) {
-            if (isSelected) {
-                Row {
-                    Spacer(Modifier.width(SelectionBarInset))
-                    Box(
-                        Modifier
-                            .width(SelectionBarWidth)
-                            .fillMaxHeight()
-                            .padding(vertical = SelectionBarVerticalPadding)
-                            .background(MaterialTheme.colorScheme.primary)
+            .drawBehind {
+                if (isSelected) {
+                    val inset = SelectionBarInset.toPx()
+                    val barWidth = SelectionBarWidth.toPx()
+                    val verticalPadding = SelectionBarVerticalPadding.toPx()
+                    drawRect(
+                        color = selectionColor,
+                        topLeft = Offset(inset, verticalPadding),
+                        size = Size(
+                            width = barWidth,
+                            height = (size.height - verticalPadding * 2).coerceAtLeast(0f)
+                        )
                     )
                 }
             }
-        }
+    ) {
+        Spacer(Modifier.width(SelectionGutterWidth))
         Column(
             Modifier
                 .weight(1f)
@@ -309,7 +315,7 @@ private fun ServerRow(
                 Text(
                     row.remarks,
                     Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph),
+                    style = remarksStyle,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
