@@ -48,13 +48,13 @@ private val TabAlignSettleDelay = 48.milliseconds
 @Composable
 fun GroupTabBar(
     groups: List<GroupMapItem>,
-    selectedTabIndex: Int,
+    selectedTabIndexProvider: () -> Int,
     counts: (String) -> StateFlow<Int>,
     onTabClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (groups.isEmpty()) return
-    val safeIndex = selectedTabIndex.coerceIn(0, groups.lastIndex)
+    val safeIndex = selectedTabIndexProvider().coerceIn(0, groups.lastIndex)
     val scrollState = rememberScrollState()
     // Keyed by size only: remarks/count changes must not discard already measured widths.
     val tabWidths = remember(groups.size) { mutableStateListOf(*Array(groups.size) { 0 }) }

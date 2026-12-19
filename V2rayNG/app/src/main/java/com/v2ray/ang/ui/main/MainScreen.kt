@@ -388,7 +388,7 @@ private fun MainContent(
         if (groups.size > 1) {
             GroupTabBar(
                 groups = groups,
-                selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
+                selectedTabIndexProvider = { pagerState.currentPage },
                 counts = handles.slices.counts,
                 onTabClick = { index ->
                     groupIds.getOrNull(index)?.let { handles.dispatch(MainAction.SelectGroup(it)) }
