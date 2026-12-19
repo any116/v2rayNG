@@ -68,10 +68,6 @@ fun SubEditScreen(viewModel: SubEditViewModel) {
     val onAction = remember(viewModel) { viewModel::onAction }
     val host = remember(onAction) { SubEditHost(onAction) }
 
-    val prevItems = viewModel.slices.prevProfiles.collectAsLazyPagingItems()
-    val nextItems = viewModel.slices.nextProfiles.collectAsLazyPagingItems()
-    val prevQuery by viewModel.slices.prevQuery.collectAsStateWithLifecycle()
-    val nextQuery by viewModel.slices.nextQuery.collectAsStateWithLifecycle()
     val isEditFlow = remember(viewModel) {
         viewModel.uiState.map { it.isEdit }.distinctUntilChanged()
     }
@@ -110,17 +106,23 @@ fun SubEditScreen(viewModel: SubEditViewModel) {
             if (state.isReady) state.initialForm?.let(editor::initialize)
         }
 
-        if (state.isReady && editor.text.isInitialized) SubEditFields(
-            editor = editor,
-            fieldErrors = state.fieldErrors,
-            prevItems = prevItems,
-            prevQuery = prevQuery,
-            onPrevQueryChange = viewModel.slices.onPrevQueryChange,
-            nextItems = nextItems,
-            nextQuery = nextQuery,
-            onNextQueryChange = viewModel.slices.onNextQueryChange,
-            modifier = Modifier.fillMaxSize().imePadding()
-        )
+        if (state.isReady && editor.text.isInitialized) {
+            val prevItems = remember(viewModel) { viewModel.slices.prevProfiles }.collectAsLazyPagingItems()
+            val nextItems = remember(viewModel) { viewModel.slices.nextProfiles }.collectAsLazyPagingItems()
+            val prevQuery by viewModel.slices.prevQuery.collectAsStateWithLifecycle()
+            val nextQuery by viewModel.slices.nextQuery.collectAsStateWithLifecycle()
+            SubEditFields(
+                editor = editor,
+                fieldErrors = state.fieldErrors,
+                prevItems = prevItems,
+                prevQuery = prevQuery,
+                onPrevQueryChange = viewModel.slices.onPrevQueryChange,
+                nextItems = nextItems,
+                nextQuery = nextQuery,
+                onNextQueryChange = viewModel.slices.onNextQueryChange,
+                modifier = Modifier.fillMaxSize().imePadding()
+            )
+        }
 
         if (host.showDelete) {
             DeleteConfirmDialog(

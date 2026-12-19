@@ -57,8 +57,6 @@ fun RoutingEditScreen(
     val editor = rememberRoutingEditorState(documentKey = viewModel.uiState.value.ruleId)
     val onAction = remember(viewModel) { viewModel::onAction }
 
-    val outboundItems = viewModel.slices.outboundTags.collectAsLazyPagingItems()
-    val query by viewModel.slices.query.collectAsStateWithLifecycle()
     val isEditFlow = remember(viewModel) {
         viewModel.uiState.map { it.isEdit }.distinctUntilChanged()
     }
@@ -101,15 +99,19 @@ fun RoutingEditScreen(
         LaunchedEffect(state.isReady, state.ruleId) {
             if (state.isReady) state.initialForm?.let(editor::initialize)
         }
-        if (state.isReady && editor.text.isInitialized) RoutingEditForm(
-            state = state,
-            editor = editor,
-            outboundItems = outboundItems,
-            query = query,
-            onQueryChange = viewModel.slices.onQueryChange,
-            onAction = onAction,
-            modifier = Modifier.fillMaxSize().imePadding()
-        )
+        if (state.isReady && editor.text.isInitialized) {
+            val outboundItems = remember(viewModel) { viewModel.slices.outboundTags }.collectAsLazyPagingItems()
+            val query by viewModel.slices.query.collectAsStateWithLifecycle()
+            RoutingEditForm(
+                state = state,
+                editor = editor,
+                outboundItems = outboundItems,
+                query = query,
+                onQueryChange = viewModel.slices.onQueryChange,
+                onAction = onAction,
+                modifier = Modifier.fillMaxSize().imePadding()
+            )
+        }
         if (showDeleteDialog) {
             DeleteConfirmDialog(
                 message = stringResource(R.string.confirm_delete_routing_rule),

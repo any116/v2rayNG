@@ -50,7 +50,6 @@ fun ServerEditScreen(viewModel: ServerEditViewModel) {
     }
 
     val slices = viewModel.slices
-    val tagQuery by slices.tagQuery.collectAsStateWithLifecycle()
 
     val onAction = remember(viewModel) { viewModel::onAction }
     val onFetchCertificate: () -> Unit = remember(viewModel, editor) {
@@ -102,21 +101,24 @@ fun ServerEditScreen(viewModel: ServerEditViewModel) {
         val visibleErrors by remember(editor, state.fieldErrors) {
             derivedStateOf { editor.visibleErrors(state.fieldErrors) }
         }
-        if (state.isLoaded && editor.isInitialized) ServerEditContent(
-            configType = state.configType,
-            editor = editor,
-            fieldErrors = visibleErrors,
-            options = state.options,
-            isFetchingCert = state.isFetchingCert,
-            tagQuery = tagQuery,
-            onTagQueryChange = slices.onTagQueryChange,
-            slices = slices,
-            onFetchCertificate = onFetchCertificate,
-            onRemoveChainMember = onRemoveChainMember,
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding()
-        )
+        if (state.isLoaded && editor.isInitialized) {
+            val tagQuery by slices.tagQuery.collectAsStateWithLifecycle()
+            ServerEditContent(
+                configType = state.configType,
+                editor = editor,
+                fieldErrors = visibleErrors,
+                options = state.options,
+                isFetchingCert = state.isFetchingCert,
+                tagQuery = tagQuery,
+                onTagQueryChange = slices.onTagQueryChange,
+                slices = slices,
+                onFetchCertificate = onFetchCertificate,
+                onRemoveChainMember = onRemoveChainMember,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .imePadding()
+            )
+        }
 
         ServerEditDialogs(
             confirmDelete = confirmDelete,
