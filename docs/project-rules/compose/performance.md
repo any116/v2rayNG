@@ -133,6 +133,8 @@ LazyColumn(state = scrollStates.list(groupId), contentPadding = contentPadding) 
 - **占位行必须处理**：`enablePlaceholders = true` 时 `items[index]` 可能为 `null`，
   画一个和真实行同高同宽的骨架（`ServerRowPlaceholder`），避免滚动条跳动。
 - **`collectAsLazyPagingItems()` 的结果要 `remember` 住**，不要每帧重建流。
+  编辑页/表单里的下拉 Paging 流延迟到表单 ready 或下拉需要时再收集，不要在屏幕根
+  无条件收集（样板：`RoutingEditScreen` / `SubEditScreen` 在 ready 条件内收集）。
 - **滚动状态按分组保存**：`GroupScrollStates` 用 `rememberSaveable` + Saver 持有；单列和双列
   分别按分组 ID 保存 index / 像素 offset / 首行 guid / 实际分页 query，不序列化 Compose state
   或分页数据。没有 Android SavedState 的冷启动，使用 Room 设置表中按分组和布局保存的未筛选锚点；
@@ -148,8 +150,10 @@ LazyColumn(state = scrollStates.list(groupId), contentPadding = contentPadding) 
   不一致时丢弃旧种子并从顶部开始。空结果按 forward（append）到端判定完成，不用恒为 false 的
   refresh 结束标志；程序滚动被打断后必须结束 pending，否则后续位置记录会被持续忽略。
 - `HorizontalPager` 设 `beyondViewportPageCount = 0`，并给 `key = { groups[it].id }`。
-- 分页切换用 `snapshotFlow { pagerState.settledPage }.distinctUntilChanged()`，
-  不要监听 `currentPage`（滑动过程中每帧都变）。分组 ID 是恢复选择的唯一依据：
+- 分页切换（选中组同步）用 `snapshotFlow { pagerState.settledPage }.distinctUntilChanged()`，
+  不要在 `MainContent` 等上层组合作用域读取 `currentPage`（滑动过程中会随页码变化失效）。
+  标签栏高亮在 `GroupTabBar` 叶节点通过 provider 读取 `currentPage`，把重组限制在标签栏。
+  分组 ID 是恢复选择的唯一依据：
   先完成 Pager 对齐，再订阅页码变化；初次对齐不回写选择。临时列表缺少选中 ID 时
   不订阅、不回写，等该 ID 再出现后重新对齐（`MainGroupSelection.kt`）。
   标签点击直接 dispatch `SelectGroup(id)`，再由同一对齐流程滚动 Pager。
@@ -164,12 +168,15 @@ LazyColumn(state = scrollStates.list(groupId), contentPadding = contentPadding) 
   等布局就绪要有超时（`withTimeoutOrNull(LocateLayoutTimeoutMs)`，600ms）。
 - **下拉框用 Paging 时**用 `FormPagedDropdownField`：它用 bare `Popup` + `LazyColumn`
   而不是 `ExposedDropdownMenu`（后者内部是 `verticalScroll`，无法嵌套同方向懒列表），
-  输入去抖 250ms，并区分 refresh / append 的 `LoadState`。
+  输入去抖 250ms，并区分 refresh / append 的 `LoadState`。锚点坐标始终保存在非状态句柄，
+  只在展开时写入组合状态，避免表单滚动时 `onLayoutRectChanged` 逐帧触发重组。
 
 ## 5. 修饰符与布局
 
 - 能用 lambda 版就用 lambda 版：`Modifier.offset { }`、`Modifier.graphicsLayer { }`、
   `Modifier.drawBehind { }` —— 它们在 layout/draw 阶段读状态，不触发重组。
+- 列表行避免 `Modifier.height(IntrinsicSize.Min)` 等 intrinsic 测量；选中条、徽标等装饰
+  用 `Modifier.drawBehind` 绘制（样板：`ServerRow`），不要为 `fillMaxHeight` 子节点增加一次测量遍历。
 - 需要"按父约束的比例限宽"时用 `Modifier.layout { }` 而不是 `BoxWithConstraints`
   （后者是 SubcomposeLayout，代价高）。范本：`SnackBar.kt` 的 `maxWidthFraction`。
 - 不要为了加内边距而多包一层 `Box`；直接把 padding 加在目标组件的 `modifier` 上。
@@ -207,6 +214,10 @@ LazyColumn(state = scrollStates.list(groupId), contentPadding = contentPadding) 
   配置使用单例，`ScrollState` 的滚动条放在 `verticalScroll` 外侧。
 - 颜色集合：`appFieldColors()` 集中构建，内部对 `selectionColors` 做 `remember(secondary)`。
 - 派生集合、Regex、DateFormat：`remember(key) { … }` 或直接放 ViewModel。
+- 只根据 `TextFieldState.text` 切换清空按钮等小控件时，用 `derivedStateOf` 只订阅布尔结果
+  （样板：`SearchInputField`），不要在组合体直接读取 `state.text`。
+- 按 key 分组的折叠/展开状态用独立 `mutableStateOf`（样板：`SectionState`），不要共享
+  `SnapshotStateMap`：读取会记录整张 map，任一 key 写入都会使所有读取方失效。
 - 枚举列表遍历（`XxxMenuItem.entries`）是常量，可直接用。
 
 ## 7. 副作用

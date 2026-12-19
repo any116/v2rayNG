@@ -98,7 +98,12 @@
 - [ ] 所有 lazy 列表项有 `key`；异构列表有 `contentType`
 - [ ] Paging 列表用 `items.itemKey { it.guid }` / `items.itemContentType { … }`
 - [ ] Paging 占位行（`items[index] == null`）已处理
-- [ ] `collectAsLazyPagingItems()` 的结果被 `remember` 住
+- [ ] `collectAsLazyPagingItems()` 的结果被 `remember` 住；下拉 Paging 流不在屏幕根无条件收集
+- [ ] 布局回调（`onLayoutRectChanged` / `onGloballyPositioned`）不写组合期读取的状态；
+      锚点等坐标放非状态句柄，只在需要时更新状态
+- [ ] 列表行没有 `IntrinsicSize.Min` 等 intrinsic 测量；装饰用 `drawBehind` 绘制
+- [ ] `TextFieldState.text` 等高频文本读取用 `derivedStateOf` / lambda 下沉，不在组合体直接读取
+- [ ] 按 key 的 UI 状态不共享 `SnapshotStateMap` 整表订阅
 - [ ] 列表项内部没有订阅大流、没有做计算
 - [ ] composition 中没有正则、排序、过滤、IO、字符串重拼装
 - [ ] 默认参数不是新建对象（用 `Companion.Default` 单例）
