@@ -18,7 +18,9 @@ import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.dto.connection.RealPingEvent
+import com.v2ray.ang.dto.profile.ProfileOrderChangedNotification
 import com.v2ray.ang.enums.platform.NotificationChannelType
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.helper.NotificationHelper
 import com.v2ray.ang.service.RealPingWorkerService
 import com.v2ray.ang.service.TestResultWriter
@@ -137,6 +139,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
         }
         var hasFailure = inputData.getBoolean(KEY_HAS_FAILURE, false)
         val retryableSubIds = mutableListOf<String>()
+        val orderChangedSubscriptionIds = mutableListOf<String>()
         var terminalFailure = false
 
         try {
@@ -163,9 +166,18 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
                         }
                         if (outcome.failed && !outcome.retryable) hasFailure = true
                         if (outcome.retryable) retryableSubIds += subId
+                        if (outcome.orderChanged) orderChangedSubscriptionIds += subId
                         if (outcome.terminalFailure) terminalFailure = true
                     }
                 }
+            }
+
+            if (orderChangedSubscriptionIds.isNotEmpty()) {
+                MessageHelper.sendMsg2UI(
+                    applicationContext,
+                    AppConfig.MSG_PROFILE_ORDER_CHANGED,
+                    ProfileOrderChangedNotification(orderChangedSubscriptionIds.distinct())
+                )
             }
 
             if (terminalFailure) {
@@ -235,6 +247,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
 
         var updated = false
         var schedulingFailed = false
+        var orderChanged = false
         if (forced || Prefs.bool(AppConfig.PREF_UPDATE_SUBSCRIPTION, false)) {
             updateStarted = true
             val result = AngConfigManager.updateConfigViaSub(subItem, rescheduleAfterSuccess = false)
@@ -302,6 +315,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
                         content = subItem.remarks,
                     )
                     AngConfigManager.sortByTestResultsForSub(subId)
+                    orderChanged = true
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -311,7 +325,7 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
         }
 
         LogUtil.i(AppConfig.TAG, "SubscriptionUpdateWorker: finished ${subItem.remarks}")
-        return UpdateOutcome(updated = updated, failed = schedulingFailed)
+        return UpdateOutcome(updated = updated, failed = schedulingFailed, orderChanged = orderChanged)
     }
 
     private fun createForegroundInfo(): ForegroundInfo = NotificationHelper.foregroundInfo(
@@ -470,7 +484,8 @@ class SubscriptionUpdateWorker @AssistedInject constructor(
         val updated: Boolean,
         val retryable: Boolean = false,
         val terminalFailure: Boolean = false,
-        val failed: Boolean = false
+        val failed: Boolean = false,
+        val orderChanged: Boolean = false
     )
 
     private enum class TestPhaseResult {

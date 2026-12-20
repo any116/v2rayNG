@@ -28,6 +28,7 @@ import com.v2ray.ang.dto.connection.ConnectionTestResult
 import com.v2ray.ang.dto.connection.TestNotification
 import com.v2ray.ang.dto.connection.TestServiceMessage
 import com.v2ray.ang.dto.profile.GroupMapItem
+import com.v2ray.ang.dto.profile.ProfileOrderChangedNotification
 import com.v2ray.ang.dto.profile.ServerRowItem
 import com.v2ray.ang.dto.profile.ServerScrollPosition
 import com.v2ray.ang.dto.profile.ServerScrollPositions
@@ -74,6 +75,7 @@ sealed interface MainServiceEvent {
     data class MeasureConfigNotify(val requestId: String, val progress: String) : MainServiceEvent
     data class MeasureConfigFinish(val requestId: String) : MainServiceEvent
     data class MeasureConfigCanceled(val requestId: String) : MainServiceEvent
+    data class ProfileOrderChanged(val subscriptionIds: List<String>) : MainServiceEvent
 }
 
 /**
@@ -141,6 +143,9 @@ open class MainRepository @Inject constructor(
                 AppConfig.MSG_MEASURE_CONFIG_CANCELED -> data
                     .serializable<TestNotification>("content")
                     ?.let { MainServiceEvent.MeasureConfigCanceled(it.requestId) }
+                AppConfig.MSG_PROFILE_ORDER_CHANGED -> data
+                    .serializable<ProfileOrderChangedNotification>("content")
+                    ?.let { MainServiceEvent.ProfileOrderChanged(it.subscriptionIds) }
                 else -> null
             }
             event?.let { _serviceEvents.tryEmit(it) }

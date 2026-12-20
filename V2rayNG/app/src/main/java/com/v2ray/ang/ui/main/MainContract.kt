@@ -53,6 +53,7 @@ data class MainUiState(
 sealed interface MainAction : BaseAction {
     data object Initialize : MainAction
     data object CheckForUpdates : MainAction
+    data class ScreenVisibilityChanged(val visible: Boolean) : MainAction
 
     /**
      * The first list page has settled (rows, an empty result, or an error) — or the group list

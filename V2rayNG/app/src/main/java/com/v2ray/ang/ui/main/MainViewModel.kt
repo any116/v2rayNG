@@ -164,6 +164,7 @@ class MainViewModel @Inject constructor(
     private var autoCheckPreRelease: Boolean? = null
 
     private var initialized = false
+    private var mainScreenVisible = false
     private val groupsReady = CompletableDeferred<Unit>()
     private val firstPageShown = CompletableDeferred<Unit>()
     private var selectionSeeded = false
@@ -223,6 +224,7 @@ class MainViewModel @Inject constructor(
         when (action) {
             MainAction.Initialize -> initialize()
             MainAction.CheckForUpdates -> checkForUpdatesAutomatically()
+            is MainAction.ScreenVisibilityChanged -> mainScreenVisible = action.visible
             MainAction.FirstPageShown -> onFirstPageShown()
             MainAction.RefreshGroups -> repo.refreshGroups()
             MainAction.ToggleService -> if (state.isRunning) platform(MainEvent.StopService) else startCore()
@@ -463,11 +465,23 @@ class MainViewModel @Inject constructor(
             is MainServiceEvent.MeasureDelayResult -> onCurrentTestResult(event.requestId, event.result)
             is MainServiceEvent.MeasureDelayCanceled -> onCurrentTestCanceled(event.requestId)
             is MainServiceEvent.MeasureConfigNotify -> onBatchProgress(event.requestId, event.progress)
+            is MainServiceEvent.ProfileOrderChanged -> onProfileOrderChanged(event.subscriptionIds)
             // Row delays now arrive through the profile_stats PagingSource invalidation.
             is MainServiceEvent.MeasureConfigSuccess -> Unit
             is MainServiceEvent.MeasureConfigFinish -> releaseBatch(event.requestId)
             is MainServiceEvent.MeasureConfigCanceled -> releaseBatch(event.requestId)
         }
+    }
+
+    private fun onProfileOrderChanged(subscriptionIds: List<String>) {
+        if (!mainScreenVisible) return
+        val groupId = when {
+            state.selectedGroupId.isEmpty() && state.groups.any { it.id.isEmpty() } -> ""
+            state.selectedGroupId in subscriptionIds -> state.selectedGroupId
+            else -> return
+        }
+        synchronized(pagerLock) { pagers.remove(groupId)?.scope?.cancel() }
+        platform(MainEvent.ScrollToTop(groupId))
     }
 
     private fun onRunningChanged(running: Boolean, keepTestingText: Boolean = false) {

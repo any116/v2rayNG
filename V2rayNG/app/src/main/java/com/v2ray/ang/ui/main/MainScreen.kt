@@ -68,9 +68,13 @@ fun MainScreen(
     val drawerState = rememberMainPushDrawerState()
     val dispatch = remember(viewModel) { viewModel::onAction }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME, lifecycleOwner) {
+        dispatch(MainAction.ScreenVisibilityChanged(true))
         predictiveBackState?.onBackFinished()
         drawerState.onDestinationResumed()
         dispatch(MainAction.CheckForUpdates)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE, lifecycleOwner) {
+        dispatch(MainAction.ScreenVisibilityChanged(false))
     }
     var fileImportGroupId by rememberSaveable { mutableStateOf<String?>(null) }
     val pickFile = LocalPlatformActions.current.rememberFilePicker { uri ->

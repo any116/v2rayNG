@@ -215,7 +215,9 @@ object AppConfig {
     const val MSG_MEASURE_CONFIG_NOTIFY = 73
     const val MSG_MEASURE_CONFIG_FINISH = 74
     const val MSG_MEASURE_CONFIG_CANCELED = 75
+    const val MSG_PROFILE_ORDER_CHANGED = 76
     // Legacy protocol code kept out of numeric order for protocol compatibility; do not reuse.
+
     const val MSG_WARN_INSECURE = 9
     const val MSG_LOCALE_CHANGED = 10
     const val MSG_WARN_ROOT_LAN_SHARING = 13
