@@ -36,7 +36,7 @@ android {
             minorApiLevel = 2
         }
     }
-    ndkVersion = providers.gradleProperty("NDK_VERSION").getOrElse("30.0.16248370")
+    ndkVersion = providers.gradleProperty("NDK_VERSION").getOrElse("31.0.16996043")
     val abiFilterList = providers.gradleProperty("ABI_FILTERS")
         .map { it.split(';') }
         .getOrElse(emptyList())

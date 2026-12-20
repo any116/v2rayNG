@@ -9,7 +9,7 @@ on:
 permissions: write-all
 
 env:
-  NDK_VERSION: 30.0.16248370
+  NDK_VERSION: 31.0.16996043
 
 jobs:
   build:
@@ -38,7 +38,7 @@ jobs:
     - name: Install NDK
       run: |
         echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
-          --channel=0 \
+          --channel=1 \
           --install "ndk;$NDK_VERSION"
         echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> $GITHUB_ENV
         sed -i 's/JNI_VERSION_1_4/JNI_VERSION_1_6/g' hev-socks5-tunnel/src/hev-jni.c

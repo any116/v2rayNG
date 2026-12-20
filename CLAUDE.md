@@ -42,7 +42,7 @@ bash compile-hevtun.sh   # 构建 hev-socks5-tunnel（需要 NDK_HOME）→ libs
 ## SDK / 版本
 
 - `compileSdk 37.2`、`targetSdk 37`、`minSdk 24`、JVM 17（`coreLibraryDesugaring` 已开启）
-- Kotlin 2.5.0、AGP 9.5.3、KSP 2.3.15
+- Kotlin 2.5.0、AGP 9.5.3、KSP 2.3.16
 - `versionCode 746` / `versionName 2.3.6`（`app/build.gradle.kts`）
 - 渠道维度 `distribution`：`fdroid`（`applicationIdSuffix .fdroid`）与 `playstore`
 - `generateLocaleConfig = true`，`localeFilters` = en / zh-rCN / zh-rTW / vi / ru / fa / ar / bn / bqi-rIR
@@ -58,12 +58,12 @@ bash compile-hevtun.sh   # 构建 hev-socks5-tunnel（需要 NDK_HOME）→ libs
 
 | 依赖 | 版本 | 说明 |
 | --- | --- | --- |
-| Compose BOM Alpha | `2026.12.00` | foundation / ui / tooling 都由 BOM 对齐 |
-| Material3 | `1.6.0-alpha02` | 非下拉菜单使用 8.dp 原生可拖动滚动条 |
+| Compose BOM Alpha | `2026.12.01` | foundation / ui / tooling 都由 BOM 对齐 |
+| Material3 | `1.6.0-alpha03` | 非下拉菜单使用 8.dp 原生可拖动滚动条 |
 | Room 3 | `3.0.3` | `androidx.room3:room3-runtime/compiler/paging/testing`，KSP only |
 | SQLite driver | `sqlite-bundled` `2.7.1` | `BundledSQLiteDriver`；单测用 `sqlite-bundled-jvm` |
 | Paging | `3.5.3` | runtime / compose / common / testing |
-| Hilt | `2.60.1` | `hilt-android` + `hilt-android-compiler`(KSP) |
+| Hilt | `2.61` | `hilt-android` + `hilt-android-compiler`(KSP) |
 | androidx.hilt | `1.4.0` | `hilt-work` + `hilt-compiler`，@HiltWorker 用 |
 | Glance | `1.3.0-alpha02` | 桌面组件（`:bg` 进程） |
 | AboutLibraries | `15.3.0` | 许可页；固定提交 `app/src/main/assets/aboutlibraries.json`，运行时读取 |
@@ -71,8 +71,8 @@ bash compile-hevtun.sh   # 构建 hev-socks5-tunnel（需要 NDK_HOME）→ libs
 | Coroutines | `1.11.0` | |
 | Serialization | `1.13.0` | `kotlinx-serialization-core` + `kotlin-serialization` 插件，类型安全导航路由用 |
 | WorkManager | `2.12.0` | 含 `work-multiprocess` |
-| CameraX | `1.7.0` | 扫码，配合 zxing core 3.5.4 |
-| Coil | `3.6.3` | `io.coil-kt.coil3:coil-compose`，只用于分应用代理的应用图标 |
+| CameraX | `1.7.0` | 扫码，配合 zxing core 3.6.0 |
+| Coil | `3.7.0` | `io.coil-kt.coil3:coil-compose`，只用于分应用代理的应用图标 |
 | reorderable | `3.1.0` | `sh.calvin.reorderable`，列表拖拽排序 |
 | Lifecycle | `2.11.1` | 含 `lifecycle-runtime-compose` |
 
@@ -303,7 +303,7 @@ UI 侧的接收点只有一个：`MainRepository` 内部的 `BroadcastReceiver` 
 ## CI/CD
 
 `.github/workflows/build.yml`（触发分支为 `new`，可 `workflow_dispatch`）：
-拉取子模块 → 装 SDK 37.2 / build-tools 37.0.0 / NDK 30.0.16248370 →
+拉取子模块 → 装 SDK 37.2 / build-tools 37.0.0 / NDK 31.0.16996043 →
 `compile-hevtun.sh`（带 cache）→ AAR 拷进 `app/libs/` →
 `./gradlew assembleRelease --build-cache --parallel --daemon --warning-mode all` → 发 Release。
 构建后检查 `fdroidRelease` / `playstoreRelease` 的 `app/build/outputs/mapping/<variant>/mapping.txt`

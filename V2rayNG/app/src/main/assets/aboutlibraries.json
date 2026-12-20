@@ -2,10 +2,10 @@
   "libraries": [
     {
       "uniqueId": "androidx.activity:activity",
-      "artifactVersion": "1.13.0",
+      "artifactVersion": "1.13.1",
       "name": "Activity",
       "description": "Provides the base Activity subclass and the relevant hooks to build a composable structure on top.",
-      "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.13.0",
+      "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.13.1",
       "developers": [
         {
           "name": "The Android Open Source Project"
@@ -24,10 +24,10 @@
     },
     {
       "uniqueId": "androidx.activity:activity-compose",
-      "artifactVersion": "1.13.0",
+      "artifactVersion": "1.13.1",
       "name": "Activity Compose",
       "description": "Compose integration with Activity",
-      "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.13.0",
+      "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.13.1",
       "developers": [
         {
           "name": "The Android Open Source Project"
@@ -46,10 +46,10 @@
     },
     {
       "uniqueId": "androidx.activity:activity-ktx",
-      "artifactVersion": "1.13.0",
+      "artifactVersion": "1.13.1",
       "name": "Activity Kotlin Extensions",
       "description": "Kotlin extensions for 'activity' artifact",
-      "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.13.0",
+      "website": "https://developer.android.com/jetpack/androidx/releases/activity#1.13.1",
       "developers": [
         {
           "name": "The Android Open Source Project"
@@ -390,7 +390,7 @@
     },
     {
       "uniqueId": "androidx.compose.animation:animation",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Animation",
       "description": "Compose animation library",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-animation#1.13.1",
@@ -412,7 +412,7 @@
     },
     {
       "uniqueId": "androidx.compose.animation:animation-core",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Animation Core",
       "description": "Animation engine and animation primitives that are the building blocks of the Compose animation library",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-animation#1.13.1",
@@ -434,7 +434,7 @@
     },
     {
       "uniqueId": "androidx.compose.foundation:foundation",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Foundation",
       "description": "Higher level abstractions of the Compose UI primitives. This library is design system agnostic, providing the high-level building blocks for both application and design-system developers",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-foundation#1.13.1",
@@ -456,7 +456,7 @@
     },
     {
       "uniqueId": "androidx.compose.foundation:foundation-layout",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Layouts",
       "description": "Compose layout implementations",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-foundation#1.13.1",
@@ -478,7 +478,7 @@
     },
     {
       "uniqueId": "androidx.compose.material3:material3",
-      "artifactVersion": "1.6.0-alpha02",
+      "artifactVersion": "1.6.0-alpha03",
       "name": "Compose Material3 Components",
       "description": "Compose Material You Design Components library",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-material3#1.5.0",
@@ -500,7 +500,7 @@
     },
     {
       "uniqueId": "androidx.compose.material3:material3-ripple",
-      "artifactVersion": "1.6.0-alpha02",
+      "artifactVersion": "1.6.0-alpha03",
       "name": "Compose Material3 Ripple",
       "description": "Building block APIs to build ripples that follow a Material 3 specification.",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-material3#1.5.0",
@@ -522,7 +522,7 @@
     },
     {
       "uniqueId": "androidx.compose.material:material-ripple",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Material Ripple",
       "description": "Material ripple used to build interactive components",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-material#1.13.1",
@@ -544,7 +544,7 @@
     },
     {
       "uniqueId": "androidx.compose.remote:remote-core",
-      "artifactVersion": "1.0.0-alpha25",
+      "artifactVersion": "1.0.0-alpha26",
       "name": "Remote Compose Core",
       "description": "Java core for RemoteCompose document player",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-remote#1.0.0-alpha14",
@@ -566,7 +566,7 @@
     },
     {
       "uniqueId": "androidx.compose.remote:remote-creation",
-      "artifactVersion": "1.0.0-alpha25",
+      "artifactVersion": "1.0.0-alpha26",
       "name": "Remote Compose Creation",
       "description": "Provides a procedural API to create RemoteCompose documents",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-remote#1.0.0-alpha14",
@@ -588,7 +588,7 @@
     },
     {
       "uniqueId": "androidx.compose.remote:remote-creation-core",
-      "artifactVersion": "1.0.0-alpha25",
+      "artifactVersion": "1.0.0-alpha26",
       "name": "Remote Compose Creation Core",
       "description": "Java core for RemoteCompose document creation",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-remote#1.0.0-alpha14",
@@ -610,7 +610,7 @@
     },
     {
       "uniqueId": "androidx.compose.runtime:runtime",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Runtime",
       "description": "Tree composition support for code generated by the Compose compiler plugin and corresponding public API",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.1",
@@ -632,7 +632,7 @@
     },
     {
       "uniqueId": "androidx.compose.runtime:runtime-annotation",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Runtime Annotation",
       "description": "Provides Compose-specific annotations used by the compiler and tooling",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.1",
@@ -654,7 +654,7 @@
     },
     {
       "uniqueId": "androidx.compose.runtime:runtime-retain",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Runtime Retain",
       "description": "Preserve state in composable methods across configuration changes and other transient content destruction scenarios",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.1",
@@ -676,7 +676,7 @@
     },
     {
       "uniqueId": "androidx.compose.runtime:runtime-saveable",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Saveable",
       "description": "Compose components that allow saving and restoring the local ui state",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-runtime#1.13.1",
@@ -698,7 +698,7 @@
     },
     {
       "uniqueId": "androidx.compose.ui:ui",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose UI",
       "description": "Compose UI primitives. This library contains the primitives that form the Compose UI Toolkit, such as drawing, measurement and layout.",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1",
@@ -720,7 +720,7 @@
     },
     {
       "uniqueId": "androidx.compose.ui:ui-geometry",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Geometry",
       "description": "Compose classes related to dimensions without units",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1",
@@ -742,7 +742,7 @@
     },
     {
       "uniqueId": "androidx.compose.ui:ui-graphics",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Graphics",
       "description": "Compose graphics",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1",
@@ -764,7 +764,7 @@
     },
     {
       "uniqueId": "androidx.compose.ui:ui-text",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose UI Text",
       "description": "Compose Text primitives and utilities",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1",
@@ -786,7 +786,7 @@
     },
     {
       "uniqueId": "androidx.compose.ui:ui-tooling-preview",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose UI Preview Tooling",
       "description": "Compose tooling library API. This library provides the API required to declare @Preview composables in user apps.",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1",
@@ -808,7 +808,7 @@
     },
     {
       "uniqueId": "androidx.compose.ui:ui-unit",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Unit",
       "description": "Compose classes for simple units",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1",
@@ -830,7 +830,7 @@
     },
     {
       "uniqueId": "androidx.compose.ui:ui-util",
-      "artifactVersion": "1.14.0-alpha02",
+      "artifactVersion": "1.14.0-alpha03",
       "name": "Compose Util",
       "description": "Internal Compose utilities used by other modules",
       "website": "https://developer.android.com/jetpack/androidx/releases/compose-ui#1.13.1",
@@ -896,10 +896,10 @@
     },
     {
       "uniqueId": "androidx.core:core",
-      "artifactVersion": "1.19.1",
+      "artifactVersion": "1.20.0",
       "name": "Core",
       "description": "Provides backward-compatible implementations of Android platform APIs and features.",
-      "website": "https://developer.android.com/jetpack/androidx/releases/core#1.19.1",
+      "website": "https://developer.android.com/jetpack/androidx/releases/core#1.20.0",
       "developers": [
         {
           "name": "The Android Open Source Project"
@@ -940,10 +940,10 @@
     },
     {
       "uniqueId": "androidx.core:core-ktx",
-      "artifactVersion": "1.19.1",
+      "artifactVersion": "1.20.0",
       "name": "Core Kotlin Extensions",
       "description": "Kotlin extensions for 'core' artifact",
-      "website": "https://developer.android.com/jetpack/androidx/releases/core#1.19.1",
+      "website": "https://developer.android.com/jetpack/androidx/releases/core#1.20.0",
       "developers": [
         {
           "name": "The Android Open Source Project"
@@ -2653,7 +2653,7 @@
     },
     {
       "uniqueId": "com.google.dagger:dagger",
-      "artifactVersion": "2.60.1",
+      "artifactVersion": "2.61",
       "name": "Dagger",
       "description": "A fast dependency injector for Android and Java.",
       "website": "https://github.com/google/dagger",
@@ -2677,7 +2677,7 @@
     },
     {
       "uniqueId": "com.google.dagger:dagger-lint-aar",
-      "artifactVersion": "2.60.1",
+      "artifactVersion": "2.61",
       "name": "Dagger Lint Rules AAR Distribution",
       "description": "A fast dependency injector for Android and Java.",
       "website": "https://github.com/google/dagger",
@@ -2701,7 +2701,7 @@
     },
     {
       "uniqueId": "com.google.dagger:hilt-android",
-      "artifactVersion": "2.60.1",
+      "artifactVersion": "2.61",
       "name": "Hilt Android",
       "description": "A fast dependency injector for Android and Java.",
       "website": "https://github.com/google/dagger",
@@ -2725,7 +2725,7 @@
     },
     {
       "uniqueId": "com.google.dagger:hilt-core",
-      "artifactVersion": "2.60.1",
+      "artifactVersion": "2.61",
       "name": "Hilt Core",
       "description": "A fast dependency injector for Android and Java.",
       "website": "https://github.com/google/dagger",
@@ -2794,7 +2794,7 @@
     },
     {
       "uniqueId": "com.google.zxing:core",
-      "artifactVersion": "3.5.4",
+      "artifactVersion": "3.6.0",
       "name": "ZXing Core",
       "description": "Core barcode encoding/decoding library",
       "website": "https://github.com/zxing/zxing/core",
@@ -2914,7 +2914,7 @@
     },
     {
       "uniqueId": "io.coil-kt.coil3:coil",
-      "artifactVersion": "3.6.3",
+      "artifactVersion": "3.7.0",
       "name": "coil",
       "description": "An image loading library for Android and Compose Multiplatform.",
       "website": "https://github.com/coil-kt/coil",
@@ -2934,7 +2934,7 @@
     },
     {
       "uniqueId": "io.coil-kt.coil3:coil-compose",
-      "artifactVersion": "3.6.3",
+      "artifactVersion": "3.7.0",
       "name": "coil-compose",
       "description": "An image loading library for Android and Compose Multiplatform.",
       "website": "https://github.com/coil-kt/coil",
@@ -2954,7 +2954,7 @@
     },
     {
       "uniqueId": "io.coil-kt.coil3:coil-compose-core",
-      "artifactVersion": "3.6.3",
+      "artifactVersion": "3.7.0",
       "name": "coil-compose-core",
       "description": "An image loading library for Android and Compose Multiplatform.",
       "website": "https://github.com/coil-kt/coil",
@@ -2974,7 +2974,7 @@
     },
     {
       "uniqueId": "io.coil-kt.coil3:coil-core",
-      "artifactVersion": "3.6.3",
+      "artifactVersion": "3.7.0",
       "name": "coil-core",
       "description": "An image loading library for Android and Compose Multiplatform.",
       "website": "https://github.com/coil-kt/coil",

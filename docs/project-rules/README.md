@@ -42,9 +42,9 @@
 
 | 项 | 版本 |
 | --- | --- |
-| Kotlin / AGP | 2.5.0 / 9.5.3（KSP 2.3.15） |
-| Compose BOM Alpha / Material3 | 2026.12.00 / 1.6.0-alpha02 |
-| Hilt / androidx.hilt | 2.60.1 / 1.4.0 |
+| Kotlin / AGP | 2.5.0 / 9.5.3（KSP 2.3.16） |
+| Compose BOM Alpha / Material3 | 2026.12.01 / 1.6.0-alpha03 |
+| Hilt / androidx.hilt | 2.61 / 1.4.0 |
 | Room 3 / SQLite driver | 3.0.3 / sqlite-bundled 2.7.1 |
 | Paging | 3.5.3 |
 | Glance | 1.3.0-alpha02 |
