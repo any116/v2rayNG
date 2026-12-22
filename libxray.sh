@@ -47,6 +47,6 @@ go get golang.org/x/mobile@latest "github.com/xtls/reality@$reality_version"
 go mod tidy -v
 
 tar --exclude=.git -czf ../xraylite_android.tar.gz * .[!.]* .??*
-gomobile bind -v -androidapi 24 -target android/arm64 -trimpath -ldflags="-s -w -buildid=" ./
+gomobile bind -v -androidapi 24 -target android/arm64 -trimpath -ldflags="-s -w -buildid= -checklinkname=0" ./
 
 echo "Sucess build androidlibxraylite.aar"
