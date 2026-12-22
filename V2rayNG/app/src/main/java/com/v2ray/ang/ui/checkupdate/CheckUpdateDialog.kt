@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.update.UpdateInfo
+import com.v2ray.ang.ui.components.AppAlertDialog
 import com.v2ray.ang.ui.components.ScrollbarConfig
 import com.v2ray.ang.ui.components.verticalScrollbar
 
@@ -28,7 +28,7 @@ internal fun UpdateDialog(
     modifier: Modifier = Modifier
 ) {
     val notesScrollState = rememberScrollState()
-    AlertDialog(
+    AppAlertDialog(
         modifier = modifier,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.update_new_version_found, update.version)) },
@@ -55,7 +55,6 @@ internal fun UpdateDialog(
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.action_cancel))
             }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+        }
     )
 }

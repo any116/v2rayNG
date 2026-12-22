@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.isCrossWindowBlurEnabled
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,13 +54,58 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.v2ray.ang.R
 
 private val DialogGap = 8.dp
+private val DialogBackgroundBlurRadius = 30.dp
+private const val LightDialogAlpha = 0.68f
+private const val DarkDialogAlpha = 0.78f
+private const val BlurredDialogScrimAlpha = 0.20f
+private const val OpaqueDialogScrimAlpha = 0.40f
 private val OptionVerticalPad = 12.dp
 private val OptionHorizontalPad = 4.dp
 private val ConfirmIconSize = 18.dp
 private const val OptionContentType = "select-option"
+
+@Composable
+internal fun AppAlertDialog(
+    onDismissRequest: () -> Unit,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val blurEnabled = LocalWindowInfo.current.isCrossWindowBlurEnabled
+    val shape = AlertDialogDefaults.shape
+    val colors = MaterialTheme.colorScheme
+    val containerColor = when {
+        !blurEnabled -> AlertDialogDefaults.containerColor
+        LocalDarkTheme.current -> colors.surfaceContainerHigh.copy(alpha = DarkDialogAlpha)
+        else -> colors.surfaceContainerLow.copy(alpha = LightDialogAlpha)
+    }
+    val properties = remember(shape, blurEnabled) {
+        DialogProperties(
+            backgroundBlurRadius = if (blurEnabled) DialogBackgroundBlurRadius else 0.dp,
+            blurBehindRadius = 0.dp,
+            scrimAlpha = if (blurEnabled) BlurredDialogScrimAlpha else OpaqueDialogScrimAlpha,
+            windowShape = shape
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        title = title,
+        text = text,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
+        shape = shape,
+        containerColor = containerColor,
+        properties = properties
+    )
+}
 
 /** Delegate each field's text and directed selection to the foundation saver. */
 internal val InputFieldStatesSaver: Saver<List<TextFieldState>, Any> = TextFieldStateListSaver
@@ -74,7 +122,7 @@ fun ConfirmDialog(
     confirmContentDescription: String? = null
 ) {
     var confirmed by remember(message, title) { mutableStateOf(false) }
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = title?.let { { Text(it) } },
         text = {
@@ -107,8 +155,7 @@ fun ConfirmDialog(
         },
         dismissButton = dismissText?.let { text ->
             { TextButton(onClick = onDismiss) { Text(text) } }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+        }
     )
 }
 
@@ -167,7 +214,7 @@ fun InputDialog(
     onConfirm: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -187,8 +234,7 @@ fun InputDialog(
                 Text(confirmText)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(dismissText) } },
-        containerColor = MaterialTheme.colorScheme.surface
+        dismissButton = { TextButton(onClick = onDismiss) { Text(dismissText) } }
     )
 }
 
@@ -242,7 +288,7 @@ private fun InputDialogField(field: InputField) {
 @Composable
 fun QRCodeDialog(bitmap: Bitmap?, onDismiss: () -> Unit) {
     if (bitmap == null) return
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         text = {
             Image(
@@ -255,8 +301,7 @@ fun QRCodeDialog(bitmap: Bitmap?, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+        }
     )
 }
 
@@ -271,7 +316,7 @@ fun <T> SelectListDialog(
     showRadio: Boolean = false,
     optionKey: (T) -> Any = { it as Any }
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismiss,
         title = title?.let { { Text(it) } },
         text = {
@@ -308,7 +353,7 @@ fun <T> SelectListDialog(
                         }
                         Text(
                             text = optionText(option),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -318,8 +363,7 @@ fun <T> SelectListDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+        }
     )
 }
 
