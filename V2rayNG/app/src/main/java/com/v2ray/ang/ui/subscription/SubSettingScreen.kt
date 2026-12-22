@@ -1,17 +1,22 @@
 package com.v2ray.ang.ui.subscription
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -26,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -101,7 +108,8 @@ fun SubSettingScreen(viewModel: SubSettingViewModel) {
                 onEdit = { guid -> dispatch(SubAction.Edit(guid)) },
                 onRemove = dialogs.requestRemove,
                 onToggle = { guid, enabled -> dispatch(SubAction.ToggleEnabled(guid, enabled)) },
-                onUpdate = { guid -> dispatch(SubAction.OpenUpdateOptions(guid)) }
+                onUpdate = { guid -> dispatch(SubAction.UpdateOne(guid)) },
+                onUpdateOptions = { guid -> dispatch(SubAction.OpenUpdateOptions(guid)) }
             )
         }
 
@@ -140,13 +148,37 @@ private fun SubSettingTopBar(
                 )
             }
             IconButton(onClick = { onAction(SubAction.OpenUpdateOptions()) }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_more_vert_24dp),
+                UpdateMoreSettingsIcon(
                     contentDescription = stringResource(R.string.title_sub_update_more_settings)
                 )
             }
         }
     )
+}
+
+@Composable
+private fun UpdateMoreSettingsIcon(contentDescription: String, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.size(24.dp)) {
+        Icon(
+            painter = painterResource(R.drawable.ic_restore_24dp),
+            contentDescription = contentDescription,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(12.dp)
+                .background(MaterialTheme.colorScheme.surface, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "M",
+                color = LocalContentColor.current,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.clearAndSetSemantics { }
+            )
+        }
+    }
 }
 
 @Composable
@@ -263,15 +295,24 @@ private fun SubscriptionRow(
                 }
             }
             Spacer(modifier = Modifier.height(SwitchTopGap))
-            Switch(
-                checked = subRow.enabled,
-                onCheckedChange = { enabled -> callbacks.onToggle(guid, enabled) },
-                modifier = Modifier.minimumInteractiveComponentSize().scale(SwitchScale),
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
-                    checkedTrackColor = MaterialTheme.colorScheme.secondary
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (subRow.hasUrl) {
+                    IconButton(onClick = { callbacks.onUpdateOptions(guid) }) {
+                        UpdateMoreSettingsIcon(
+                            contentDescription = stringResource(R.string.title_sub_update_more_settings)
+                        )
+                    }
+                }
+                Switch(
+                    checked = subRow.enabled,
+                    onCheckedChange = { enabled -> callbacks.onToggle(guid, enabled) },
+                    modifier = Modifier.minimumInteractiveComponentSize().scale(SwitchScale),
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
+                        checkedTrackColor = MaterialTheme.colorScheme.secondary
+                    )
                 )
-            )
+            }
         }
     }
 }
@@ -285,7 +326,7 @@ private fun SubSettingContentPreview() = AppTheme {
             SubRow("1", "Primary", "https://example.com/sub", "2026-05-21 09:30", true),
             SubRow("2", "Local only", "", "", false)
         ),
-        callbacks = SubRowCallbacks({}, {}, {}, { _, _ -> }, {}),
+        callbacks = SubRowCallbacks({}, {}, {}, { _, _ -> }, {}, {}),
         onMove = { _, _ -> }
     )
 }
@@ -295,7 +336,7 @@ private fun SubSettingContentPreview() = AppTheme {
 private fun SubSettingEmptyPreview() = AppTheme {
     SubSettingContent(
         subscriptions = emptyList(),
-        callbacks = SubRowCallbacks({}, {}, {}, { _, _ -> }, {}),
+        callbacks = SubRowCallbacks({}, {}, {}, { _, _ -> }, {}, {}),
         onMove = { _, _ -> }
     )
 }

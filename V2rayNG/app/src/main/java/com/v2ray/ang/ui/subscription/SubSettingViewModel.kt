@@ -49,6 +49,7 @@ class SubSettingViewModel @Inject constructor(
             is SubAction.ToggleEnabled -> toggleEnabled(action.subId, action.enabled)
             is SubAction.Move -> move(action.fromId, action.toId)
             SubAction.UpdateSubscriptions -> updateSubscriptions()
+            is SubAction.UpdateOne -> updateOneSubscription(action.subId)
             is SubAction.UpdateOptionsChanged -> setState { copy(updateOptions = action.options) }
             is SubAction.OpenUpdateOptions -> openUpdateOptions(action.subId)
             is SubAction.ConfirmUpdateOptions -> confirmUpdateOptions(action.subId)
@@ -176,6 +177,13 @@ class SubSettingViewModel @Inject constructor(
         reportUpdateResult(result, single = true)
         changed = true
         reload()
+    }
+
+    private fun updateOneSubscription(subId: String) {
+        if (updateJob?.isActive == true) return
+        updateJob = launch(loading = true) {
+            updateOne(subId, SubUpdateOptions(updateSubscription = true))
+        }
     }
 
     private fun updateSubscriptions() {

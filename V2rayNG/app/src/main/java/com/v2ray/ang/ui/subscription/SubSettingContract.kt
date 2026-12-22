@@ -48,6 +48,7 @@ sealed interface SubAction : BaseAction {
     data class Move(val fromId: String, val toId: String) : SubAction
 
     data object UpdateSubscriptions : SubAction
+    data class UpdateOne(val subId: String) : SubAction
     data class UpdateOptionsChanged(val options: SubUpdateOptions) : SubAction
     data class OpenUpdateOptions(val subId: String? = null) : SubAction
     data class ConfirmUpdateOptions(val subId: String?) : SubAction
@@ -70,7 +71,8 @@ class SubRowCallbacks(
     val onEdit: (String) -> Unit,
     val onRemove: (SubRow) -> Unit,
     val onToggle: (String, Boolean) -> Unit,
-    val onUpdate: (String) -> Unit
+    val onUpdate: (String) -> Unit,
+    val onUpdateOptions: (String) -> Unit
 )
 
 fun List<SubscriptionItem>.toSubRows(): List<SubRow> = map { item ->
