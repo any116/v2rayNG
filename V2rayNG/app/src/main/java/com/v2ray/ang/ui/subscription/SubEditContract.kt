@@ -3,7 +3,7 @@ package com.v2ray.ang.ui.subscription
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.paging.PagingData
-import com.v2ray.ang.data.entities.SubscriptionItem
+import com.v2ray.ang.dto.subscription.SubEditValues
 import com.v2ray.ang.dto.DropdownOption
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseUiState
@@ -19,7 +19,7 @@ data class SubEditForm(
     val filter: String = "",
     val enabled: Boolean = true,
     val autoUpdate: Boolean = false,
-    val updateInterval: String = SubscriptionItem().updateInterval.toString(),
+    val updateInterval: String = SubEditValues().updateInterval.toString(),
     val allowInsecureUrl: Boolean = false,
     val prevProfile: String = "",
     val nextProfile: String = ""
@@ -84,14 +84,14 @@ internal fun SubEditForm.textValues(): Map<String, String> = mapOf(
     SubField.NEXT_PROFILE.name to nextProfile
 )
 
-fun SubscriptionItem?.toSubEditForm(): SubEditForm {
-    val item = this ?: SubscriptionItem()
+fun SubEditValues?.toSubEditForm(): SubEditForm {
+    val item = this ?: SubEditValues()
     return SubEditForm(
         remarks = item.remarks,
         url = item.url,
-        userAgent = item.userAgent.orEmpty(),
-        requestHeaders = item.requestHeaders.orEmpty(),
-        filter = item.filter.orEmpty(),
+        userAgent = item.userAgent,
+        requestHeaders = item.requestHeaders,
+        filter = item.filter,
         enabled = item.enabled,
         autoUpdate = item.autoUpdate,
         updateInterval = item.updateInterval.toString(),
@@ -101,16 +101,16 @@ fun SubscriptionItem?.toSubEditForm(): SubEditForm {
     )
 }
 
-fun SubscriptionItem.applySubEditForm(form: SubEditForm): SubscriptionItem = copy().apply {
-    remarks = form.remarks
-    url = form.url
-    userAgent = form.userAgent
-    requestHeaders = form.requestHeaders
-    filter = form.filter
-    enabled = form.enabled
-    autoUpdate = form.autoUpdate
-    updateInterval = form.updateIntervalMinutes
-    allowInsecureUrl = form.allowInsecureUrl
-    prevProfile = form.prevProfile
-    nextProfile = form.nextProfile
-}
+fun SubEditForm.toSubEditValues(): SubEditValues = SubEditValues(
+    remarks = remarks,
+    url = url,
+    userAgent = userAgent,
+    requestHeaders = requestHeaders,
+    filter = filter,
+    enabled = enabled,
+    autoUpdate = autoUpdate,
+    updateInterval = updateIntervalMinutes,
+    allowInsecureUrl = allowInsecureUrl,
+    prevProfile = prevProfile.ifBlank { null },
+    nextProfile = nextProfile.ifBlank { null },
+)

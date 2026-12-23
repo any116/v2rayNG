@@ -19,6 +19,7 @@ import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.DropdownOption
 import com.v2ray.ang.dto.subscription.SubChainValidation
 import com.v2ray.ang.dto.subscription.SubEditData
+import com.v2ray.ang.dto.subscription.SubEditValues
 import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
 import com.v2ray.ang.enums.profile.EConfigType
@@ -62,7 +63,7 @@ open class SubRepository @Inject constructor(
 
     open suspend fun loadEdit(subId: String): SubEditData = withIO {
         SubEditData(
-            item = if (subId.isEmpty()) null else subscriptionDao.find(subId),
+            values = if (subId.isEmpty()) null else subscriptionDao.find(subId)?.toEditValues(),
             confirmRemove = settings.bool(AppConfig.PREF_CONFIRM_REMOVE, false),
         )
     }
@@ -100,13 +101,24 @@ open class SubRepository @Inject constructor(
 
     // ---- Write ----
 
-    open suspend fun save(subId: String, item: SubscriptionItem) = withIO {
-        val targetGuid = subId.ifEmpty { item.guid.ifEmpty { Utils.getUuid() } }
-        if (subId.isEmpty()) {
-            subscriptionDao.insertAtEnd(item.copy(guid = targetGuid))
-        } else {
-            subscriptionDao.updateEditable(item.copy(guid = targetGuid))
-        }
+    open suspend fun save(subId: String, values: SubEditValues) = withIO {
+        val existing = if (subId.isEmpty()) null else subscriptionDao.find(subId)
+        val targetGuid = subId.ifEmpty { Utils.getUuid() }
+        val item = (existing ?: SubscriptionItem(guid = targetGuid)).copy(
+            guid = targetGuid,
+            remarks = values.remarks,
+            url = values.url,
+            userAgent = values.userAgent,
+            requestHeaders = values.requestHeaders,
+            filter = values.filter,
+            enabled = values.enabled,
+            autoUpdate = values.autoUpdate,
+            updateInterval = values.updateInterval,
+            allowInsecureUrl = values.allowInsecureUrl,
+            prevProfile = values.prevProfile,
+            nextProfile = values.nextProfile,
+        )
+        if (subId.isEmpty()) subscriptionDao.insertAtEnd(item) else subscriptionDao.updateEditable(item)
         SubscriptionUpdater.syncOne(subId = targetGuid)
         SettingsChangeManager.makeSetupGroupTab()
     }
@@ -208,3 +220,17 @@ open class SubRepository @Inject constructor(
         const val PREFETCH_DISTANCE = 20
     }
 }
+
+private fun SubscriptionItem.toEditValues() = SubEditValues(
+    remarks = remarks,
+    url = url,
+    userAgent = userAgent.orEmpty(),
+    requestHeaders = requestHeaders.orEmpty(),
+    filter = filter.orEmpty(),
+    enabled = enabled,
+    autoUpdate = autoUpdate,
+    updateInterval = updateInterval,
+    allowInsecureUrl = allowInsecureUrl,
+    prevProfile = prevProfile,
+    nextProfile = nextProfile,
+)

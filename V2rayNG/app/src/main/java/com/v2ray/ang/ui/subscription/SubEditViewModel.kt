@@ -6,7 +6,6 @@ import androidx.navigation.toRoute
 import androidx.paging.cachedIn
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.data.repository.SubRepository
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseEditViewModel
@@ -43,7 +42,6 @@ class SubEditViewModel @Inject constructor(
         onNextQueryChange = { query -> nextQuery.value = query }
     )
 
-    private var initial: SubscriptionItem? = null
     private var loadFailed = false
     private var loadJob: Job? = null
 
@@ -58,15 +56,14 @@ class SubEditViewModel @Inject constructor(
 
     private fun load(): Job = launch(onError = { loadFailed = true; toastError() }) {
         val data = repo.loadEdit(state.subId)
-        initial = data.item
-        if (state.isEdit && data.item == null) {
+        if (state.isEdit && data.values == null) {
             loadFailed = true
             toastError()
             return@launch
         }
         setState {
             copy(
-                initialForm = data.item.toSubEditForm(),
+                initialForm = data.values.toSubEditForm(),
                 isReady = true,
                 confirmRemove = data.confirmRemove
             )
@@ -135,8 +132,7 @@ class SubEditViewModel @Inject constructor(
             return null
         }
 
-        val item = (initial ?: SubscriptionItem()).applySubEditForm(form)
-        repo.save(state.subId, item)
+        repo.save(state.subId, form.toSubEditValues())
         return BaseResult.Saved(id = state.subId, refreshList = true)
     }
 
