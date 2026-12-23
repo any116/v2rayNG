@@ -17,6 +17,9 @@ import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.DropdownOption
 import com.v2ray.ang.dto.network.UrlContentRequest
 import com.v2ray.ang.dto.routing.RoutingEditData
+import com.v2ray.ang.dto.routing.RoutingRuleData
+import com.v2ray.ang.dto.routing.toRoutingRuleData
+import com.v2ray.ang.dto.routing.toRulesetItem
 import com.v2ray.ang.dto.routing.RoutingRuleRow
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.routing.RoutingType
@@ -67,7 +70,7 @@ open class RoutingRepository @Inject constructor(
      */
     open suspend fun loadEditData(ruleId: String): RoutingEditData = withIO {
         RoutingEditData(
-            ruleset = if (ruleId.isEmpty()) null else routingDao.repairedRules().find { it.id == ruleId },
+            rule = if (ruleId.isEmpty()) null else routingDao.repairedRules().find { it.id == ruleId }?.toRoutingRuleData(),
             canUseProcess = SettingsManager.canUseProcessRouting(),
         )
     }
@@ -103,16 +106,16 @@ open class RoutingRepository @Inject constructor(
      * The DAO has no minSortOrder() reader, so the current minimum is read from all() and the new
      * row is placed one SORT_STEP below it.
      */
-    open suspend fun insertRule(item: RulesetItem): String = runIO("") {
-        if (item.id.isEmpty()) item.id = UUID.randomUUID().toString()
+    open suspend fun insertRule(data: RoutingRuleData): String = runIO("") {
+        val id = data.id.ifEmpty { UUID.randomUUID().toString() }
         val minSort = routingDao.all().minOfOrNull { it.sortOrder } ?: 0L
-        routingDao.upsert(item.copy(sortOrder = minSort - ProfileItem.SORT_STEP))
-        item.id
+        routingDao.upsert(data.copy(id = id).toRulesetItem().copy(sortOrder = minSort - ProfileItem.SORT_STEP))
+        id
     }
 
-    open suspend fun updateRule(item: RulesetItem): Boolean = runIO(false) {
-        if (routingDao.find(item.id) == null) return@runIO false
-        routingDao.upsert(item)
+    open suspend fun updateRule(data: RoutingRuleData): Boolean = runIO(false) {
+        if (routingDao.find(data.id) == null) return@runIO false
+        routingDao.upsert(data.toRulesetItem())
         true
     }
 

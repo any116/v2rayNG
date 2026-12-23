@@ -5,7 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.paging.PagingData
 import com.v2ray.ang.AppConfig.BUILTIN_OUTBOUND_TAGS
 import com.v2ray.ang.AppConfig.TAG_PROXY
-import com.v2ray.ang.data.entities.RulesetItem
+import com.v2ray.ang.dto.routing.RoutingRuleData
 import com.v2ray.ang.dto.DropdownOption
 import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.ui.base.BaseAction
@@ -73,7 +73,7 @@ internal fun RoutingForm.textValues(): Map<String, String> = mapOf(
     RoutingField.OUTBOUND.name to outboundTag
 )
 
-fun RulesetItem?.toRoutingForm(): RoutingForm = RoutingForm(
+fun RoutingRuleData?.toRoutingForm(): RoutingForm = RoutingForm(
     remarks = this?.remarks.orEmpty(),
     locked = this?.locked == true,
     domain = this?.domain?.joinToString(",").orEmpty(),
@@ -85,17 +85,18 @@ fun RulesetItem?.toRoutingForm(): RoutingForm = RoutingForm(
     outboundTag = this?.outboundTag ?: BUILTIN_OUTBOUND_TAGS.first()
 )
 
-fun RulesetItem.applyRoutingForm(form: RoutingForm): RulesetItem = copy(
-    remarks = form.remarks,
-    locked = form.locked,
-    domain = if (form.domain == domain?.joinToString(",").orEmpty()) domain else form.domain.toCsvList(),
-    ip = form.ip.toCsvList(),
-    process = form.process.toCsvList(),
-    protocol = form.protocol.toCsvList(),
-    port = form.port.nullIfBlank(),
-    network = form.network.nullIfBlank(),
-    outboundTag = form.outboundTag.trim().ifEmpty { TAG_PROXY }
-).also { it.id = this.id }
+fun RoutingForm.toRoutingRuleData(id: String = ""): RoutingRuleData = RoutingRuleData(
+    id = id,
+    remarks = remarks,
+    locked = locked,
+    domain = domain.toCsvList(),
+    ip = ip.toCsvList(),
+    process = process.toCsvList(),
+    protocol = protocol.toCsvList(),
+    port = port.nullIfBlank(),
+    network = network.nullIfBlank(),
+    outboundTag = outboundTag.trim().ifEmpty { TAG_PROXY },
+)
 
 private fun String.toCsvList(): List<String>? = nullIfBlank()
     ?.split(",")

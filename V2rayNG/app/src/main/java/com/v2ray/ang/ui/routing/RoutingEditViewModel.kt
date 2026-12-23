@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import androidx.paging.cachedIn
 import com.v2ray.ang.R
-import com.v2ray.ang.data.entities.RulesetItem
 import com.v2ray.ang.data.repository.RoutingRepository
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseEditViewModel
@@ -37,7 +36,6 @@ class RoutingEditViewModel @Inject constructor(
         onQueryChange = { query -> outboundQuery.value = query }
     )
 
-    private var initial: RulesetItem? = null
     private var loadFailed = false
     private var loadJob: Job? = null
 
@@ -47,15 +45,14 @@ class RoutingEditViewModel @Inject constructor(
 
     private fun load(): Job = launch(onError = { loadFailed = true; toastError() }) {
         val data = repo.loadEditData(state.ruleId)
-        initial = data.ruleset
-        if (state.isEdit && data.ruleset == null) {
+                if (state.isEdit && data.rule == null) {
             loadFailed = true
             toastError()
             return@launch
         }
         setState {
             copy(
-                initialForm = data.ruleset.toRoutingForm(),
+                initialForm = data.rule.toRoutingForm(),
                 isReady = true,
                 canUseProcess = data.canUseProcess
             )
@@ -93,20 +90,15 @@ class RoutingEditViewModel @Inject constructor(
         }
         if (state.fieldErrors.isNotEmpty()) setState { copy(fieldErrors = emptyMap()) }
 
-        val base = initial
-        if (state.isEdit && base == null) {
-            toastError(R.string.toast_failure)
-            return null
-        }
-        val item = (base ?: RulesetItem()).applyRoutingForm(form)
+        val rule = form.toRoutingRuleData(state.ruleId)
         val id = if (state.isEdit) {
-            if (!repo.updateRule(item)) {
+            if (!repo.updateRule(rule)) {
                 toastError(R.string.toast_failure)
                 return null
             }
-            item.id
+            rule.id
         } else {
-            repo.insertRule(item).takeIf { it.isNotEmpty() } ?: run {
+            repo.insertRule(rule).takeIf { it.isNotEmpty() } ?: run {
                 toastError(R.string.toast_failure)
                 return null
             }
