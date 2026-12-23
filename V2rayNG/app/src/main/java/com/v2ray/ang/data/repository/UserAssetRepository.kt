@@ -11,6 +11,8 @@ import com.v2ray.ang.data.entities.AssetUrlItem
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.network.UrlContentRequest
+import com.v2ray.ang.dto.userasset.AssetFileData
+import com.v2ray.ang.dto.userasset.AssetImportResult
 import com.v2ray.ang.extension.network.concatUrl
 import com.v2ray.ang.extension.text.toTrafficString
 import com.v2ray.ang.handler.SettingsManager
@@ -29,28 +31,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
-
-/**
- * Domain model of one asset entry. It lives in the data layer on purpose: the repository used to
- * import the UI contract type, which inverted the dependency direction of the whole feature.
- */
-data class AssetFile(
-    val guid: String,
-    val remarks: String,
-    val url: String,
-    val locked: Boolean,
-    val properties: String
-) {
-    val isLocalFile: Boolean get() = url == URL_LOCAL_FILE
-
-    companion object {
-        /** Marker url used for assets imported from a local file. */
-        const val URL_LOCAL_FILE = "file"
-    }
-}
-
-/** Result of importing a local file, expressed without UI strings. */
-enum class AssetImportResult { SUCCESS, DUPLICATE, FAILURE }
 
 /**
  * Data layer of the user-asset feature: the assets table, the external asset directory and
@@ -85,7 +65,7 @@ open class UserAssetRepository @Inject constructor(
 
     // ---- read ----
 
-    open fun observeAssets(): Flow<List<AssetFile>> =
+    open fun observeAssets(): Flow<List<AssetFileData>> =
         combine(assetDao.observeAll(), revision) { saved, _ ->
             composeAssets(saved, geoSource())
         }.flowIO()
@@ -112,7 +92,7 @@ open class UserAssetRepository @Inject constructor(
      * they are not user data, and keeping them out of the table also keeps them out of backups.
      * Their synthetic guid is stable so LazyColumn keys stay valid across emissions.
      */
-    private fun composeAssets(saved: List<AssetUrlItem>, source: String): List<AssetFile> {
+    private fun composeAssets(saved: List<AssetUrlItem>, source: String): List<AssetFileData> {
         val builtIn = builtInGeoFiles
             .filter { name -> saved.none { it.remarks == name } }
             .map { name ->
@@ -130,7 +110,7 @@ open class UserAssetRepository @Inject constructor(
         val files = extDir.canonicalFile.listFiles()?.associateBy { it.name }.orEmpty()
 
         return (builtIn + saved).map { item ->
-            AssetFile(
+            AssetFileData(
                 guid = item.guid,
                 remarks = item.remarks,
                 url = item.url,
@@ -160,7 +140,7 @@ open class UserAssetRepository @Inject constructor(
             input.use { source -> staged.outputStream().use { output -> source.copyTo(output) } }
             currentCoroutineContext().ensureActive()
             withContext(NonCancellable) {
-                val item = AssetUrlItem(guid = Utils.getUuid(), remarks = name, url = AssetFile.URL_LOCAL_FILE)
+                val item = AssetUrlItem(guid = Utils.getUuid(), remarks = name, url = AssetFileData.URL_LOCAL_FILE)
                 assetDao.upsert(item)
                 try {
                     install(staged, target)
@@ -245,7 +225,7 @@ open class UserAssetRepository @Inject constructor(
     protected open fun downloadToFile(request: UrlContentRequest, temp: File): Boolean =
         HttpUtil.downloadToFile(request, temp)
 
-    private fun download(assetFile: AssetFile, request: UrlContentRequest): Boolean {
+    private fun download(assetFile: AssetFileData, request: UrlContentRequest): Boolean {
         return try {
             val target = assetTarget(assetFile.remarks) ?: return false
             if (UserAssetInput.url(assetFile.url) == null) return false

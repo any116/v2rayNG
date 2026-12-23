@@ -11,6 +11,8 @@ import com.v2ray.ang.data.dao.AssetDao
 import com.v2ray.ang.data.entities.AssetUrlItem
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.dto.network.UrlContentRequest
+import com.v2ray.ang.dto.userasset.AssetFileData
+import com.v2ray.ang.dto.userasset.AssetImportResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -232,7 +234,7 @@ class UserAssetRepositoryTest {
 
     @Test
     fun importedSpecialGeoFileIsNotReplacedByBulkDownload() = runTest(dispatcher) {
-        val local = assets.last().copy(url = AssetFile.URL_LOCAL_FILE)
+        val local = assets.last().copy(url = AssetFileData.URL_LOCAL_FILE)
         whenever(assetDao.all()).thenReturn(assets.dropLast(1) + local)
         val target = File(extDir, local.remarks).apply { writeText("local") }
         val requests = mutableListOf<String?>()

@@ -2,7 +2,7 @@ package com.v2ray.ang.ui.userasset
 
 import android.net.Uri
 import androidx.compose.runtime.Immutable
-import com.v2ray.ang.data.repository.AssetFile
+import com.v2ray.ang.dto.userasset.AssetFileData
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseResult
@@ -103,8 +103,8 @@ sealed interface UserAssetUrlEvent : BaseEvent.Platform {
 
 // ====== Mapping helpers ======
 
-/** Projects the domain models onto the stable model the list renders. */
-fun List<AssetFile>.toAssetRows(): List<AssetRow> = map { assetFile ->
+/** Projects repository data onto the stable model the list renders. */
+fun List<AssetFileData>.toAssetRows(): List<AssetRow> = map { assetFile ->
     AssetRow(
         guid = assetFile.guid,
         remarks = assetFile.remarks,
