@@ -15,7 +15,9 @@ import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.DropdownOption
+import com.v2ray.ang.dto.profile.ProfileMultiplexData
 import com.v2ray.ang.dto.profile.ServerEditData
+import com.v2ray.ang.dto.profile.ServerFormData
 import com.v2ray.ang.dto.subscription.SubscriptionOption
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.extension.text.normalizeLike
@@ -42,29 +44,31 @@ open class ServerRepository @Inject constructor(
 
     open suspend fun loadEdit(guid: String, fallbackType: EConfigType): ServerEditData = withIO {
         val stored = if (guid.isEmpty()) null else profileDao.findByGuid(guid)
-        if (guid.isNotEmpty() && stored == null) return@withIO ServerEditData(profile = null)
+        if (guid.isNotEmpty() && stored == null) return@withIO ServerEditData(profile = null, configType = fallbackType)
 
         val configType = stored?.configType ?: fallbackType
         val isSelected = guid.isNotEmpty() && guid == profileDao.selectedGuid()
 
         val data = when (configType) {
             EConfigType.CUSTOM, EConfigType.CUSTOM_OUTBOUND -> ServerEditData(
-                profile = stored,
+                profile = stored?.toServerFormData(),
+                configType = configType,
                 isSelected = isSelected,
                 rawContent = if (guid.isEmpty()) "" else profileDao.raw(guid).orEmpty(),
             )
 
             EConfigType.POLICYGROUP -> ServerEditData(
-                profile = stored,
+                profile = stored?.toServerFormData(),
+                configType = configType,
                 isSelected = isSelected,
                 subscriptions = buildSubscriptions(),
             )
 
-            else -> ServerEditData(profile = stored, isSelected = isSelected)
+            else -> ServerEditData(profile = stored?.toServerFormData(), configType = configType, isSelected = isSelected)
         }
         return@withIO data.copy(
             multiplexDefaultEnabled = settings.bool(AppConfig.PREF_MUX_ENABLED, false),
-            multiplexDefaults = ProfileMultiplex(
+            multiplexDefaults = ProfileMultiplexData(
                 MultiplexPolicy.legacyConcurrency(settings.string(AppConfig.PREF_MUX_CONCURRENCY)),
                 MultiplexPolicy.legacyConcurrency(settings.string(AppConfig.PREF_MUX_XUDP_CONCURRENCY)),
                 settings.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject") ?: "reject"
@@ -78,6 +82,114 @@ open class ServerRepository @Inject constructor(
 
     open suspend fun findProfileByRemarks(remarks: String): ProfileItem? = withIO {
         profileDao.findByRemarks(remarks)
+    }
+
+    open suspend fun invalidProxyChainMembers(remarks: List<String>): List<String> = withIO {
+        remarks.filter { name ->
+            val profile = profileDao.findByRemarks(name)
+            profile == null || profile.configType.isComplex
+        }
+    }
+
+    open suspend fun saveStandardProfile(
+        guid: String,
+        subscriptionId: String,
+        configType: EConfigType,
+        form: ServerFormData
+    ): String = withIO {
+        val profile = form.toProfileItem(loadOrCreate(guid, configType), configType)
+        if (configType == EConfigType.HYSTERIA2 && profile.security.isNullOrBlank()) {
+            profile.security = AppConfig.TLS
+        }
+        profile.description = AngConfigManager.generateDescription(profile)
+        applySubscriptionId(profile, subscriptionId)
+        persistProfile(guid, profile)
+    }
+
+    open suspend fun saveCustomProfile(
+        guid: String,
+        subscriptionId: String,
+        configType: EConfigType,
+        remarks: String,
+        content: String
+    ): String = withIO {
+        val (parsed, contentToSave) = if (configType == EConfigType.CUSTOM_OUTBOUND) {
+            CustomOutboundFmt.parse(content)
+        } else {
+            CustomFmt.parse(content) to content
+        }
+        val profile = loadOrCreate(guid, configType).copy(
+            remarks = remarks,
+            server = parsed.server,
+            serverPort = parsed.serverPort
+        )
+        profile.description = AngConfigManager.generateDescription(profile)
+        applySubscriptionId(profile, subscriptionId)
+        persistProfile(guid, profile, contentToSave)
+    }
+
+    open suspend fun savePolicyGroupProfile(
+        guid: String,
+        subscriptionId: String,
+        remarks: String,
+        typeIndex: Int,
+        groupSubscriptionId: String,
+        filter: String,
+        testOutbounds: Boolean,
+        fallbackTag: String
+    ): String = withIO {
+        val profile = loadOrCreate(guid, EConfigType.POLICYGROUP).copy(
+            remarks = remarks.trim(),
+            policyGroupFilter = filter.trim(),
+            policyGroupType = typeIndex.toString(),
+            policyGroupSubscriptionId = groupSubscriptionId,
+            policyGroupTestOutbounds = testOutbounds,
+            policyGroupFallbackTag = fallbackTag.trim().takeIf(String::isNotEmpty)
+        )
+        profile.description = buildPolicyGroupDescription(typeIndex, groupSubscriptionId, profile.policyGroupFilter.orEmpty())
+        applySubscriptionId(profile, subscriptionId)
+        persistProfile(guid, profile)
+    }
+
+    open suspend fun saveProxyChainProfile(
+        guid: String,
+        subscriptionId: String,
+        remarks: String,
+        members: List<String>
+    ): String = withIO {
+        val normalized = members.map(String::trim)
+        val profile = loadOrCreate(guid, EConfigType.PROXYCHAIN).copy(
+            remarks = remarks.trim(),
+            proxyChainProfiles = normalized.joinToString(","),
+            description = normalized.joinToString(" -> ")
+        )
+        applySubscriptionId(profile, subscriptionId)
+        persistProfile(guid, profile)
+    }
+
+    open suspend fun fetchCertSha256(
+        guid: String,
+        configType: EConfigType,
+        form: ServerFormData
+    ): String? = withIO {
+        val profile = form.toProfileItem(loadOrCreate(guid, configType), configType)
+        CertificateFingerprintManager.fetchForManualFill(profile)
+    }
+
+    private suspend fun loadOrCreate(guid: String, configType: EConfigType): ProfileItem =
+        if (guid.isEmpty()) ProfileItem.create(configType) else requireNotNull(profileDao.findByGuid(guid))
+
+    private fun applySubscriptionId(profile: ProfileItem, subscriptionId: String) {
+        if (profile.subscriptionId.isEmpty() && subscriptionId.isNotEmpty()) {
+            profile.subscriptionId = subscriptionId
+        }
+    }
+
+    private suspend fun persistProfile(guid: String, profile: ProfileItem, rawContent: String? = null): String {
+        val targetGuid = guid.ifEmpty { profile.guid.ifEmpty { Utils.getUuid() } }
+        profileDao.saveManualProfile(profile.copy(guid = targetGuid), rawContent, subscriptionDao, guid.isNotEmpty())
+        settings.refreshSelection()
+        return targetGuid
     }
 
     // ---- Paged dropdown sources ----

@@ -5,8 +5,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
-import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.data.repository.ServerRepository
+import com.v2ray.ang.data.repository.toProfileItem
+import com.v2ray.ang.data.repository.toServerFormData
+import com.v2ray.ang.dto.profile.ProfileMultiplexData
 import com.v2ray.ang.dto.profile.ServerEditData
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.ui.AppRoute
@@ -31,6 +33,25 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 
+
+private fun serverEditData(
+    profile: ProfileItem?,
+    isSelected: Boolean = false,
+    rawContent: String = "",
+    multiplexDefaultEnabled: Boolean = false,
+    multiplexDefaults: ProfileMultiplexData = ProfileMultiplexData(
+        AppConfig.MUX_CONCURRENCY_DEFAULT,
+        AppConfig.MUX_CONCURRENCY_DEFAULT
+    )
+): ServerEditData = ServerEditData(
+    profile = profile?.toServerFormData(),
+    configType = profile?.configType ?: EConfigType.VMESS,
+    isSelected = isSelected,
+    rawContent = rawContent,
+    multiplexDefaultEnabled = multiplexDefaultEnabled,
+    multiplexDefaults = multiplexDefaults
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServerEditSnapshotTest {
     private val dispatcher = StandardTestDispatcher()
@@ -49,7 +70,7 @@ class ServerEditSnapshotTest {
 
     @Test
     fun loadedAppDefaultsReachEditorOptionsWithoutChangingNodeInheritance() = runTest(dispatcher) {
-        val defaults = ProfileMultiplex(16, 0, "allow")
+        val defaults = ProfileMultiplexData(16, 0, "allow")
         val repo = FakeRepository(dispatcher).apply {
             loadBlock = {
                 ServerEditData(
@@ -80,7 +101,7 @@ class ServerEditSnapshotTest {
         assertFalse(vm.uiState.value.isLoaded)
         assertNull(vm.uiState.value.initialForm)
         runCurrent()
-        load.complete(ServerEditData(profile = profile(), rawContent = "database raw"))
+        load.complete(serverEditData(profile = profile(), rawContent = "database raw"))
         runCurrent()
         val loaded = vm.uiState.value
 
@@ -91,8 +112,12 @@ class ServerEditSnapshotTest {
 
     @Test
     fun acceptedSaveCapturesItsActionWhileAwaitingLoadAndRejectsASecondMutation() = runTest(dispatcher) {
+        val loadedProfile = profile().apply { subscriptionId = "loaded-subscription" }
         val load = CompletableDeferred<ServerEditData>()
-        val repo = FakeRepository(dispatcher).apply { loadBlock = { load.await() } }
+        val repo = FakeRepository(dispatcher).apply {
+            originalProfile = loadedProfile
+            loadBlock = { load.await() }
+        }
         val vm = viewModel(repo)
         val editor = ServerEditorState().apply { initialize(validForm, "first raw") }
         val first = editor.snapshot()
@@ -108,7 +133,7 @@ class ServerEditSnapshotTest {
         runCurrent()
         assertTrue(repo.saved.isEmpty())
 
-        load.complete(ServerEditData(profile = profile().apply { subscriptionId = "loaded-subscription" }))
+        load.complete(serverEditData(profile = loadedProfile))
         runCurrent()
 
         val saved = repo.saved.single()
@@ -123,7 +148,7 @@ class ServerEditSnapshotTest {
     @Test
     fun validationReadsTheActionSnapshotInsteadOfTheLoadedInitialForm() = runTest(dispatcher) {
         val repo = FakeRepository(dispatcher).apply {
-            loadBlock = { ServerEditData(profile = validForm.toProfileItem(profile(), EConfigType.VMESS)) }
+            loadBlock = { serverEditData(profile = validForm.toProfileItem(profile(), EConfigType.VMESS)) }
         }
         val vm = viewModel(repo)
         runCurrent()
@@ -145,7 +170,7 @@ class ServerEditSnapshotTest {
     @Test
     fun customSaveUsesCurrentRemarksAndRawSnapshotWithoutDebounce() = runTest(dispatcher) {
         val repo = FakeRepository(dispatcher).apply {
-            loadBlock = { ServerEditData(profile = profile(EConfigType.CUSTOM), rawContent = "old raw") }
+            loadBlock = { serverEditData(profile = profile(EConfigType.CUSTOM), rawContent = "old raw") }
         }
         val vm = viewModel(repo, EConfigType.CUSTOM)
         runCurrent()
@@ -169,7 +194,7 @@ class ServerEditSnapshotTest {
     @Test
     fun policyGroupSaveUsesSnapshotIdsFlagsAndFilter() = runTest(dispatcher) {
         val repo = FakeRepository(dispatcher).apply {
-            loadBlock = { ServerEditData(profile = profile(EConfigType.POLICYGROUP)) }
+            loadBlock = { serverEditData(profile = profile(EConfigType.POLICYGROUP)) }
         }
         val vm = viewModel(repo, EConfigType.POLICYGROUP)
         runCurrent()
@@ -195,7 +220,7 @@ class ServerEditSnapshotTest {
     @Test
     fun proxyChainSaveUsesCurrentDraftOrderAndValidatesItsMembers() = runTest(dispatcher) {
         val repo = FakeRepository(dispatcher).apply {
-            loadBlock = { ServerEditData(profile = profile(EConfigType.PROXYCHAIN)) }
+            loadBlock = { serverEditData(profile = profile(EConfigType.PROXYCHAIN)) }
         }
         val vm = viewModel(repo, EConfigType.PROXYCHAIN)
         runCurrent()
@@ -218,7 +243,7 @@ class ServerEditSnapshotTest {
     @Test
     fun proxyChainRejectsMembersThatCannotRoundTripThroughTheStoredList() = runTest(dispatcher) {
         val repo = FakeRepository(dispatcher).apply {
-            loadBlock = { ServerEditData(profile = profile(EConfigType.PROXYCHAIN)) }
+            loadBlock = { serverEditData(profile = profile(EConfigType.PROXYCHAIN)) }
         }
         val vm = viewModel(repo, EConfigType.PROXYCHAIN)
         runCurrent()
@@ -233,7 +258,7 @@ class ServerEditSnapshotTest {
     @Test
     fun selectedProfileCannotBeDeletedWhileTheServiceIsStopped() = runTest(dispatcher) {
         val repo = FakeRepository(dispatcher).apply {
-            loadBlock = { ServerEditData(profile = profile(), isSelected = true) }
+            loadBlock = { serverEditData(profile = profile(), isSelected = true) }
         }
         val vm = viewModel(repo)
         runCurrent()
@@ -304,7 +329,7 @@ class ServerEditSnapshotTest {
 
     @Test
     fun missingExistingProfileNeverBecomesReadyOrSavesASnapshot() = runTest(dispatcher) {
-        val repo = FakeRepository(dispatcher).apply { loadBlock = { ServerEditData(profile = null) } }
+        val repo = FakeRepository(dispatcher).apply { loadBlock = { serverEditData(profile = null) } }
         val vm = viewModel(repo)
         runCurrent()
 
@@ -340,8 +365,9 @@ class ServerEditSnapshotTest {
         ).also { store.put("server", it) }
 
     private class FakeRepository(io: CoroutineDispatcher) : ServerRepository(mock(), mock(), mock(), mock(), io) {
-        var loadBlock: suspend () -> ServerEditData = { ServerEditData(profile = profile()) }
+        var loadBlock: suspend () -> ServerEditData = { serverEditData(profile = profile()) }
         var certificateBlock: suspend () -> String? = { "sha256" }
+        var originalProfile: ProfileItem? = null
         val saved = mutableListOf<SavedProfile>()
         val parsed = mutableListOf<String>()
         val lookedUp = mutableListOf<String>()
@@ -349,28 +375,97 @@ class ServerEditSnapshotTest {
 
         override suspend fun loadEdit(guid: String, fallbackType: EConfigType): ServerEditData = loadBlock()
 
-        override suspend fun generateDescription(profile: ProfileItem): String = "description"
-
-        override suspend fun parseCustomConfig(content: String): ProfileItem {
-            parsed += content
-            return profile(EConfigType.CUSTOM)
+        override suspend fun saveStandardProfile(
+            guid: String,
+            subscriptionId: String,
+            configType: EConfigType,
+            form: ServerForm
+        ): String {
+            val profile = form.toProfileItem(originalProfile ?: profile(configType), configType)
+            if (profile.subscriptionId.isEmpty()) profile.subscriptionId = subscriptionId
+            saved += SavedProfile(profile, null)
+            return guid
         }
 
-        override suspend fun saveProfile(guid: String, profile: ProfileItem, rawContent: String?): String {
-            saved += SavedProfile(profile.copy(), rawContent)
+        override suspend fun saveCustomProfile(
+            guid: String,
+            subscriptionId: String,
+            configType: EConfigType,
+            remarks: String,
+            content: String
+        ): String {
+            parsed += content
+            val parsedProfile = profile(configType)
+            val profile = (originalProfile ?: profile(configType)).copy(
+                remarks = remarks,
+                server = parsedProfile.server,
+                serverPort = parsedProfile.serverPort
+            )
+            if (profile.subscriptionId.isEmpty()) profile.subscriptionId = subscriptionId
+            saved += SavedProfile(profile, content)
+            return guid
+        }
+
+        override suspend fun savePolicyGroupProfile(
+            guid: String,
+            subscriptionId: String,
+            remarks: String,
+            typeIndex: Int,
+            groupSubscriptionId: String,
+            filter: String,
+            testOutbounds: Boolean,
+            fallbackTag: String
+        ): String {
+            val profile = (originalProfile ?: profile(EConfigType.POLICYGROUP)).copy(
+                remarks = remarks.trim(),
+                policyGroupFilter = filter.trim(),
+                policyGroupType = typeIndex.toString(),
+                policyGroupSubscriptionId = groupSubscriptionId,
+                policyGroupTestOutbounds = testOutbounds,
+                policyGroupFallbackTag = fallbackTag.trim().takeIf(String::isNotEmpty),
+                description = buildPolicyGroupDescription(typeIndex, groupSubscriptionId, filter.trim())
+            )
+            if (profile.subscriptionId.isEmpty()) profile.subscriptionId = subscriptionId
+            saved += SavedProfile(profile, null)
+            return guid
+        }
+
+        override suspend fun invalidProxyChainMembers(remarks: List<String>): List<String> = remarks.filter { name ->
+            val found = findProfileByRemarks(name)
+            found == null || found.configType.isComplex
+        }
+
+        override suspend fun saveProxyChainProfile(
+            guid: String,
+            subscriptionId: String,
+            remarks: String,
+            members: List<String>
+        ): String {
+            val normalized = members.map(String::trim)
+            val profile = (originalProfile ?: profile(EConfigType.PROXYCHAIN)).copy(
+                remarks = remarks.trim(),
+                proxyChainProfiles = normalized.joinToString(","),
+                description = normalized.joinToString(" -> ")
+            )
+            if (profile.subscriptionId.isEmpty()) profile.subscriptionId = subscriptionId
+            saved += SavedProfile(profile, null)
             return guid
         }
 
         override suspend fun buildPolicyGroupDescription(typeIndex: Int, subId: String, filter: String): String =
             "$typeIndex|$subId|$filter"
 
-        override suspend fun findProfileByRemarks(remarks: String): ProfileItem {
+        override suspend fun findProfileByRemarks(remarks: String): ProfileItem? {
             lookedUp += remarks
             return profile()
         }
 
-        override suspend fun fetchCertSha256(profile: ProfileItem): String? {
-            certificateRequests += profile.copy()
+        override suspend fun fetchCertSha256(
+            guid: String,
+            configType: EConfigType,
+            form: ServerForm
+        ): String? {
+            certificateRequests += form.toProfileItem(originalProfile ?: profile(configType), configType)
             return certificateBlock()
         }
     }

@@ -11,6 +11,7 @@ import com.v2ray.ang.data.entities.AssetUrlItem
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
 import com.v2ray.ang.dto.network.UrlContentRequest
+import com.v2ray.ang.dto.userasset.AssetEditData
 import com.v2ray.ang.dto.userasset.AssetFileData
 import com.v2ray.ang.dto.userasset.AssetImportResult
 import com.v2ray.ang.extension.network.concatUrl
@@ -255,7 +256,9 @@ open class UserAssetRepository @Inject constructor(
 
     // ---- editor support ----
 
-    open suspend fun loadAsset(assetId: String): AssetUrlItem? = withIO { assetDao.find(assetId) }
+    open suspend fun loadAsset(assetId: String): AssetEditData? = withIO {
+        assetDao.find(assetId)?.let { AssetEditData(remarks = it.remarks, url = it.url) }
+    }
 
     open suspend fun isRemarkDuplicated(remarks: String, assetId: String): Boolean = withIO {
         assetDao.findByRemarks(remarks)?.guid?.let { it != assetId } == true

@@ -22,6 +22,7 @@ import com.v2ray.ang.dto.subscription.SubEditData
 import com.v2ray.ang.dto.subscription.SubEditValues
 import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
+import com.v2ray.ang.dto.subscription.SubscriptionSettingData
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.extension.text.normalizeLike
 import com.v2ray.ang.handler.AngConfigManager
@@ -56,7 +57,17 @@ open class SubRepository @Inject constructor(
     open fun observeSubscriptions(): Flow<List<SubscriptionItem>> =
         subscriptionDao.observeAll().flowIO()
 
-    open suspend fun loadSubscriptions(): List<SubscriptionItem> = withIO { subscriptionDao.all() }
+    open suspend fun loadSubscriptions(): List<SubscriptionSettingData> = withIO {
+        subscriptionDao.all().map { item ->
+            SubscriptionSettingData(
+                guid = item.guid,
+                remarks = item.remarks,
+                url = item.url,
+                lastUpdated = item.lastUpdated,
+                enabled = item.enabled
+            )
+        }
+    }
 
     open suspend fun loadSubscription(subId: String): SubscriptionItem? =
         withIO { subscriptionDao.find(subId) }

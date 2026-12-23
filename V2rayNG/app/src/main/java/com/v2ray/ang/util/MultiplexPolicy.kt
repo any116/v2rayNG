@@ -3,6 +3,7 @@ package com.v2ray.ang.util
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileMultiplex
+import com.v2ray.ang.dto.profile.ProfileMultiplexData
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
 
@@ -40,6 +41,33 @@ object MultiplexPolicy {
         }
         return pools.takeUnless { it.concurrency == 0 && it.xudpConcurrency == 0 }
     }
+
+    /** Keeps editor previews on the immutable DTO boundary without exposing persistence values to UI. */
+    fun resolve(
+        type: EConfigType,
+        network: String?,
+        override: ProfileMultiplexData?,
+        enabled: Boolean,
+        defaults: ProfileMultiplexData
+    ): ProfileMultiplexData? = resolve(
+        type,
+        network,
+        override?.toProfileMultiplex(),
+        enabled,
+        defaults.toProfileMultiplex()
+    )?.toProfileMultiplexData()
+
+    private fun ProfileMultiplexData.toProfileMultiplex() = ProfileMultiplex(
+        concurrency = concurrency,
+        xudpConcurrency = xudpConcurrency,
+        xudpProxyUDP443 = xudpProxyUDP443
+    )
+
+    private fun ProfileMultiplex.toProfileMultiplexData() = ProfileMultiplexData(
+        concurrency = concurrency,
+        xudpConcurrency = xudpConcurrency,
+        xudpProxyUDP443 = xudpProxyUDP443
+    )
 
     private fun normalize(value: ProfileMultiplex): ProfileMultiplex = ProfileMultiplex(
         concurrency = value.concurrency.takeIf { it in AppConfig.MUX_CONCURRENCY_RANGE }

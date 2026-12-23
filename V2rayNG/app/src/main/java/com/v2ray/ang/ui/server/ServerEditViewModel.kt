@@ -6,9 +6,8 @@ import androidx.navigation.toRoute
 import androidx.paging.cachedIn
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.data.entities.ProfileItem
-import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.data.repository.ServerRepository
+import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseEditViewModel
 import com.v2ray.ang.ui.base.BaseResult
@@ -78,7 +77,6 @@ class ServerEditViewModel @Inject constructor(
         retainChainSlices = ::retainChainSlices
     )
 
-    private var initialProfile: ProfileItem = ProfileItem.create(state.configType)
     private var loadFailed = false
     private var loadJob: Job? = null
 
@@ -127,19 +125,14 @@ class ServerEditViewModel @Inject constructor(
             return@launch
         }
 
-        val configType = data.profile?.configType ?: state.configType
-        initialProfile = data.profile ?: ProfileItem.create(configType)
+        val configType = data.configType
 
         val options = ServerOptions(
             subscriptions = if (configType == EConfigType.POLICYGROUP) data.subscriptions else emptyList(),
             multiplexDefaultEnabled = data.multiplexDefaultEnabled,
             multiplexDefaults = data.multiplexDefaults
         )
-        val form = if (data.profile == null) {
-            ServerForm(streamSecurity = if (configType == EConfigType.MASQUE) AppConfig.TLS else "")
-        } else {
-            ServerForm.from(data.profile)
-        }
+        val form = data.profile ?: ServerForm(streamSecurity = if (configType == EConfigType.MASQUE) AppConfig.TLS else "")
         val rawContent = if (configType.requiresRawConfig) data.rawContent else ""
 
         setState {
@@ -194,9 +187,7 @@ class ServerEditViewModel @Inject constructor(
                 }
                 setState { copy(fieldErrors = fieldErrors - ServerField.ADDRESS - ServerField.PORT) }
                 val inputs = ServerCertificateInputs.from(snapshot)
-                val sha256 = repository.fetchCertSha256(
-                    snapshot.toProfileItem(initialProfile, state.configType)
-                )
+                val sha256 = repository.fetchCertSha256(state.guid, state.configType, snapshot)
                 if (sha256.isNullOrBlank()) {
                     toastError(R.string.toast_fetch_cert_sha256_failed)
                 } else {
@@ -239,16 +230,9 @@ class ServerEditViewModel @Inject constructor(
         }
         if (state.fieldErrors.isNotEmpty()) setState { copy(fieldErrors = emptyMap()) }
 
-        val profile = form.toProfileItem(initialProfile, configType)
-        if (configType == EConfigType.HYSTERIA2 && profile.security.isNullOrBlank()) {
-            profile.security = AppConfig.TLS
-        }
-        ServerValidator.validateProfile(configType, profile)?.let { return fail(it) }
-
-        profile.description = repository.generateDescription(profile)
-        applySubscriptionId(profile)
+        val savedGuid = repository.saveStandardProfile(state.guid, subscriptionId, configType, form)
         return BaseResult.Saved(
-            id = repository.saveProfile(state.guid, profile),
+            id = savedGuid,
             restartService = state.isRunning
         )
     }
@@ -262,27 +246,19 @@ class ServerEditViewModel @Inject constructor(
         }
         if (state.fieldErrors.isNotEmpty()) setState { copy(fieldErrors = emptyMap()) }
 
-        val (parsed, contentToSave) = try {
-            if (state.configType == EConfigType.CUSTOM_OUTBOUND) {
-                repository.parseCustomOutbound(content)
-            } else {
-                repository.parseCustomConfig(content) to content
-            }
+        val savedGuid = try {
+            repository.saveCustomProfile(
+                state.guid,
+                subscriptionId,
+                state.configType,
+                form.remarks,
+                content
+            )
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
             return fail(BaseText.of(R.string.toast_malformed_json))
         }
-
-        val profile = initialProfile.copy().takeIf { state.isEdit }
-            ?: ProfileItem.create(state.configType)
-        profile.remarks = form.remarks
-        profile.server = parsed.server
-        profile.serverPort = parsed.serverPort
-        profile.description = repository.generateDescription(profile)
-        applySubscriptionId(profile)
-
-        val savedGuid = repository.saveProfile(state.guid, profile, contentToSave)
         return BaseResult.Saved(id = savedGuid, restartService = state.isRunning)
     }
 
@@ -296,23 +272,18 @@ class ServerEditViewModel @Inject constructor(
         if (state.fieldErrors.isNotEmpty()) setState { copy(fieldErrors = emptyMap()) }
 
         val typeIndex = form.groupType.toIntOrNull() ?: 0
-        val profile = initialProfile.copy().takeIf { state.isEdit }
-            ?: ProfileItem.create(EConfigType.POLICYGROUP)
-        profile.remarks = form.remarks.trim()
-        profile.policyGroupFilter = form.groupFilter.trim()
-        profile.policyGroupType = typeIndex.toString()
-        profile.policyGroupSubscriptionId = form.groupSubId
-        profile.policyGroupTestOutbounds = form.groupTestOutbounds
-        profile.policyGroupFallbackTag = form.groupFallbackTag.trim().takeIf { it.isNotEmpty() }
-        profile.description = repository.buildPolicyGroupDescription(
+        val savedGuid = repository.savePolicyGroupProfile(
+            guid = state.guid,
+            subscriptionId = subscriptionId,
+            remarks = form.remarks,
             typeIndex = typeIndex,
-            subId = form.groupSubId,
-            filter = profile.policyGroupFilter.orEmpty()
+            groupSubscriptionId = form.groupSubId,
+            filter = form.groupFilter,
+            testOutbounds = form.groupTestOutbounds,
+            fallbackTag = form.groupFallbackTag
         )
-        applySubscriptionId(profile)
-
         return BaseResult.Saved(
-            id = repository.saveProfile(state.guid, profile),
+            id = savedGuid,
             restartService = state.isRunning
         )
     }
@@ -333,11 +304,7 @@ class ServerEditViewModel @Inject constructor(
         if (members.size < 2) {
             return fail(BaseText.of(R.string.server_proxy_chain_members_insufficient))
         }
-        val invalid = members.filter { remarks ->
-            if (',' in remarks) return@filter true
-            val profile = repository.findProfileByRemarks(remarks)
-            profile == null || profile.configType.isComplex
-        }
+        val invalid = repository.invalidProxyChainMembers(members)
         if (invalid.isNotEmpty()) {
             return fail(
                 BaseText.of(
@@ -347,23 +314,16 @@ class ServerEditViewModel @Inject constructor(
             )
         }
 
-        val profile = initialProfile.copy().takeIf { state.isEdit }
-            ?: ProfileItem.create(EConfigType.PROXYCHAIN)
-        profile.remarks = form.remarks.trim()
-        profile.proxyChainProfiles = members.joinToString(",")
-        profile.description = members.joinToString(" -> ")
-        applySubscriptionId(profile)
-
+        val savedGuid = repository.saveProxyChainProfile(
+            guid = state.guid,
+            subscriptionId = subscriptionId,
+            remarks = form.remarks,
+            members = members
+        )
         return BaseResult.Saved(
-            id = repository.saveProfile(state.guid, profile),
+            id = savedGuid,
             restartService = state.isRunning
         )
-    }
-
-    private fun applySubscriptionId(profile: ProfileItem) {
-        if (profile.subscriptionId.isEmpty() && subscriptionId.isNotEmpty()) {
-            profile.subscriptionId = subscriptionId
-        }
     }
 
     private suspend fun awaitLoad(): Boolean {

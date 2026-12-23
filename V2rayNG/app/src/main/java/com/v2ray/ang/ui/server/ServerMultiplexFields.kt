@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.profile.ProfileMultiplexData
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.ui.components.FieldHorizontalPad
@@ -55,8 +56,10 @@ internal fun ServerMultiplexFields(
             modifier = Modifier.padding(horizontal = FieldHorizontalPad)
         )
         if (mode == "default") {
+            val noOverride: ProfileMultiplexData? = null
             val inherited = MultiplexPolicy.resolve(
-                configType, network, null, options.multiplexDefaultEnabled, options.multiplexDefaults
+                configType, network, noOverride,
+                options.multiplexDefaultEnabled, options.multiplexDefaults
             )
             Text(
                 text = if (inherited == null) {

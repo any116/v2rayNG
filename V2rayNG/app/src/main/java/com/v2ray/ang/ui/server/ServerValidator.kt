@@ -7,7 +7,6 @@ import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_GOOGLE_DRIVE
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_S3
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_TEMPLATE
 import com.v2ray.ang.R
-import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.ui.base.BaseText
@@ -172,6 +171,15 @@ internal object ServerValidator {
                 }
             }
         }
+        if (form.xhttpExtra.isNotBlank() && JsonUtil.parseString(form.xhttpExtra) == null) {
+            errors[ServerField.XHTTP_EXTRA] = R.string.server_lab_xhttp_extra
+        }
+        if (form.finalMask.isNotBlank() && JsonUtil.parseString(form.finalMask) == null) {
+            errors[ServerField.FINAL_MASK] = R.string.server_lab_final_mask
+        }
+        if (form.network == NetworkType.XDRIVE.type && form.flow.isNotBlank()) {
+            errors[ServerField.FLOW] = R.string.server_lab_xdrive_flow_error
+        }
         return errors
     }
 
@@ -180,116 +188,6 @@ internal object ServerValidator {
         val entries = value.split(",").map(String::trim)
         if (entries.any(String::isEmpty)) return false
         return entries.all { entry -> Utils.isPureIpAddress(entry) && !entry.startsWith("[") }
-    }
-
-    /** Protocol-level checks that don't map cleanly to a single editor field. */
-    fun validateProfile(configType: EConfigType, profile: ProfileItem): BaseText? {
-        if (configType == EConfigType.TROJAN && profile.security.isNullOrBlank()) {
-            return BaseText.of(R.string.server_lab_stream_security)
-        }
-        if (configType == EConfigType.MASQUE) {
-            if (profile.security != TLS) {
-                return BaseText.of(R.string.server_lab_masque_tls_error)
-            }
-            if (profile.masqueWarp) {
-                if (!profile.username.isNullOrBlank() || !profile.password.isNullOrBlank()) {
-                    return BaseText.of(R.string.server_lab_masque_warp_auth_error)
-                }
-                if (profile.masqueWarpPrivateKey.isNullOrBlank()) {
-                    return BaseText.of(R.string.server_lab_masque_warp_private_key)
-                }
-                if (profile.masqueWarpPublicKey.isNullOrBlank()) {
-                    return BaseText.of(R.string.server_lab_masque_warp_public_key)
-                }
-                if (!isValidMasqueWarpAddresses(profile.masqueWarpAddress.orEmpty())) {
-                    return BaseText.of(R.string.server_lab_masque_warp_address_error)
-                }
-            } else if (profile.password.isNullOrBlank() && !hasMasqueAuthorization(profile.masqueHeaders)) {
-                return BaseText.of(R.string.server_lab_masque_password)
-            }
-            if (!profile.masqueWarp && !profile.password.isNullOrBlank() && profile.username.isNullOrBlank()) {
-                return BaseText.of(R.string.server_lab_masque_user)
-            }
-            if (!profile.masqueWarp && profile.username?.contains(':') == true) {
-                return BaseText.of(R.string.server_lab_masque_user_error)
-            }
-            if (!profile.masqueHeaders.isNullOrBlank() && !isValidMasqueHeaders(profile.masqueHeaders)) {
-                return BaseText.of(R.string.server_lab_masque_headers_error)
-            }
-            if (!profile.masqueWarp &&
-                !profile.password.isNullOrBlank() &&
-                hasMasqueAuthorization(profile.masqueHeaders)
-            ) {
-                return BaseText.of(R.string.server_lab_masque_auth_error)
-            }
-            if (!isValidMasqueHost(profile.host.orEmpty())) {
-                return BaseText.of(R.string.server_lab_masque_host_error)
-            }
-            if (!isValidMasquePath(profile.path.orEmpty())) {
-                return BaseText.of(R.string.server_lab_masque_path_error)
-            }
-        }
-        if (profile.network == NetworkType.XDRIVE.type) {
-            val extra = profile.xdriveExtra
-            if (!extra.isNullOrBlank() && XdriveConfigValidator.parseExtra(extra) == null) {
-                return BaseText.of(R.string.server_lab_xdrive_extra_error)
-            }
-            if (configType != EConfigType.VLESS) {
-                return BaseText.of(R.string.server_lab_xdrive_vless_error)
-            }
-            if (profile.service !in XdriveConfigValidator.services) {
-                return BaseText.of(R.string.server_lab_xdrive_service_error)
-            }
-            if (profile.service != XDRIVE_SERVICE_TEMPLATE && profile.remoteFolder.isNullOrBlank()) {
-                return BaseText.of(
-                    if (profile.service == XDRIVE_SERVICE_S3) R.string.server_lab_xdrive_s3_remote_folder_error
-                    else R.string.server_lab_xdrive_remote_folder
-                )
-            }
-            if (profile.method.isNullOrBlank() || profile.method.equals("none", ignoreCase = true)) {
-                return BaseText.of(R.string.server_lab_xdrive_encryption_error)
-            }
-            if (!profile.flow.isNullOrBlank()) {
-                return BaseText.of(R.string.server_lab_xdrive_flow_error)
-            }
-            val credentials = if (XdriveConfigValidator.usesSecrets(profile.service.orEmpty())) {
-                XdriveConfigValidator.parseSecrets(profile.secrets)
-                    ?: return BaseText.of(R.string.server_lab_xdrive_secrets_format_error)
-            } else {
-                emptyList()
-            }
-            if (profile.service == XDRIVE_SERVICE_GOOGLE_DRIVE &&
-                !XdriveConfigValidator.isValidGoogleDriveSecrets(credentials)
-            ) {
-                return BaseText.of(R.string.server_lab_xdrive_secrets_error)
-            }
-            if (profile.service == XDRIVE_SERVICE_S3) {
-                if (!XdriveConfigValidator.isValidS3(profile.s3)) {
-                    return BaseText.of(R.string.server_lab_xdrive_s3_error)
-                }
-                if (!XdriveConfigValidator.isValidS3Secrets(credentials)) {
-                    return BaseText.of(R.string.server_lab_xdrive_s3_secrets_error)
-                }
-                if (!XdriveConfigValidator.isValidS3RemoteFolder(profile.remoteFolder)) {
-                    return BaseText.of(R.string.server_lab_xdrive_s3_remote_folder_error)
-                }
-            }
-            if (profile.service == XDRIVE_SERVICE_TEMPLATE && profile.template.isNullOrBlank()) {
-                return BaseText.of(R.string.server_lab_xdrive_template)
-            }
-            if (profile.service == XDRIVE_SERVICE_TEMPLATE &&
-                !XdriveConfigValidator.isValidTemplate(profile.template)
-            ) {
-                return BaseText.of(R.string.server_lab_xdrive_template)
-            }
-        }
-        if (!profile.xhttpExtra.isNullOrBlank() && JsonUtil.parseString(profile.xhttpExtra) == null) {
-            return BaseText.of(R.string.server_lab_xhttp_extra)
-        }
-        if (!profile.finalMask.isNullOrBlank() && JsonUtil.parseString(profile.finalMask) == null) {
-            return BaseText.of(R.string.server_lab_final_mask)
-        }
-        return null
     }
 
     private fun hasMasqueAuthorization(value: String?): Boolean {

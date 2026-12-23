@@ -2,6 +2,7 @@ package com.v2ray.ang.util
 
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.entities.ProfileMultiplex
+import com.v2ray.ang.dto.profile.ProfileMultiplexData
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -63,13 +64,14 @@ class MultiplexPolicyTest {
 
     @Test
     fun editorInheritedPreviewMatchesRuntimeForTransportExceptions() {
+        val editorDefaults = ProfileMultiplexData(8, 8, "reject")
         listOf(null, NetworkType.TCP.type, NetworkType.XHTTP.type, NetworkType.XDRIVE.type).forEach { network ->
             listOf(false, true).forEach { enabled ->
                 val node = profile().apply { this.network = network }
-                assertEquals(
-                    MultiplexPolicy.resolve(node, enabled, defaults),
-                    MultiplexPolicy.resolve(node.configType, network, null, enabled, defaults)
-                )
+                val expected = MultiplexPolicy.resolve(node, enabled, defaults)?.let {
+                    ProfileMultiplexData(it.concurrency, it.xudpConcurrency, it.xudpProxyUDP443)
+                }
+                assertEquals(expected, MultiplexPolicy.resolve(node.configType, network, null, enabled, editorDefaults))
             }
         }
     }

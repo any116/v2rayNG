@@ -4,8 +4,8 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.v2ray.ang.R
-import com.v2ray.ang.data.entities.AssetUrlItem
 import com.v2ray.ang.data.repository.UserAssetRepository
+import com.v2ray.ang.dto.userasset.AssetEditData
 import com.v2ray.ang.ui.AppRoute
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
