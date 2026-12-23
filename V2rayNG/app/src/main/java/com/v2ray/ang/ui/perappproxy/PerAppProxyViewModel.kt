@@ -28,6 +28,7 @@ class PerAppProxyViewModel @Inject constructor(
     private var queryJob: Job? = null
     private var selectionJob: Job? = null
     private var persistJob: Job? = null
+    private var persistRevision = 0L
     private val initialPreferences = state.preferences()
     private var savedPreferences = initialPreferences
 
@@ -160,8 +161,12 @@ class PerAppProxyViewModel @Inject constructor(
 
     private fun changeRoutingSwitch(change: PerAppProxyPreferences.() -> PerAppProxyPreferences) {
         selectionJob?.cancel()
+        val revision = ++persistRevision
         val previous = persistJob
-        persistJob = launch(onError = { if (!state.isClosing) toastError() }) {
+        persistJob = launch(onError = {
+            if (revision == persistRevision) restorePersistedPreferences()
+            if (!state.isClosing) toastError()
+        }) {
             previous?.join()
             val current = state.preferences()
             val next = current.change()
@@ -188,8 +193,12 @@ class PerAppProxyViewModel @Inject constructor(
             (bypassMode == null || bypassMode == current.bypassMode)
         if (unchanged && !notify) return
         setState { copy(selected = selected) }
+        val revision = ++persistRevision
         val previous = persistJob
-        persistJob = launch(loading = notify, onError = { if (!state.isClosing) toastError() }) {
+        persistJob = launch(loading = notify, onError = {
+            if (revision == persistRevision) restorePersistedPreferences()
+            if (!state.isClosing) toastError()
+        }) {
             previous?.join()
             val latest = state.preferences()
             val target = latest.copy(
@@ -207,6 +216,16 @@ class PerAppProxyViewModel @Inject constructor(
         }
     }
 
+    private fun restorePersistedPreferences() {
+        setState {
+            copy(
+                selected = savedPreferences.selected,
+                perAppProxyEnabled = savedPreferences.perAppProxyEnabled,
+                bypassMode = savedPreferences.bypassMode
+            )
+        }
+    }
+
     private suspend fun savePreferences(next: PerAppProxyPreferences) {
         if (next == savedPreferences) return
         withContext(NonCancellable) {
@@ -219,6 +238,7 @@ class PerAppProxyViewModel @Inject constructor(
         setState { copy(isClosing = true) }
         selectionJob?.cancel()
         launch(loading = true, onError = {
+            restorePersistedPreferences()
             setState { copy(isClosing = false) }
             toastError()
         }) {

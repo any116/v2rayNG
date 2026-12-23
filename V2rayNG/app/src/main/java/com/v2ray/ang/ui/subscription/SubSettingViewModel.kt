@@ -1,11 +1,11 @@
 package com.v2ray.ang.ui.subscription
 
 import com.v2ray.ang.R
-import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.data.repository.SubRepository
 import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.dto.subscription.SubscriptionUpdateResult
 import com.v2ray.ang.extension.collection.moveItem
+import com.v2ray.ang.util.Utils
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseText
@@ -26,7 +26,6 @@ class SubSettingViewModel @Inject constructor(
     SubUiState(confirmRemove = repo.confirmRemove())
 ) {
 
-    private var subscriptions: List<SubscriptionItem> = emptyList()
     private var persistedOptions = SubUpdateOptions()
     private var changed = false
     private var finishing = false
@@ -79,21 +78,42 @@ class SubSettingViewModel @Inject constructor(
 
     private suspend fun reload() {
         awaitWrites()
-        subscriptions = repo.loadSubscriptions()
-        val rows = subscriptions.toSubRows()
+        val rows = repo.loadSubscriptions().map { item ->
+            SubRow(item.guid, item.remarks, item.url, Utils.formatTimestamp(item.lastUpdated), item.enabled)
+        }
         setState { copy(subscriptions = rows) }
     }
 
     // ===== Serialised writes =====
 
-    private fun enqueueWrite(block: suspend () -> Unit): Job {
+    private fun enqueueWrite(block: suspend () -> Boolean): Job {
         val previous = writeJob
         val job = launch(onError = { toastError() }) {
             previous?.join()
-            withContext(NonCancellable) { block() }
+            try {
+                val saved = withContext(NonCancellable) { block() }
+                if (saved) {
+                    changed = true
+                } else {
+                    reloadSnapshot()
+                    toastError()
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                reloadSnapshot()
+                throw error
+            }
         }
         writeJob = job
         return job
+    }
+
+    private suspend fun reloadSnapshot() {
+        val rows = repo.loadSubscriptions().map { item ->
+            SubRow(item.guid, item.remarks, item.url, Utils.formatTimestamp(item.lastUpdated), item.enabled)
+        }
+        setState { copy(subscriptions = rows) }
     }
 
     private suspend fun awaitWrites() {
@@ -111,31 +131,28 @@ class SubSettingViewModel @Inject constructor(
     }
 
     private fun toggleEnabled(subId: String, enabled: Boolean) {
-        val index = subscriptions.indexOfFirst { it.guid == subId }
-        if (index < 0) return
-        val current = subscriptions[index]
+        val current = state.subscriptions.firstOrNull { it.guid == subId } ?: return
         if (current.enabled == enabled) return
 
-        val item = current.copy(enabled = enabled)
-        subscriptions = subscriptions.toMutableList().also { it[index] = item }
-        val rows = subscriptions.toSubRows()
-        setState { copy(subscriptions = rows) }
-        changed = true
-        enqueueWrite { repo.updateItem(subId, item) }
+        val updated = current.copy(enabled = enabled)
+        setState {
+            copy(subscriptions = subscriptions.map { if (it.guid == subId) updated else it })
+        }
+        enqueueWrite { repo.updateItem(subId, updated.enabled) }
     }
 
     private fun move(fromId: String, toId: String) {
-        val list = subscriptions.toMutableList()
-        val from = list.indexOfFirst { it.guid == fromId }
-        val to = list.indexOfFirst { it.guid == toId }
-        if (!list.moveItem(from, to)) return
-        subscriptions = list
-        val rows = list.toSubRows()
+        val rows = state.subscriptions.toMutableList()
+        val from = rows.indexOfFirst { it.guid == fromId }
+        val to = rows.indexOfFirst { it.guid == toId }
+        if (!rows.moveItem(from, to)) return
         setState { copy(subscriptions = rows) }
-        changed = true
 
-        val guids = list.map { it.guid }
-        enqueueWrite { repo.saveOrder(guids) }
+        val guids = rows.map { it.guid }
+        enqueueWrite {
+            repo.saveOrder(guids)
+            true
+        }
     }
 
     private fun edit(subId: String) = launch {
@@ -155,7 +172,7 @@ class SubSettingViewModel @Inject constructor(
 
     private suspend fun updateOne(subId: String, options: SubUpdateOptions) {
         awaitWrites()
-        if (subscriptions.none { it.guid == subId }) return
+        if (state.subscriptions.none { it.guid == subId }) return
 
         if (options.autoTestAfterUpdate) {
             if (repo.updateInBackground(subIds = listOf(subId), forced = true)) {

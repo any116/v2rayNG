@@ -3,7 +3,6 @@ package com.v2ray.ang.ui.subscription
 import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
-import com.v2ray.ang.data.entities.SubscriptionItem
 import com.v2ray.ang.dto.subscription.SubUpdateOptions
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
@@ -74,14 +73,4 @@ class SubRowCallbacks(
     val onUpdate: (String) -> Unit,
     val onUpdateOptions: (String) -> Unit
 )
-
-fun List<SubscriptionItem>.toSubRows(): List<SubRow> = map { item ->
-    SubRow(
-        guid = item.guid,
-        remarks = item.remarks,
-        url = item.url,
-        lastUpdatedText = Utils.formatTimestamp(item.lastUpdated),
-        enabled = item.enabled
-    )
-}
 

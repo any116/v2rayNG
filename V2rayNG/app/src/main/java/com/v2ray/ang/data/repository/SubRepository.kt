@@ -111,9 +111,10 @@ open class SubRepository @Inject constructor(
         SettingsChangeManager.makeSetupGroupTab()
     }
 
-    open suspend fun updateItem(subId: String, item: SubscriptionItem) = withIO {
-        if (subscriptionDao.setEnabled(subId, item.enabled) == 0) return@withIO false
+    open suspend fun updateItem(subId: String, enabled: Boolean): Boolean = withIO {
+        if (subscriptionDao.setEnabled(subId, enabled) == 0) return@withIO false
         SubscriptionUpdater.syncOne(app, subId)
+        true
     }
 
     private val _groupRemoved = MutableSharedFlow<String>(
