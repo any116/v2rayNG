@@ -22,8 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.data.repository.BoolPref
-import com.v2ray.ang.data.repository.StringPref
+import com.v2ray.ang.dto.settings.BoolPref
+import com.v2ray.ang.dto.settings.StringPref
 import com.v2ray.ang.enums.network.RootCertificateProvider
 import com.v2ray.ang.enums.network.VpnInterfaceAddressConfig
 import com.v2ray.ang.enums.settings.AppThemeMode

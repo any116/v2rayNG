@@ -2,9 +2,9 @@ package com.v2ray.ang.ui.settings
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
-import com.v2ray.ang.data.repository.BoolPref
+import com.v2ray.ang.dto.settings.BoolPref
 import com.v2ray.ang.data.repository.SettingsRepository
-import com.v2ray.ang.data.repository.StringPref
+import com.v2ray.ang.dto.settings.StringPref
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
 import com.v2ray.ang.ui.base.BaseViewModel
@@ -150,8 +150,7 @@ class SettingsViewModel @Inject constructor(
                 bools = this.bools + changedBools,
                 strings = this.strings + changedStrings,
                 changed = true,
-                restartService = restartService || changedBools.keys.any { !it.uiOnly } ||
-                    changedStrings.keys.any { !it.uiOnly }
+                restartService = restartService || repo.requiresServiceRestart(changedBools.keys, changedStrings.keys)
             )
         }
         changedStrings[StringPref.LANGUAGE]?.let { platform(SettingsEvent.ApplyLanguage(it)) }

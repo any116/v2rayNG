@@ -1,5 +1,7 @@
 package com.v2ray.ang.data.repository
 
+import com.v2ray.ang.dto.settings.BoolPref
+
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.core.CoreNativeManager
