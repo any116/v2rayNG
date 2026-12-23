@@ -16,7 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.v2ray.ang.R
-import com.v2ray.ang.data.entities.WebDavConfig
+import com.v2ray.ang.dto.backup.WebDavConfigData
 import com.v2ray.ang.ui.components.AppTheme
 import com.v2ray.ang.ui.components.DeleteConfirmDialog
 import com.v2ray.ang.ui.components.InputDialog
@@ -76,11 +76,11 @@ internal fun webDavFieldStatesSaver(committedPassword: String): Saver<List<TextF
 )
 
 /** Reads every current field synchronously; normalization preserves password whitespace. */
-internal fun snapshotWebDavFields(states: List<TextFieldState>): WebDavConfig {
+internal fun snapshotWebDavFields(states: List<TextFieldState>): WebDavConfigData {
     return snapshotWebDavValues(states.map { it.text.toString() })
 }
 
-internal fun snapshotWebDavValues(values: List<String>): WebDavConfig {
+internal fun snapshotWebDavValues(values: List<String>): WebDavConfigData {
     val fields = WebDavFieldOrder.mapIndexed { index, field ->
         field to values.getOrNull(index).orEmpty()
     }.toMap()

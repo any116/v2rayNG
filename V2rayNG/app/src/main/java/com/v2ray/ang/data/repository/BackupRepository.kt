@@ -18,6 +18,7 @@ import com.v2ray.ang.data.appDatabaseBuilder
 import com.v2ray.ang.data.entities.WebDavConfig
 import com.v2ray.ang.data.settings.SettingsStore
 import com.v2ray.ang.di.IoDispatcher
+import com.v2ray.ang.dto.backup.WebDavConfigData
 import com.v2ray.ang.handler.WebDavManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.JsonUtil
@@ -48,13 +49,13 @@ open class BackupRepository @Inject constructor(
 
     // ---- WebDAV settings ----
 
-    open suspend fun loadWebDav(): WebDavConfig? = withIO {
+    open suspend fun loadWebDav(): WebDavConfigData? = withIO {
         settings.string(SettingsStore.KEY_WEBDAV_CONFIG)
-            ?.let { JsonUtil.fromJsonSafe(it, WebDavConfig::class.java) }
+            ?.let { JsonUtil.fromJsonSafe(it, WebDavConfig::class.java)?.toData() }
     }
 
-    open suspend fun saveWebDav(config: WebDavConfig) = withIO {
-        settings.putString(SettingsStore.KEY_WEBDAV_CONFIG, JsonUtil.toJson(config))
+    open suspend fun saveWebDav(config: WebDavConfigData) = withIO {
+        settings.putString(SettingsStore.KEY_WEBDAV_CONFIG, JsonUtil.toJson(config.toEntity()))
     }
 
     // ---- naming / scratch ----
@@ -272,15 +273,15 @@ open class BackupRepository @Inject constructor(
 
     // ---- WebDAV transfer ----
 
-    open suspend fun uploadBackup(config: WebDavConfig, zip: File): Boolean = runIO(false) {
-        WebDavManager(config).uploadFile(zip, AppConfig.WEBDAV_BACKUP_FILE_NAME)
+    open suspend fun uploadBackup(config: WebDavConfigData, zip: File): Boolean = runIO(false) {
+        WebDavManager(config.toEntity()).uploadFile(zip, AppConfig.WEBDAV_BACKUP_FILE_NAME)
     }
 
-    open suspend fun downloadBackup(config: WebDavConfig): File? = runIO(null) {
+    open suspend fun downloadBackup(config: WebDavConfigData): File? = runIO(null) {
         val target = File(prepareWorkDir(), "$DOWNLOAD_PREFIX${unique()}$ZIP_SUFFIX")
         var ok = false
         try {
-            ok = WebDavManager(config).downloadFile(AppConfig.WEBDAV_BACKUP_FILE_NAME, target)
+            ok = WebDavManager(config.toEntity()).downloadFile(AppConfig.WEBDAV_BACKUP_FILE_NAME, target)
         } finally {
             if (!ok) target.delete()
         }
@@ -316,3 +317,19 @@ open class BackupRepository @Inject constructor(
         private const val SERVICE_STOP_GRACE_MS = 600L
     }
 }
+
+private fun WebDavConfig.toData() = WebDavConfigData(
+    baseUrl = baseUrl,
+    username = username,
+    password = password,
+    remoteBasePath = remoteBasePath,
+    timeoutSeconds = timeoutSeconds,
+)
+
+private fun WebDavConfigData.toEntity() = WebDavConfig(
+    baseUrl = baseUrl,
+    username = username,
+    password = password,
+    remoteBasePath = remoteBasePath,
+    timeoutSeconds = timeoutSeconds,
+)

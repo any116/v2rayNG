@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.toRoute
 import com.v2ray.ang.R
-import com.v2ray.ang.data.entities.WebDavConfig
+import com.v2ray.ang.dto.backup.WebDavConfigData
 import com.v2ray.ang.data.repository.BackupRepository
 import com.v2ray.ang.ui.AppRoute
 import com.v2ray.ang.ui.base.BaseResult
@@ -122,7 +122,7 @@ class BackupViewModel @Inject constructor(
 
     // ===== WebDAV settings =====
 
-    private fun saveWebDav(snapshot: WebDavConfig) {
+    private fun saveWebDav(snapshot: WebDavConfigData) {
         if (recovery) {
             setState { copy(webDav = snapshot.toForm()) }
             platform(BackupEvent.WebDavSaved)

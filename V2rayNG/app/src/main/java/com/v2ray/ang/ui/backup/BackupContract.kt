@@ -3,7 +3,7 @@ package com.v2ray.ang.ui.backup
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.data.entities.WebDavConfig
+import com.v2ray.ang.dto.backup.WebDavConfigData
 import com.v2ray.ang.ui.base.BaseAction
 import com.v2ray.ang.ui.base.BaseEvent
 import com.v2ray.ang.ui.base.BaseUiState
@@ -26,7 +26,7 @@ data class WebDavForm(
         "WebDavForm(baseUrl=$baseUrl, username=$username, password=<redacted>, remotePath=$remotePath)"
 }
 
-fun WebDavConfig?.toForm(): WebDavForm = this?.let {
+fun WebDavConfigData?.toForm(): WebDavForm = this?.let {
     WebDavForm(
         baseUrl = it.baseUrl,
         username = it.username.orEmpty(),
@@ -35,7 +35,7 @@ fun WebDavConfig?.toForm(): WebDavForm = this?.let {
     )
 } ?: WebDavForm()
 
-fun WebDavForm.toConfig(): WebDavConfig = WebDavConfig(
+fun WebDavForm.toConfig(): WebDavConfigData = WebDavConfigData(
     baseUrl = baseUrl.trim(),
     username = username.trim().ifEmpty { null },
     password = password,
@@ -64,7 +64,7 @@ sealed interface BackupAction : BaseAction {
     data object RestoreClicked : BackupAction
     data object ShareClicked : BackupAction
     data object WebDavClicked : BackupAction
-    data class SaveWebDav(val snapshot: WebDavConfig) : BackupAction
+    data class SaveWebDav(val snapshot: WebDavConfigData) : BackupAction
     data object CleanupClicked : BackupAction
     data object CleanupConfirmed : BackupAction
     data class ChannelSelected(val channel: BackupChannel, val restoring: Boolean) : BackupAction
