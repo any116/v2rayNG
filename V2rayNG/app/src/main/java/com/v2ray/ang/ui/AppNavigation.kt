@@ -68,7 +68,6 @@ import com.v2ray.ang.ui.routing.RoutingSettingScreen
 import com.v2ray.ang.ui.routing.RoutingSettingViewModel
 import com.v2ray.ang.ui.scanner.ScannerAction
 import com.v2ray.ang.ui.scanner.ScannerEvent
-import com.v2ray.ang.ui.scanner.ScannerMode
 import com.v2ray.ang.ui.scanner.ScannerScreen
 import com.v2ray.ang.ui.scanner.ScannerViewModel
 import com.v2ray.ang.ui.server.ServerEditScreen
@@ -393,11 +392,11 @@ fun AppNavHost(
                 { event ->
                     when (event) {
                         ScannerEvent.RequestCameraPermission -> {
-                            if (viewModel.uiState.value.mode == ScannerMode.RequestingPermission) requestCameraPermission()
+                            requestCameraPermission()
                             true
                         }
                         ScannerEvent.PickImage -> {
-                            if (viewModel.uiState.value.mode == ScannerMode.PickingImage) pickFile("image/*")
+                            pickFile("image/*")
                             true
                         }
                     }

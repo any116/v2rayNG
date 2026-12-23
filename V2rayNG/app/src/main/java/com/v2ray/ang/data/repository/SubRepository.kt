@@ -195,10 +195,12 @@ open class SubRepository @Inject constructor(
 
     open suspend fun createQrCode(url: String): Bitmap? = withIO { QRCodeDecoder.createQRCode(url) }
 
-    open suspend fun copyToClipboard(text: String): Boolean = runCatching {
-        val manager = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        manager.setPrimaryClip(ClipData.newPlainText(null, text))
-    }.isSuccess
+    open suspend fun copyToClipboard(text: String): Boolean = withIO {
+        runCatching {
+            val manager = app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            manager.setPrimaryClip(ClipData.newPlainText(null, text))
+        }.isSuccess
+    }
 
     private companion object {
         const val PAGE_SIZE = 40
