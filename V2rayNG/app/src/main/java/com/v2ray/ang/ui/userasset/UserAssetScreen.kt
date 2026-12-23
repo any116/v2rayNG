@@ -63,6 +63,7 @@ private const val CONTENT_TYPE_ASSET = "asset"
 fun UserAssetScreen(viewModel: UserAssetViewModel) {
     val onAction = remember(viewModel) { viewModel::onAction }
     val onBack = remember(onAction) { { onAction(UserAssetAction.Back) } }
+    var dialog by remember { mutableStateOf<UserAssetDialog?>(null) }
     val pickFile = LocalPlatformActions.current.rememberFilePicker { uri ->
         onAction(UserAssetAction.FileSelected(uri))
     }
@@ -71,6 +72,11 @@ fun UserAssetScreen(viewModel: UserAssetViewModel) {
             when (event) {
                 UserAssetEvent.PickFile -> {
                     pickFile("*/*")
+                    true
+                }
+
+                is UserAssetEvent.ShowRemoveDialog -> {
+                    dialog = UserAssetDialog.ConfirmRemove(event.guid, event.remarks)
                     true
                 }
 
@@ -104,7 +110,14 @@ fun UserAssetScreen(viewModel: UserAssetViewModel) {
             geoSource = state.geoSource,
             onAction = onAction
         )
-        UserAssetDialogs(dialog = state.dialog, onAction = onAction)
+        UserAssetDialogs(
+            dialog = dialog,
+            onConfirm = { target ->
+                dialog = null
+                onAction(UserAssetAction.RemoveConfirmed(target.guid, target.remarks))
+            },
+            onDismiss = { dialog = null }
+        )
     }
 }
 
@@ -283,7 +296,8 @@ private fun UserAssetRow(
 @Composable
 private fun UserAssetDialogs(
     dialog: UserAssetDialog?,
-    onAction: (UserAssetAction) -> Unit
+    onConfirm: (UserAssetDialog.ConfirmRemove) -> Unit,
+    onDismiss: () -> Unit
 ) {
     when (dialog) {
         is UserAssetDialog.ConfirmRemove -> {
@@ -292,8 +306,8 @@ private fun UserAssetDialogs(
                 message = stringResource(R.string.confirm_delete_asset_file, targetName),
                 targetName = targetName,
                 messageIncludesTarget = true,
-                onConfirm = { onAction(UserAssetAction.DialogConfirm) },
-                onDismiss = { onAction(UserAssetAction.DialogDismiss) }
+                onConfirm = { onConfirm(dialog) },
+                onDismiss = onDismiss
             )
         }
 

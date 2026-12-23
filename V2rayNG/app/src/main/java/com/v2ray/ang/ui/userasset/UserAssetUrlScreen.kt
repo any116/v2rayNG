@@ -13,7 +13,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -40,12 +42,22 @@ fun UserAssetUrlScreen(viewModel: UserAssetUrlViewModel) {
     val editor = rememberAssetEditorState(documentKey = viewModel.uiState.value.assetId)
     val onAction = remember(viewModel) { viewModel::onAction }
     val onBack = remember(onAction) { { onAction(UserAssetUrlAction.Back) } }
+    var showDeleteDialog by remember { mutableStateOf(false) }
     val isReadyFlow = remember(viewModel) {
         viewModel.uiState.map { it.isReady }.distinctUntilChanged()
     }
 
     BaseScreen(
         viewModel = viewModel,
+        onEvent = { event ->
+            when (event) {
+                UserAssetUrlEvent.ShowDeleteDialog -> {
+                    showDeleteDialog = true
+                    true
+                }
+                else -> false
+            }
+        },
         topBar = {
             val isEdit by viewModel.isEdit.collectAsStateWithLifecycle()
             val isReady by isReadyFlow
@@ -69,12 +81,18 @@ fun UserAssetUrlScreen(viewModel: UserAssetUrlViewModel) {
             fieldErrors = state.fieldErrors
         )
 
-        if (state.showDeleteDialog) {
+        if (showDeleteDialog) {
             DeleteConfirmDialog(
                 message = stringResource(R.string.confirm_delete_asset_source),
                 targetName = state.initialForm?.remarks.orEmpty().ifBlank { state.assetId },
-                onConfirm = { onAction(UserAssetUrlAction.DialogConfirm) },
-                onDismiss = { onAction(UserAssetUrlAction.DialogDismiss) }
+                onConfirm = {
+                    showDeleteDialog = false
+                    onAction(UserAssetUrlAction.DialogConfirm)
+                },
+                onDismiss = {
+                    showDeleteDialog = false
+                    onAction(UserAssetUrlAction.DialogDismiss)
+                }
             )
         }
     }

@@ -71,9 +71,7 @@ class UserAssetViewModel @Inject constructor(
 
             is UserAssetAction.RemoveClicked -> askRemove(action.guid)
 
-            UserAssetAction.DialogConfirm -> confirmDialog()
-            UserAssetAction.DialogDismiss -> setState { copy(dialog = null) }
-
+            is UserAssetAction.RemoveConfirmed -> remove(action.guid, action.remarks)
             is UserAssetAction.ResultReceived -> handleResult(action.result)
         }
     }
@@ -129,18 +127,7 @@ class UserAssetViewModel @Inject constructor(
 
     private fun askRemove(guid: String) {
         val target = state.assets.firstOrNull { it.guid == guid } ?: return
-        setState { copy(dialog = UserAssetDialog.ConfirmRemove(target.guid, target.remarks)) }
-    }
-
-    private fun confirmDialog() {
-        when (val dialog = state.dialog) {
-            is UserAssetDialog.ConfirmRemove -> {
-                setState { copy(dialog = null) }
-                remove(dialog.guid, dialog.remarks)
-            }
-
-            null -> Unit
-        }
+        platform(UserAssetEvent.ShowRemoveDialog(target.guid, target.remarks))
     }
 
     private fun remove(guid: String, remarks: String) = launch(loading = true) {

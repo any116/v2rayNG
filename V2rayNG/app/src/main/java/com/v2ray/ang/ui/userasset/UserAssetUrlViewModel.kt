@@ -62,12 +62,9 @@ class UserAssetUrlViewModel @Inject constructor(
             is UserAssetUrlAction.Save -> if (state.isReady) save { saveSnapshot(action.form) }
             UserAssetUrlAction.Back -> cancel()
 
-            UserAssetUrlAction.DeleteClicked -> setState { copy(showDeleteDialog = true) }
-            UserAssetUrlAction.DialogDismiss -> setState { copy(showDeleteDialog = false) }
-            UserAssetUrlAction.DialogConfirm -> {
-                setState { copy(showDeleteDialog = false) }
-                delete()
-            }
+            UserAssetUrlAction.DeleteClicked -> platform(UserAssetUrlEvent.ShowDeleteDialog)
+            UserAssetUrlAction.DialogDismiss -> Unit
+            UserAssetUrlAction.DialogConfirm -> delete()
         }
     }
 

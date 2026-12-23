@@ -31,7 +31,6 @@ data class UserAssetUiState(
     val assets: List<AssetRow> = emptyList(),
     val geoSources: List<String> = emptyList(),
     val geoSource: String = "",
-    val dialog: UserAssetDialog? = null
 ) : BaseUiState
 
 sealed interface UserAssetDialog {
@@ -53,8 +52,7 @@ sealed interface UserAssetAction : BaseAction {
     data object DownloadClicked : UserAssetAction
     data class Edit(val guid: String) : UserAssetAction
     data class RemoveClicked(val guid: String) : UserAssetAction
-    data object DialogConfirm : UserAssetAction
-    data object DialogDismiss : UserAssetAction
+    data class RemoveConfirmed(val guid: String, val remarks: String) : UserAssetAction
 
     data class ResultReceived(val result: BaseResult) : UserAssetAction
 }
@@ -62,6 +60,7 @@ sealed interface UserAssetAction : BaseAction {
 /** Platform events; consumed by the screen through `LocalPlatformActions`. */
 sealed interface UserAssetEvent : BaseEvent.Platform {
     data object PickFile : UserAssetEvent
+    data class ShowRemoveDialog(val guid: String, val remarks: String) : UserAssetEvent
 }
 
 // ===== Asset URL editor =====
@@ -85,7 +84,6 @@ data class UserAssetUrlUiState(
     val assetId: String = "",
     val initialForm: AssetForm? = null,
     val isReady: Boolean = false,
-    val showDeleteDialog: Boolean = false,
     val fieldErrors: Map<AssetField, AssetFieldError> = emptyMap()
 ) : BaseUiState {
     val isEdit: Boolean get() = assetId.isNotEmpty()
@@ -97,6 +95,10 @@ sealed interface UserAssetUrlAction : BaseAction {
     data object DeleteClicked : UserAssetUrlAction
     data object DialogConfirm : UserAssetUrlAction
     data object DialogDismiss : UserAssetUrlAction
+}
+
+sealed interface UserAssetUrlEvent : BaseEvent.Platform {
+    data object ShowDeleteDialog : UserAssetUrlEvent
 }
 
 // ====== Mapping helpers ======
