@@ -97,7 +97,10 @@ class SettingsViewModel @Inject constructor(
             StringPref.OBS_LEAST_LOAD_TIMEOUT -> validDuration(text) ?: return
             StringPref.OBS_LEAST_LOAD_SAMPLING -> validSampling(text) ?: return
             StringPref.HYSTERIA2_HOP_INTERVAL -> text.ifEmpty { pref.default }
-            StringPref.MUX_CONCURRENCY, StringPref.MUX_XUDP_CONCURRENCY -> validMuxConcurrency(text) ?: return
+            StringPref.MUX_MAX_INNER_CONNS,
+            StringPref.MUX_XUDP_MAX_INNER_CONNS -> validMuxMaxInnerConns(text) ?: return
+            StringPref.MUX_MAX_REUSE_TIMES,
+            StringPref.MUX_XUDP_MAX_REUSE_TIMES -> validMuxMaxReuseTimes(text) ?: return
             else -> text
         }
         val bools = if (pref == StringPref.MODE && normalized == AppConfig.VPN && state[BoolPref.USE_HEV_TUNNEL]) {
@@ -121,10 +124,19 @@ class SettingsViewModel @Inject constructor(
         return null
     }
 
-    private fun validMuxConcurrency(value: String): String? {
-        val concurrency = value.toIntOrNull()?.takeIf { it in AppConfig.MUX_CONCURRENCY_RANGE }
-        if (concurrency != null) return concurrency.toString()
-        toastError(R.string.server_mux_concurrency_error)
+    private fun validMuxMaxInnerConns(value: String): String? {
+        val maxInnerConns = value.toIntOrNull()?.takeIf { it in AppConfig.MUX_MAX_INNER_CONNS_RANGE }
+        if (maxInnerConns != null) return maxInnerConns.toString()
+        toastError(R.string.server_mux_max_inner_conns_error)
+        return null
+    }
+
+    /** Blank is valid and keeps Xray's own reuse limit. */
+    private fun validMuxMaxReuseTimes(value: String): String? {
+        if (value.isEmpty()) return ""
+        val maxReuseTimes = value.toIntOrNull()?.takeIf { it in AppConfig.MUX_REUSE_TIMES_RANGE }
+        if (maxReuseTimes != null) return maxReuseTimes.toString()
+        toastError(R.string.server_mux_max_reuse_times_error)
         return null
     }
 

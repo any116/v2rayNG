@@ -17,13 +17,14 @@ import org.junit.jupiter.api.Test
 class CoreOutboundBuilderTest {
 
     @Test
-    fun nativeMultiplexMissingPoolFieldsKeepXrayZeroDefaults() {
+    fun nativeMultiplexMissingPoolFieldsStayOmitted() {
         val outbound = checkNotNull(JsonUtil.fromJson(
-            """{"protocol":"vless","settings":{"multiplex":{"concurrency":16}}}""",
+            """{"protocol":"vless","settings":{"multiplex":{"maxInnerConns":16}}}""",
             OutboundBean::class.java
         ))
-        assertEquals(16, outbound.settings?.multiplex?.concurrency)
-        assertEquals(0, outbound.settings?.multiplex?.xudpConcurrency)
+        assertEquals(16, outbound.settings?.multiplex?.maxInnerConns)
+        assertNull(outbound.settings?.multiplex?.xudpMaxInnerConns)
+        assertNull(outbound.settings?.multiplex?.maxReuseTimes)
     }
 
     @Test
@@ -40,9 +41,14 @@ class CoreOutboundBuilderTest {
             val json = checkNotNull(JsonUtil.parseString(JsonUtil.toJson(outbound)))
             assertTrue(!json.has("mux"))
             val multiplex = json.getAsJsonObject("settings").getAsJsonObject("multiplex")
-            assertEquals(16, multiplex.get("concurrency").asInt)
-            assertEquals(0, multiplex.get("xudpConcurrency").asInt)
+            assertEquals(16, multiplex.get("maxInnerConns").asInt)
+            assertEquals(0, multiplex.get("xudpMaxInnerConns").asInt)
+            assertEquals("allow", multiplex.get("xudpProxyUDP443").asString)
             assertTrue(!multiplex.has("enabled"))
+            // Renamed or dropped keys are ignored by Xray, so a stale name must never be emitted.
+            assertTrue(!multiplex.has("concurrency"))
+            assertTrue(!multiplex.has("xudpConcurrency"))
+            assertTrue(!multiplex.has("maxReuseTimes"))
             profile.multiplex = ProfileMultiplex(0, 0)
             outbound.settings?.multiplex = MultiplexPolicy.resolve(profile, true, ProfileMultiplex(8, 8))
             assertNull(outbound.settings?.multiplex)
@@ -87,7 +93,7 @@ class CoreOutboundBuilderTest {
         assertEquals(listOf("access", "secret", "token"), settings.secrets)
         assertEquals(JsonUtil.parseString(profile.s3), json.getAsJsonObject("s3"))
         assertNull(settings.template)
-        assertEquals(128, outbound.settings?.multiplex?.concurrency)
+        assertEquals(128, outbound.settings?.multiplex?.maxInnerConns)
     }
 
     @Test
@@ -104,7 +110,7 @@ class CoreOutboundBuilderTest {
         assertEquals("1-2", json.getAsJsonObject("xmux").get("maxConnections").asString)
         assertEquals(JsonUtil.parseString(profile.s3), json.getAsJsonObject("s3"))
         assertEquals(listOf("access", "secret", "token"), settings.secrets)
-        assertEquals(128, outbound.settings?.multiplex?.concurrency)
+        assertEquals(128, outbound.settings?.multiplex?.maxInnerConns)
         assertTrue(!json.has("extra"))
     }
 

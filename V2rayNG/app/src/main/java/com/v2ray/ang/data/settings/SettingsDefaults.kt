@@ -37,8 +37,8 @@ internal object SettingsDefaults {
         Entry(AppConfig.PREF_HEV_TUNNEL_RW_TIMEOUT, AppConfig.HEVTUN_RW_TIMEOUT),
         // Behaviour has always been "1"; only the UI claimed "0".
         Entry(AppConfig.PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD, AppConfig.OUTBOUND_DOMAIN_RESOLVE_DEFAULT),
-        Entry(AppConfig.PREF_MUX_CONCURRENCY, AppConfig.MUX_CONCURRENCY_DEFAULT.toString()),
-        Entry(AppConfig.PREF_MUX_XUDP_CONCURRENCY, AppConfig.MUX_CONCURRENCY_DEFAULT.toString()),
+        Entry(AppConfig.PREF_MUX_MAX_INNER_CONNS, AppConfig.MUX_MAX_INNER_CONNS_DEFAULT.toString()),
+        Entry(AppConfig.PREF_MUX_XUDP_MAX_INNER_CONNS, AppConfig.MUX_MAX_INNER_CONNS_DEFAULT.toString()),
         Entry(AppConfig.PREF_FRAGMENT_LENGTH, "50-100"),
         Entry(AppConfig.PREF_FRAGMENT_INTERVAL, "10-20"),
         Entry(AppConfig.PREF_FRAGMENT_MAXSPLIT, "10"),

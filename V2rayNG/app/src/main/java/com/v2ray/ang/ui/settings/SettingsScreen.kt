@@ -561,26 +561,45 @@ private fun MuxSection(state: SettingsUiState, onAction: (SettingsAction) -> Uni
         onAction = onAction
     )
     TextItem(
-        StringPref.MUX_CONCURRENCY,
-        state[StringPref.MUX_CONCURRENCY],
-        R.string.server_mux_tcp,
+        StringPref.MUX_MAX_INNER_CONNS,
+        state[StringPref.MUX_MAX_INNER_CONNS],
+        R.string.server_mux_max_inner_conns,
         enabled = mux,
+        keyboardNumber = true,
         onAction = onAction
     )
     TextItem(
-        StringPref.MUX_XUDP_CONCURRENCY,
-        state[StringPref.MUX_XUDP_CONCURRENCY],
-        R.string.server_mux_xudp,
+        StringPref.MUX_XUDP_MAX_INNER_CONNS,
+        state[StringPref.MUX_XUDP_MAX_INNER_CONNS],
+        R.string.server_mux_xudp_max_inner_conns,
         enabled = mux,
+        keyboardNumber = true,
+        onAction = onAction
+    )
+    TextItem(
+        StringPref.MUX_MAX_REUSE_TIMES,
+        state[StringPref.MUX_MAX_REUSE_TIMES],
+        R.string.server_mux_max_reuse_times,
+        enabled = mux,
+        keyboardNumber = true,
+        onAction = onAction
+    )
+    TextItem(
+        StringPref.MUX_XUDP_MAX_REUSE_TIMES,
+        state[StringPref.MUX_XUDP_MAX_REUSE_TIMES],
+        R.string.server_mux_xudp_max_reuse_times,
+        enabled = mux,
+        keyboardNumber = true,
         onAction = onAction
     )
     OptionItem(
-        StringPref.MUX_XUDP_QUIC,
-        state[StringPref.MUX_XUDP_QUIC],
+        StringPref.MUX_XUDP_PROXY_UDP443,
+        state[StringPref.MUX_XUDP_PROXY_UDP443],
         R.string.server_mux_udp443,
-        rememberStringOptions(R.array.mux_xudp_quic_entries),
-        rememberStringOptions(R.array.mux_xudp_quic_value),
-        enabled = state.xudpQuicEnabled,
+        // Raw Xray tokens, deliberately untranslated: they are what the config contains.
+        rememberStringOptions(R.array.mux_xudp_proxy_udp443_value),
+        rememberStringOptions(R.array.mux_xudp_proxy_udp443_value),
+        enabled = state.udp443Enabled,
         onAction = onAction
     )
 }

@@ -29,8 +29,10 @@ open class SettingsRepository @Inject constructor(
         val strings = StringPref.entries.associateWith { pref ->
             val value = settings.string(pref.key, pref.default) ?: pref.default
             when (pref) {
-                StringPref.MUX_CONCURRENCY, StringPref.MUX_XUDP_CONCURRENCY ->
-                    MultiplexPolicy.legacyConcurrency(value).toString()
+                StringPref.MUX_MAX_INNER_CONNS, StringPref.MUX_XUDP_MAX_INNER_CONNS ->
+                    MultiplexPolicy.maxInnerConns(value).toString()
+                StringPref.MUX_MAX_REUSE_TIMES, StringPref.MUX_XUDP_MAX_REUSE_TIMES ->
+                    MultiplexPolicy.reuseTimes(value)?.toString().orEmpty()
                 else -> value
             }
         }

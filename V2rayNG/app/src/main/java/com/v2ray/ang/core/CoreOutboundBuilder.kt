@@ -55,9 +55,19 @@ object CoreOutboundBuilder {
             profileItem,
             Prefs.bool(AppConfig.PREF_MUX_ENABLED, false),
             ProfileMultiplex(
-                MultiplexPolicy.legacyConcurrency(Prefs.string(AppConfig.PREF_MUX_CONCURRENCY)),
-                MultiplexPolicy.legacyConcurrency(Prefs.string(AppConfig.PREF_MUX_XUDP_CONCURRENCY)),
-                Prefs.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject") ?: "reject"
+                maxInnerConns = MultiplexPolicy.maxInnerConns(
+                    Prefs.string(AppConfig.PREF_MUX_MAX_INNER_CONNS)
+                ),
+                xudpMaxInnerConns = MultiplexPolicy.maxInnerConns(
+                    Prefs.string(AppConfig.PREF_MUX_XUDP_MAX_INNER_CONNS)
+                ),
+                xudpProxyUDP443 = Prefs.string(AppConfig.PREF_MUX_XUDP_PROXY_UDP443, "reject") ?: "reject",
+                maxReuseTimes = MultiplexPolicy.reuseTimes(
+                    Prefs.string(AppConfig.PREF_MUX_MAX_REUSE_TIMES)
+                ),
+                xudpMaxReuseTimes = MultiplexPolicy.reuseTimes(
+                    Prefs.string(AppConfig.PREF_MUX_XUDP_MAX_REUSE_TIMES)
+                )
             )
         )
         return outbound

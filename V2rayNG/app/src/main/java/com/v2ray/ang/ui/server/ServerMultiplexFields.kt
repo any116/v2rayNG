@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.v2ray.ang.AppConfig
@@ -29,7 +30,13 @@ internal fun ServerMultiplexFields(
     if (!MultiplexPolicy.supports(configType)) return
     val network = editor.text(ServerField.NETWORK)
     val xdrive = network == NetworkType.XDRIVE.type
+    val flow = editor.text(ServerField.FLOW)
+    val vision = configType == EConfigType.VLESS && flow.isNotBlank() && !xdrive
     val mode = editor.text(ServerField.MULTIPLEX_MODE)
+    // Raw Xray tokens, deliberately untranslated: they are the value the config carries.
+    val udp443Values = stringArrayResource(R.array.mux_xudp_proxy_udp443_value)
+        .filter { !xdrive || it != MultiplexPolicy.UDP443_SKIP }
+        .map { it to it }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(ServerDimens.FieldSpacing)) {
         Text(
             text = stringResource(R.string.server_mux_title),
@@ -48,9 +55,9 @@ internal fun ServerMultiplexFields(
         Text(
             text = stringResource(
                 R.string.server_mux_initial_defaults,
-                AppConfig.MUX_CONCURRENCY_DEFAULT,
-                AppConfig.MUX_CONCURRENCY_DEFAULT,
-                stringResource(R.string.server_mux_reject)
+                AppConfig.MUX_MAX_INNER_CONNS_DEFAULT,
+                AppConfig.MUX_MAX_INNER_CONNS_DEFAULT,
+                MultiplexPolicy.UDP443_REJECT
             ),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(horizontal = FieldHorizontalPad)
@@ -58,35 +65,39 @@ internal fun ServerMultiplexFields(
         if (mode == "default") {
             val noOverride: ProfileMultiplexData? = null
             val inherited = MultiplexPolicy.resolve(
-                configType, network, noOverride,
+                configType, network, noOverride, flow,
                 options.multiplexDefaultEnabled, options.multiplexDefaults
             )
             Text(
                 text = if (inherited == null) {
                     stringResource(R.string.server_mux_inherited_off)
                 } else {
-                    val udp443 = when (inherited.xudpProxyUDP443) {
-                        "allow" -> R.string.server_mux_allow
-                        "skip" -> R.string.server_mux_skip
-                        else -> R.string.server_mux_reject
-                    }
                     stringResource(
                         R.string.server_mux_inherited_pools,
-                        inherited.concurrency,
-                        inherited.xudpConcurrency,
-                        stringResource(udp443)
+                        inherited.maxInnerConns,
+                        inherited.xudpMaxInnerConns,
+                        inherited.xudpProxyUDP443
                     )
                 },
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = FieldHorizontalPad)
             )
         }
-        if (configType == EConfigType.VLESS && editor.text(ServerField.FLOW).isNotBlank() && !xdrive) {
+        if (vision) {
             Text(
-                text = stringResource(R.string.server_mux_flow_help),
+                text = stringResource(R.string.server_mux_vision),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = FieldHorizontalPad)
             )
+            if (mode == "custom" &&
+                editor.text(ServerField.MULTIPLEX_XUDP_MAX_INNER_CONNS).toIntOrNull() == 0
+            ) {
+                Text(
+                    text = stringResource(R.string.server_mux_vision_off),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = FieldHorizontalPad)
+                )
+            }
         }
         Text(
             text = stringResource(if (xdrive) R.string.server_mux_xdrive else R.string.server_mux_help),
@@ -101,21 +112,29 @@ internal fun ServerMultiplexFields(
             )
         }
         if (mode == "custom") {
+            // Vision pins the TCP pool off, so only its XUDP counterpart is editable there.
+            if (!vision) {
+                ServerTextField(
+                    R.string.server_mux_max_inner_conns, ServerField.MULTIPLEX_MAX_INNER_CONNS,
+                    editor, fieldErrors, KeyboardType.Number
+                )
+                ServerTextField(
+                    R.string.server_mux_max_reuse_times, ServerField.MULTIPLEX_MAX_REUSE_TIMES,
+                    editor, fieldErrors, KeyboardType.Number
+                )
+            }
             ServerTextField(
-                R.string.server_mux_tcp, ServerField.MULTIPLEX_CONCURRENCY, editor, fieldErrors, KeyboardType.Number
+                R.string.server_mux_xudp_max_inner_conns, ServerField.MULTIPLEX_XUDP_MAX_INNER_CONNS,
+                editor, fieldErrors, KeyboardType.Number
             )
             ServerTextField(
-                R.string.server_mux_xudp, ServerField.MULTIPLEX_XUDP_CONCURRENCY,
+                R.string.server_mux_xudp_max_reuse_times, ServerField.MULTIPLEX_XUDP_MAX_REUSE_TIMES,
                 editor, fieldErrors, KeyboardType.Number
             )
             ServerIdDropdownField(
                 label = stringResource(R.string.server_mux_udp443),
                 state = editor[ServerField.MULTIPLEX_UDP443],
-                options = buildList {
-                    add("reject" to stringResource(R.string.server_mux_reject))
-                    add("allow" to stringResource(R.string.server_mux_allow))
-                    if (!xdrive) add("skip" to stringResource(R.string.server_mux_skip))
-                }
+                options = udp443Values
             )
             fieldErrors[ServerField.MULTIPLEX_UDP443]?.let {
                 Text(

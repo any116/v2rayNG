@@ -29,8 +29,22 @@ data class V2rayNShareItem(
     val VerifyPeerCertByName: String?,
     val Finalmask: String?,
     val ProtoExtraObj: V2rayNProtocolExtraShareItem?,
-    val TransportExtraObj: V2rayNTransportExtraShareItem?
+    val TransportExtraObj: V2rayNTransportExtraShareItem?,
+    val MuxExtraObj: V2rayNMuxExtraShareItem?
 ) {
+    /** v2rayN stores Multiplex somewhere else than the protocol/transport extras. */
+    data class V2rayNMuxExtraShareItem(
+        val Xray: Mux4Ray?
+    ) {
+        data class Mux4Ray(
+            val Enabled: Boolean?,
+            val MaxInnerConns: Int?,
+            val XudpMaxInnerConns: Int?,
+            val XudpProxyUDP443: String?,
+            val MaxReuseTimes: Int?,
+            val XudpMaxReuseTimes: Int?
+        )
+    }
     data class V2rayNProtocolExtraShareItem(
         val AlterId: Int?,
         val VmessSecurity: String?,

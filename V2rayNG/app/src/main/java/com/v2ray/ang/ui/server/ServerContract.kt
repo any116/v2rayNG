@@ -17,8 +17,8 @@ data class ServerOptions(
     val subscriptions: List<SubscriptionOption> = emptyList(),
     val multiplexDefaultEnabled: Boolean = false,
     val multiplexDefaults: ProfileMultiplexData = ProfileMultiplexData(
-        AppConfig.MUX_CONCURRENCY_DEFAULT,
-        AppConfig.MUX_CONCURRENCY_DEFAULT
+        AppConfig.MUX_MAX_INNER_CONNS_DEFAULT,
+        AppConfig.MUX_MAX_INNER_CONNS_DEFAULT
     )
 )
 
@@ -33,8 +33,18 @@ enum class ServerField(
     METHOD({ it.method }, { f, v -> f.copy(method = v) }),
     FLOW({ it.flow }, { f, v -> f.copy(flow = v) }),
     MULTIPLEX_MODE({ it.multiplexMode }, { f, v -> f.copy(multiplexMode = v) }),
-    MULTIPLEX_CONCURRENCY({ it.multiplexConcurrency }, { f, v -> f.copy(multiplexConcurrency = v) }),
-    MULTIPLEX_XUDP_CONCURRENCY({ it.multiplexXudpConcurrency }, { f, v -> f.copy(multiplexXudpConcurrency = v) }),
+    MULTIPLEX_MAX_INNER_CONNS(
+        { it.multiplexMaxInnerConns }, { f, v -> f.copy(multiplexMaxInnerConns = v) }
+    ),
+    MULTIPLEX_XUDP_MAX_INNER_CONNS(
+        { it.multiplexXudpMaxInnerConns }, { f, v -> f.copy(multiplexXudpMaxInnerConns = v) }
+    ),
+    MULTIPLEX_MAX_REUSE_TIMES(
+        { it.multiplexMaxReuseTimes }, { f, v -> f.copy(multiplexMaxReuseTimes = v) }
+    ),
+    MULTIPLEX_XUDP_MAX_REUSE_TIMES(
+        { it.multiplexXudpMaxReuseTimes }, { f, v -> f.copy(multiplexXudpMaxReuseTimes = v) }
+    ),
     MULTIPLEX_UDP443({ it.multiplexUdp443 }, { f, v -> f.copy(multiplexUdp443 = v) }),
     ENCRYPTION({ it.encryption }, { f, v -> f.copy(encryption = v) }),
     USERNAME({ it.username }, { f, v -> f.copy(username = v) }),

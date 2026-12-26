@@ -56,9 +56,13 @@ internal fun ServerFormData.toProfileItem(initial: ProfileItem, configType: ECon
             when (multiplexMode) {
                 "off" -> ProfileMultiplex(0, 0)
                 "custom" -> ProfileMultiplex(
-                    multiplexConcurrency.toIntOrNull() ?: AppConfig.MUX_CONCURRENCY_DEFAULT,
-                    multiplexXudpConcurrency.toIntOrNull() ?: AppConfig.MUX_CONCURRENCY_DEFAULT,
-                    multiplexUdp443
+                    maxInnerConns = multiplexMaxInnerConns.toIntOrNull()
+                        ?: AppConfig.MUX_MAX_INNER_CONNS_DEFAULT,
+                    xudpMaxInnerConns = multiplexXudpMaxInnerConns.toIntOrNull()
+                        ?: AppConfig.MUX_MAX_INNER_CONNS_DEFAULT,
+                    xudpProxyUDP443 = multiplexUdp443,
+                    maxReuseTimes = MultiplexPolicy.reuseTimes(multiplexMaxReuseTimes),
+                    xudpMaxReuseTimes = MultiplexPolicy.reuseTimes(multiplexXudpMaxReuseTimes)
                 )
                 else -> null
             }
@@ -149,13 +153,15 @@ internal fun ProfileItem.toServerFormData(): ServerFormData {
             flow = this.flow.orEmpty(),
             multiplexMode = when {
                 this.multiplex == null -> "default"
-                this.multiplex?.concurrency == 0 && this.multiplex?.xudpConcurrency == 0 -> "off"
+                this.multiplex?.maxInnerConns == 0 && this.multiplex?.xudpMaxInnerConns == 0 -> "off"
                 else -> "custom"
             },
-            multiplexConcurrency =
-                (this.multiplex?.concurrency ?: AppConfig.MUX_CONCURRENCY_DEFAULT).toString(),
-            multiplexXudpConcurrency =
-                (this.multiplex?.xudpConcurrency ?: AppConfig.MUX_CONCURRENCY_DEFAULT).toString(),
+            multiplexMaxInnerConns =
+                (this.multiplex?.maxInnerConns ?: AppConfig.MUX_MAX_INNER_CONNS_DEFAULT).toString(),
+            multiplexXudpMaxInnerConns =
+                (this.multiplex?.xudpMaxInnerConns ?: AppConfig.MUX_MAX_INNER_CONNS_DEFAULT).toString(),
+            multiplexMaxReuseTimes = this.multiplex?.maxReuseTimes?.toString().orEmpty(),
+            multiplexXudpMaxReuseTimes = this.multiplex?.xudpMaxReuseTimes?.toString().orEmpty(),
             multiplexUdp443 = this.multiplex?.xudpProxyUDP443 ?: "reject",
             encryption = this.method.orEmpty(),
             username = this.username.orEmpty(),

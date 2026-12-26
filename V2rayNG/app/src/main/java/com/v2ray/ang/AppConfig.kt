@@ -41,11 +41,17 @@ object AppConfig {
     const val PREF_ROUTING_DOMAIN_STRATEGY = "pref_routing_domain_strategy"
     const val PREF_ROUTING_RULESET = "pref_routing_ruleset"
     const val PREF_MUX_ENABLED = "pref_mux_enabled"
-    const val PREF_MUX_CONCURRENCY = "pref_mux_concurrency"
-    const val PREF_MUX_XUDP_CONCURRENCY = "pref_mux_xudp_concurrency"
-    const val MUX_CONCURRENCY_DEFAULT = 8
-    val MUX_CONCURRENCY_RANGE = 0..1024
-    const val PREF_MUX_XUDP_QUIC = "pref_mux_xudp_quic"
+    const val PREF_MUX_MAX_INNER_CONNS = "pref_mux_max_inner_conns"
+    const val PREF_MUX_XUDP_MAX_INNER_CONNS = "pref_mux_xudp_max_inner_conns"
+    const val PREF_MUX_MAX_REUSE_TIMES = "pref_mux_max_reuse_times"
+    const val PREF_MUX_XUDP_MAX_REUSE_TIMES = "pref_mux_xudp_max_reuse_times"
+    const val PREF_MUX_XUDP_PROXY_UDP443 = "pref_mux_xudp_proxy_udp443"
+    const val MUX_MAX_INNER_CONNS_DEFAULT = 8
+    /** Xray parses these as int16 and rejects negatives; the editor caps them at 1024. */
+    val MUX_MAX_INNER_CONNS_RANGE = 0..1024
+    /** Xray treats 0 as "use 1024". */
+    val MUX_REUSE_TIMES_RANGE = 0..65535
+    const val MUX_XDRIVE_MIN_INNER_CONNS = 128
     const val PREF_FRAGMENT_ENABLED = "pref_fragment_enabled"
     const val PREF_FRAGMENT_PACKETS = "pref_fragment_packets"
     const val PREF_FRAGMENT_LENGTH = "pref_fragment_length"

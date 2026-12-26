@@ -12,7 +12,7 @@ data class ServerEditData(
     val subscriptions: List<SubscriptionOption> = emptyList(),
     val multiplexDefaultEnabled: Boolean = false,
     val multiplexDefaults: ProfileMultiplexData = ProfileMultiplexData(
-        AppConfig.MUX_CONCURRENCY_DEFAULT,
-        AppConfig.MUX_CONCURRENCY_DEFAULT
+        AppConfig.MUX_MAX_INNER_CONNS_DEFAULT,
+        AppConfig.MUX_MAX_INNER_CONNS_DEFAULT
     )
 )

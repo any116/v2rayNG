@@ -69,9 +69,19 @@ open class ServerRepository @Inject constructor(
         return@withIO data.copy(
             multiplexDefaultEnabled = settings.bool(AppConfig.PREF_MUX_ENABLED, false),
             multiplexDefaults = ProfileMultiplexData(
-                MultiplexPolicy.legacyConcurrency(settings.string(AppConfig.PREF_MUX_CONCURRENCY)),
-                MultiplexPolicy.legacyConcurrency(settings.string(AppConfig.PREF_MUX_XUDP_CONCURRENCY)),
-                settings.string(AppConfig.PREF_MUX_XUDP_QUIC, "reject") ?: "reject"
+                maxInnerConns = MultiplexPolicy.maxInnerConns(
+                    settings.string(AppConfig.PREF_MUX_MAX_INNER_CONNS)
+                ),
+                xudpMaxInnerConns = MultiplexPolicy.maxInnerConns(
+                    settings.string(AppConfig.PREF_MUX_XUDP_MAX_INNER_CONNS)
+                ),
+                xudpProxyUDP443 = settings.string(AppConfig.PREF_MUX_XUDP_PROXY_UDP443, "reject") ?: "reject",
+                maxReuseTimes = MultiplexPolicy.reuseTimes(
+                    settings.string(AppConfig.PREF_MUX_MAX_REUSE_TIMES)
+                ),
+                xudpMaxReuseTimes = MultiplexPolicy.reuseTimes(
+                    settings.string(AppConfig.PREF_MUX_XUDP_MAX_REUSE_TIMES)
+                )
             )
         )
     }

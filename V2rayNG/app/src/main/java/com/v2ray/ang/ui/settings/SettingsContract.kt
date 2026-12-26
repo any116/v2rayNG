@@ -37,10 +37,10 @@ data class SettingsUiState(
     val localProxy: Boolean get() = get(BoolPref.ENABLE_LOCAL_PROXY) || localProxyForced
     val socksUdp: Boolean get() = get(BoolPref.SOCKS_ENABLE_UDP) || socksUdpForced
 
-    val xudpQuicEnabled: Boolean
+    val udp443Enabled: Boolean
         get() {
-            val tcp = MultiplexPolicy.legacyConcurrency(get(StringPref.MUX_CONCURRENCY))
-            val udp = MultiplexPolicy.legacyConcurrency(get(StringPref.MUX_XUDP_CONCURRENCY))
+            val tcp = MultiplexPolicy.maxInnerConns(get(StringPref.MUX_MAX_INNER_CONNS))
+            val udp = MultiplexPolicy.maxInnerConns(get(StringPref.MUX_XUDP_MAX_INNER_CONNS))
             return get(BoolPref.MUX_ENABLED) && (tcp > 0 || udp > 0)
         }
 }

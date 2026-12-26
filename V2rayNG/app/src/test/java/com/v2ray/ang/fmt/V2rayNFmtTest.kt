@@ -1,5 +1,6 @@
 package com.v2ray.ang.fmt
 
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.share.V2rayNShareItem
 import com.v2ray.ang.util.JsonUtil
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -135,5 +136,57 @@ class V2rayNFmtTest {
         val repeated = item("""{"ConfigType":102,"ProtoExtraObj":{"ChildItems":"a,a"}}""")
         assertNull(accumulator.profile(complex, "sub"))
         assertNull(accumulator.profile(repeated, "sub"))
+    }
+
+    @Test
+    fun muxExtraObjCarriesTheXrayPoolsIntoTheProfileOverride() {
+        val profile = item(
+            """{"ConfigType":5,"ConfigVersion":4,"Remarks":"vless","Address":"example.com",""" +
+                """"Port":443,"Password":"uuid","MuxExtraObj":{"Xray":{"Enabled":true,""" +
+                """"MaxInnerConns":16,"XudpMaxInnerConns":32,"XudpProxyUDP443":"allow",""" +
+                """"MaxReuseTimes":64,"XudpMaxReuseTimes":128}}}"""
+        ).toProfileItem()
+        val multiplex = checkNotNull(profile.multiplex)
+        assertEquals(16, multiplex.maxInnerConns)
+        assertEquals(32, multiplex.xudpMaxInnerConns)
+        assertEquals("allow", multiplex.xudpProxyUDP443)
+        assertEquals(64, multiplex.maxReuseTimes)
+        assertEquals(128, multiplex.xudpMaxReuseTimes)
+    }
+
+    @Test
+    fun disabledOrMissingMuxExtraObjKeepsInheritingOrTurnsMultiplexOff() {
+        val disabled = item(
+            """{"ConfigType":5,"Remarks":"vless","Address":"example.com","Port":443,""" +
+                """"Password":"uuid","MuxExtraObj":{"Xray":{"Enabled":false}}}"""
+        ).toProfileItem()
+        // An explicit off override, so the app defaults cannot switch Multiplex back on.
+        assertEquals(0, disabled.multiplex?.maxInnerConns)
+        assertEquals(0, disabled.multiplex?.xudpMaxInnerConns)
+
+        val absent = item("""{"ConfigType":5,"Remarks":"vless","Address":"example.com","Port":443,"Password":"uuid"}""")
+            .toProfileItem()
+        assertNull(absent.multiplex)
+    }
+
+    @Test
+    fun enabledMuxExtraWithZeroPoolsFallsBackToTheAppDefaults() {
+        val profile = item(
+            """{"ConfigType":5,"Remarks":"vless","Address":"example.com","Port":443,""" +
+                """"Password":"uuid","MuxExtraObj":{"Xray":{"Enabled":true,""" +
+                """"MaxInnerConns":0,"XudpMaxInnerConns":0}}}"""
+        ).toProfileItem()
+        // v2rayN writes 0 for an untouched pool; Enabled=true must not become an explicit off.
+        assertEquals(AppConfig.MUX_MAX_INNER_CONNS_DEFAULT, profile.multiplex?.maxInnerConns)
+        assertEquals(AppConfig.MUX_MAX_INNER_CONNS_DEFAULT, profile.multiplex?.xudpMaxInnerConns)
+    }
+
+    @Test
+    fun muxExtraIsIgnoredForProtocolsWithoutMultiplex() {
+        val trojan = item(
+            """{"ConfigType":6,"Remarks":"trojan","Address":"example.com","Port":443,""" +
+                """"Password":"pw","MuxExtraObj":{"Xray":{"Enabled":true,"MaxInnerConns":16}}}"""
+        ).toProfileItem()
+        assertNull(trojan.multiplex)
     }
 }

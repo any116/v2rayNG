@@ -154,7 +154,7 @@
         <item>xtls-rprx-vision-udp443</item>
     </string-array>
 
-    <string-array name="mux_xudp_quic_value" translatable="false">
+    <string-array name="mux_xudp_proxy_udp443_value" translatable="false">
         <item>reject</item>
         <item>allow</item>
         <item>skip</item>

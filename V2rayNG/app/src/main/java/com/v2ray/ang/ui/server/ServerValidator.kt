@@ -105,17 +105,32 @@ internal object ServerValidator {
             errors[ServerField.PATH] = R.string.server_lab_masque_path_error
         }
         if (MultiplexPolicy.supports(configType)) {
+            val vision = configType == EConfigType.VLESS && form.flow.isNotBlank() &&
+                form.network != NetworkType.XDRIVE.type
             if (form.multiplexMode !in setOf("default", "off", "custom") ||
                 (form.network == NetworkType.XDRIVE.type && form.multiplexMode == "off")
             ) {
                 errors[ServerField.MULTIPLEX_MODE] = R.string.server_mux_xdrive
             }
             if (form.multiplexMode == "custom") {
-                if ((form.multiplexConcurrency.toIntOrNull() ?: -1) !in AppConfig.MUX_CONCURRENCY_RANGE) {
-                    errors[ServerField.MULTIPLEX_CONCURRENCY] = R.string.server_mux_concurrency_error
+                // Vision pins the TCP pool off, so its hidden fields are neither read nor validated.
+                if (!vision && (form.multiplexMaxInnerConns.toIntOrNull() ?: -1) !in
+                    AppConfig.MUX_MAX_INNER_CONNS_RANGE
+                ) {
+                    errors[ServerField.MULTIPLEX_MAX_INNER_CONNS] = R.string.server_mux_max_inner_conns_error
                 }
-                if ((form.multiplexXudpConcurrency.toIntOrNull() ?: -1) !in AppConfig.MUX_CONCURRENCY_RANGE) {
-                    errors[ServerField.MULTIPLEX_XUDP_CONCURRENCY] = R.string.server_mux_concurrency_error
+                if ((form.multiplexXudpMaxInnerConns.toIntOrNull() ?: -1) !in
+                    AppConfig.MUX_MAX_INNER_CONNS_RANGE
+                ) {
+                    errors[ServerField.MULTIPLEX_XUDP_MAX_INNER_CONNS] =
+                        R.string.server_mux_max_inner_conns_error
+                }
+                if (!vision && !isValidReuseTimes(form.multiplexMaxReuseTimes)) {
+                    errors[ServerField.MULTIPLEX_MAX_REUSE_TIMES] = R.string.server_mux_max_reuse_times_error
+                }
+                if (!isValidReuseTimes(form.multiplexXudpMaxReuseTimes)) {
+                    errors[ServerField.MULTIPLEX_XUDP_MAX_REUSE_TIMES] =
+                        R.string.server_mux_max_reuse_times_error
                 }
                 if (form.multiplexUdp443 !in setOf("reject", "allow", "skip") ||
                     (form.network == NetworkType.XDRIVE.type && form.multiplexUdp443 == "skip")
@@ -204,6 +219,10 @@ internal object ServerValidator {
             name.equals(expectedName, ignoreCase = true) && valuePredicate(headerValue)
         }
     }
+
+    /** Blank keeps Xray's own 1024; 0 means the same, and negatives/overflow are rejected. */
+    private fun isValidReuseTimes(value: String): Boolean =
+        value.isBlank() || (value.toIntOrNull() ?: -1) in AppConfig.MUX_REUSE_TIMES_RANGE
 
     private fun isValidMasqueHeaders(value: String?): Boolean {
         return masqueHeaderEntries(value)?.all { (name, headerValue) ->

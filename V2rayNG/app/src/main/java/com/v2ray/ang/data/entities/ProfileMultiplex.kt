@@ -2,10 +2,12 @@ package com.v2ray.ang.data.entities
 
 /**
  * Null on ProfileItem inherits app defaults; two zero pools explicitly disable Multiplex.
- * Missing JSON pool fields must default to zero, matching Xray (not the editor preset of eight).
+ * A zero pool is off, matching Xray's native Multiplex; null reuse times keep Xray's 1024.
  */
 data class ProfileMultiplex(
-    val concurrency: Int = 0,
-    val xudpConcurrency: Int = 0,
-    val xudpProxyUDP443: String = "reject"
+    val maxInnerConns: Int = 0,
+    val xudpMaxInnerConns: Int = 0,
+    val xudpProxyUDP443: String = "reject",
+    val maxReuseTimes: Int? = null,
+    val xudpMaxReuseTimes: Int? = null,
 )

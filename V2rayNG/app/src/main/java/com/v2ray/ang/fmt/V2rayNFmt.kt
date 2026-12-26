@@ -2,12 +2,14 @@ package com.v2ray.ang.fmt
 
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.dto.share.V2rayNShareItem
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.enums.routing.BalancerStrategyType
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
+import com.v2ray.ang.util.MultiplexPolicy
 import com.v2ray.ang.util.Utils
 
 private val SUPPORTED_V2RAYN_TYPES = setOf(1, 3, 4, 5, 6, 7, 9, 10, 14, 101, 102)
@@ -113,6 +115,7 @@ internal fun V2rayNShareItem.toProfileItem(subId: String = "self"): ProfileItem 
             else -> null
         },
         flow = ProtoExtraObj?.Flow.orEmpty(),
+        multiplex = if (MultiplexPolicy.supports(configType)) MuxExtraObj?.Xray?.toProfileMultiplex() else null,
         username = Username.orEmpty(),
         network = network,
         headerType = when (network) {
@@ -164,4 +167,27 @@ internal fun V2rayNShareItem.toProfileItem(subId: String = "self"): ProfileItem 
         policyGroupSubscriptionId = if (ProtoExtraObj?.SubChildItems == "self") subId else null,
         policyGroupFilter = ProtoExtraObj?.Filter
     )
+}
+
+/**
+ * v2rayN shares Multiplex as `MuxExtraObj.Xray`. `Enabled = false` maps to an explicit
+ * off override so the app defaults do not turn it back on; a missing object keeps inheriting.
+ * v2rayN writes 0 for a pool the user never customised, so `Enabled = true` with both pools 0
+ * falls back to the app defaults instead of turning Multiplex off.
+ */
+private fun V2rayNShareItem.V2rayNMuxExtraShareItem.Mux4Ray.toProfileMultiplex(): ProfileMultiplex? = when (Enabled) {
+    true -> {
+        val tcp = MaxInnerConns?.takeIf { it > 0 }
+        val udp = XudpMaxInnerConns?.takeIf { it > 0 }
+        val fallback = if (tcp == null && udp == null) AppConfig.MUX_MAX_INNER_CONNS_DEFAULT else 0
+        ProfileMultiplex(
+            maxInnerConns = tcp ?: fallback,
+            xudpMaxInnerConns = udp ?: fallback,
+            xudpProxyUDP443 = XudpProxyUDP443?.takeIf { it in setOf("reject", "allow", "skip") } ?: "reject",
+            maxReuseTimes = MaxReuseTimes?.takeIf { it > 0 },
+            xudpMaxReuseTimes = XudpMaxReuseTimes?.takeIf { it > 0 }
+        )
+    }
+    false -> ProfileMultiplex(0, 0)
+    null -> null
 }

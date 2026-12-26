@@ -176,11 +176,7 @@ internal class ServerEditorState private constructor(
             }
             // New optional fields must not discard an older restored draft.
             val optionalFields = setOf(
-                ServerField.XDRIVE_EXTRA,
-                ServerField.MULTIPLEX_MODE,
-                ServerField.MULTIPLEX_CONCURRENCY,
-                ServerField.MULTIPLEX_XUDP_CONCURRENCY,
-                ServerField.MULTIPLEX_UDP443
+                ServerField.XDRIVE_EXTRA
             )
             if (ServerField.entries.any { it !in optionalFields && it !in restored }) return null
 

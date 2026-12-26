@@ -40,8 +40,8 @@ private fun serverEditData(
     rawContent: String = "",
     multiplexDefaultEnabled: Boolean = false,
     multiplexDefaults: ProfileMultiplexData = ProfileMultiplexData(
-        AppConfig.MUX_CONCURRENCY_DEFAULT,
-        AppConfig.MUX_CONCURRENCY_DEFAULT
+        AppConfig.MUX_MAX_INNER_CONNS_DEFAULT,
+        AppConfig.MUX_MAX_INNER_CONNS_DEFAULT
     )
 ): ServerEditData = ServerEditData(
     profile = profile?.toServerFormData(),
@@ -86,7 +86,7 @@ class ServerEditSnapshotTest {
         assertTrue(vm.uiState.value.options.multiplexDefaultEnabled)
         assertEquals(defaults, vm.uiState.value.options.multiplexDefaults)
         assertEquals("default", vm.uiState.value.initialForm?.multiplexMode)
-        assertEquals("8", vm.uiState.value.initialForm?.multiplexConcurrency)
+        assertEquals("8", vm.uiState.value.initialForm?.multiplexMaxInnerConns)
     }
 
     @Test

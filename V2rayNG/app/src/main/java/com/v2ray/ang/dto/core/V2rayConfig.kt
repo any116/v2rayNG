@@ -4,7 +4,6 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.data.entities.ProfileMultiplex
 import com.v2ray.ang.enums.profile.EConfigType
 
 data class V2rayConfig(
@@ -87,7 +86,7 @@ data class V2rayConfig(
             var id: String? = null,
             var security: String? = null,
             var encryption: String? = null,
-            var multiplex: ProfileMultiplex? = null,
+            var multiplex: MultiplexConfig? = null,
             /*VLESS*/
             var flow: String? = null,
             /*Trojan/Shadowsocks*/
