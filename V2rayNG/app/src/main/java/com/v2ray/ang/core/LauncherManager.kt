@@ -4,14 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Looper
-import android.widget.Toast
 import androidx.annotation.MainThread
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
-import com.v2ray.ang.R
+import com.v2ray.ang.contracts.ServiceStartNotice
+import com.v2ray.ang.contracts.ServiceStartResult
 import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.data.settings.Prefs
-import com.v2ray.ang.extension.platform.toast
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.service.CoreProxyOnlyService
@@ -41,29 +40,25 @@ object LauncherManager {
     /** Owns the deferred starts issued from callbacks that cannot suspend. */
     private val readyScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun startServiceFromToggle(context: Context): Boolean =
+    fun startServiceFromToggle(context: Context): ServiceStartResult =
         startContextService(context, null)
 
-    fun startService(context: Context, guid: String? = null) {
+    fun startService(context: Context, guid: String? = null): ServiceStartResult {
         LogUtil.i(AppConfig.TAG, "LauncherManager: startService from ${context::class.java.simpleName}")
-        startContextService(context, guid)
+        return startContextService(context, guid)
     }
 
     /**
      * Storage-aware start for cold entries (receivers, tile, shortcuts). Reads the mode
      * preferences only after this process' storage bootstrap settled; a failed bootstrap is
      * retried once before waiting.
-     *
-     * @return false when the start was skipped or refused: storage was not ready in time
-     * or the system rejected the foreground service. Callers must
-     * not present a start that never happened.
      */
-    suspend fun startServiceWhenReady(context: Context, guid: String? = null): Boolean {
+    suspend fun startServiceWhenReady(context: Context, guid: String? = null): ServiceStartResult {
         if (!StorageBootstrap.isReady) {
             StorageBootstrap.retry()
             if (!StorageBootstrap.awaitReadyOrNull()) {
                 LogUtil.w(AppConfig.TAG, "LauncherManager: storage not ready; service start skipped")
-                return false
+                return ServiceStartResult.Skipped
             }
         }
         return withContext(Dispatchers.Main.immediate) {
@@ -73,18 +68,22 @@ object LauncherManager {
     }
 
     /**
-     * For callbacks that cannot suspend. When storage is already settled the
-     * start happens synchronously, inside the user-interaction window that background
-     * foreground-service restrictions (Android 12+) grant; only a cold process defers.
+     * For callbacks that cannot suspend. The caller receives the typed outcome on the main
+     * thread so platform or UI feedback stays outside this service launcher.
      */
-    fun startServiceWhenReadyAsync(context: Context, guid: String? = null) {
+    fun startServiceWhenReadyAsync(
+        context: Context,
+        guid: String? = null,
+        onResult: (ServiceStartResult) -> Unit
+    ) {
         if (StorageBootstrap.isReady && Looper.myLooper() == Looper.getMainLooper()) {
-            startContextService(context, guid)
+            onResult(startContextService(context, guid))
             return
         }
         val appContext = context.applicationContext
         readyScope.launch {
-            startServiceWhenReady(appContext, guid)
+            val result = startServiceWhenReady(appContext, guid)
+            withContext(Dispatchers.Main.immediate) { onResult(result) }
         }
     }
 
@@ -115,8 +114,12 @@ object LauncherManager {
 
     /** Tasker shares the shortcut generation so stops also invalidate already queued service intents. */
     @MainThread
-    internal fun startServiceFromShortcut(context: Context, generation: Long, guid: String? = null): Boolean {
-        if (!isShortcutStartCurrent(generation)) return false
+    internal fun startServiceFromShortcut(
+        context: Context,
+        generation: Long,
+        guid: String? = null
+    ): ServiceStartResult {
+        if (!isShortcutStartCurrent(generation)) return ServiceStartResult.Skipped
         return startContextService(context, guid = guid, shortcutGeneration = generation)
     }
 
@@ -146,24 +149,18 @@ object LauncherManager {
         }
     }
 
-    /**
-     * Validates only what lives in the preference snapshot, then starts the service.
-     *
-     * Profile-dependent validation (a selection exists, the profile parses, the address is
-     * usable, the allow-insecure warning) moved into the service-side startup sequence: those
-     * checks need the database, and a receiver must not touch it. Failures now reach the user as
-     * MSG_STATE_START_FAILURE, and the insecure warning travels as MSG_WARN_INSECURE.
-     *
-     * @return true when the start request was handed to the system.
-     */
-    private fun startContextService(context: Context, guid: String?, shortcutGeneration: Long? = null): Boolean {
+    private fun startContextService(
+        context: Context,
+        guid: String?,
+        shortcutGeneration: Long? = null
+    ): ServiceStartResult {
         val shortcut = shortcutGeneration != null
-        val startMessage = if (Prefs.bool(AppConfig.PREF_PROXY_SHARING)) {
-            R.string.toast_warning_pref_proxysharing_short
+        val startNotice = if (Prefs.bool(AppConfig.PREF_PROXY_SHARING)) {
+            ServiceStartNotice.ProxySharingWarning
         } else {
-            R.string.toast_services_start
+            ServiceStartNotice.Starting
         }
-        if (!shortcut) context.toast(startMessage)
+        val rejectedNotice = startNotice.takeUnless { shortcut }
 
         val isRootMode = SettingsManager.isRootMode()
         val intent = if (isRootMode) {
@@ -182,25 +179,16 @@ object LauncherManager {
 
         return try {
             ContextCompat.startForegroundService(context, intent)
-            if (shortcut) notifyStart(context, context.getString(startMessage), shortcut = true)
-            true
+            ServiceStartResult.Accepted(startNotice)
         } catch (e: SecurityException) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: Missing permission to start foreground service", e)
-            notifyStart(context, e.message ?: e.javaClass.simpleName, shortcut)
-            false
+            ServiceStartResult.Rejected(rejectedNotice, e.message ?: e.javaClass.simpleName)
         } catch (e: RuntimeException) {
             LogUtil.e(AppConfig.TAG, "LauncherManager: ${e.message}", e)
             val foregroundStartDenied = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 e.javaClass.name == "android.app.ForegroundServiceStartNotAllowedException"
-            if (shortcut || foregroundStartDenied) {
-                notifyStart(context, e.message ?: e.javaClass.simpleName, shortcut)
-            }
-            false
+            val reason = if (shortcut || foregroundStartDenied) e.message ?: e.javaClass.simpleName else null
+            ServiceStartResult.Rejected(rejectedNotice, reason)
         }
-    }
-
-    private fun notifyStart(context: Context, message: CharSequence, shortcut: Boolean) {
-        if (shortcut) Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
-        else context.toast(message)
     }
 }

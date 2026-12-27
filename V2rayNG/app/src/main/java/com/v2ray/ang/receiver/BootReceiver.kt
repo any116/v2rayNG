@@ -9,6 +9,7 @@ import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.handler.SubscriptionUpdater
+import com.v2ray.ang.helper.ServiceStartFeedback
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +75,7 @@ class BootReceiver : BroadcastReceiver() {
                     // handed to a durable Worker instead of running inside goAsync().
                     LogUtil.i(AppConfig.TAG, "BootReceiver: Starting V2Ray service")
                     withContext(Dispatchers.Main.immediate) {
-                        LauncherManager.startService(context)
+                        ServiceStartFeedback.show(context, LauncherManager.startService(context))
                     }
                     true
                 }

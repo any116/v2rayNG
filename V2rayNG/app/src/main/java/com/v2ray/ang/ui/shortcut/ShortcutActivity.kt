@@ -7,6 +7,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.helper.ServiceStartFeedback
 import com.v2ray.ang.ui.ExternalEntry
 import com.v2ray.ang.ui.base.BaseActivity
 import com.v2ray.ang.ui.base.BaseEvent
@@ -71,8 +72,9 @@ abstract class ScServiceActivity(private val command: ShortcutCommand) : BaseAct
             }
             val request = if (event.checkVpnPermission) VpnService.prepare(this) else null
             if (request == null) {
-                val accepted = LauncherManager.startServiceFromShortcut(this, event.generation)
-                ShortcutAction.PlatformCompleted(moveToBack = accepted)
+                val result = LauncherManager.startServiceFromShortcut(this, event.generation)
+                ServiceStartFeedback.show(this, result)
+                ShortcutAction.PlatformCompleted(moveToBack = result.accepted)
             } else {
                 vpnPermission.launch(request)
                 null

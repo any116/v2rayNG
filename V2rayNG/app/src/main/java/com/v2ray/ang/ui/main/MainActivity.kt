@@ -234,7 +234,9 @@ class MainActivity : BaseHelperActivity() {
         if (requireLocalNetwork && Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
             requestPermission(PermissionType.ACCESS_LOCAL_NETWORK) {}
         }
-        LauncherManager.startService(this)
+        LauncherManager.startService(this).let { result ->
+            viewModel.onAction(MainAction.ServiceStartCompleted(result))
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -261,7 +263,7 @@ class MainActivity : BaseHelperActivity() {
     }
 
     private fun externalEntryAction(intent: Intent?): String? = intent?.action?.takeIf {
-        it == ExternalEntry.ACTION_OPEN_MAIN || it == ExternalEntry.ACTION_SCAN
+        it == AppConfig.ACTION_OPEN_MAIN || it == AppConfig.ACTION_SCAN
     }
 
     private companion object {

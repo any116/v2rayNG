@@ -6,6 +6,7 @@ import android.content.Intent
 import android.text.TextUtils
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.helper.ServiceStartFeedback
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -45,14 +46,15 @@ class TaskerReceiver : BroadcastReceiver() {
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
                     if (LauncherManager.awaitShortcutStorage(generation) != true) return@launch
-                    val started = withContext(Dispatchers.Main.immediate) {
+                    val result = withContext(Dispatchers.Main.immediate) {
                         LauncherManager.startServiceFromShortcut(
                             context = context,
                             generation = generation,
                             guid = guid.takeUnless { it == AppConfig.TASKER_DEFAULT_GUID }
                         )
                     }
-                    if (!started) {
+                    ServiceStartFeedback.show(context, result)
+                    if (!result.accepted) {
                         LogUtil.w(AppConfig.TAG, "Tasker: service start skipped; storage not ready or start refused")
                     }
                 } catch (e: CancellationException) {

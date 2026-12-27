@@ -444,6 +444,6 @@ fun AppNavHost(
         // Claim the request before changing the stack so subsequent saved state cannot replay it.
         entryHandled()
         navController.popBackStack<AppRoute.Main>(inclusive = false)
-        if (action == ExternalEntry.ACTION_SCAN) navigate(AppRoute.Scanner)
+        if (action == AppConfig.ACTION_SCAN) navigate(AppRoute.Scanner)
     }
 }

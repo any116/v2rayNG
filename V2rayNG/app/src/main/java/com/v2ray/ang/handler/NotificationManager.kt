@@ -19,7 +19,6 @@ import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.data.settings.Prefs
 import com.v2ray.ang.di.PlatformDependencies
 import com.v2ray.ang.extension.text.toSpeedString
-import com.v2ray.ang.ui.main.MainActivity
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -140,12 +139,16 @@ object NotificationManager {
             ?.let { AppLocaleManager.localizedContext(service, it) }
             ?: AppLocaleManager.localizedContext(service)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        val contentPendingIntent = PendingIntent.getActivity(
-            service,
-            NOTIFICATION_PENDING_INTENT_CONTENT,
-            Intent(service, MainActivity::class.java),
-            flags
-        )
+        val contentPendingIntent = service.packageManager.getLaunchIntentForPackage(service.packageName)
+            ?.setAction(AppConfig.ACTION_OPEN_MAIN)
+            ?.let { intent ->
+                PendingIntent.getActivity(
+                    service,
+                    NOTIFICATION_PENDING_INTENT_CONTENT,
+                    intent,
+                    flags
+                )
+            }
         val stopPendingIntent = PendingIntent.getBroadcast(
             service,
             NOTIFICATION_PENDING_INTENT_STOP_V2RAY,

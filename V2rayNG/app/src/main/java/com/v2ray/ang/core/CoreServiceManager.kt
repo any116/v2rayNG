@@ -26,6 +26,7 @@ import com.v2ray.ang.enums.core.BrowserDialerMode
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.helper.ServiceStartFeedback
 import com.v2ray.ang.service.DialerNativeService
 import com.v2ray.ang.service.DialerWebviewService
 import com.v2ray.ang.service.NetworkMonitor
@@ -562,7 +563,8 @@ object CoreServiceManager {
                             if (getService() !== serviceControl.getService()) return@launch
                             stopAttachedService()
                             delay(500L.milliseconds)
-                            LauncherManager.startServiceWhenReady(serviceControl.getService().applicationContext)
+                            val context = serviceControl.getService().applicationContext
+                            ServiceStartFeedback.show(context, LauncherManager.startServiceWhenReady(context))
                         } finally {
                             pendingResult.finish()
                         }

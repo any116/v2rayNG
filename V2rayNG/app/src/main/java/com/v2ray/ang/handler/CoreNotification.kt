@@ -22,7 +22,7 @@ internal fun buildCoreNotification(
     context: Context,
     channelId: String,
     content: CoreNotificationContent,
-    contentIntent: PendingIntent,
+    contentIntent: PendingIntent?,
     stopIntent: PendingIntent,
     restartIntent: PendingIntent
 ): Notification {
@@ -36,7 +36,7 @@ internal fun buildCoreNotification(
         .setOngoing(true)
         .setShowWhen(false)
         .setOnlyAlertOnce(true)
-        .setContentIntent(contentIntent)
+        .apply { if (contentIntent != null) setContentIntent(contentIntent) }
         .addAction(
             R.drawable.ic_delete_24dp,
             context.resources.getString(R.string.notification_action_stop_v2ray),

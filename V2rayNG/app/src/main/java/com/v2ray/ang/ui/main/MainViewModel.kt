@@ -4,6 +4,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.v2ray.ang.R
+import com.v2ray.ang.contracts.ServiceStartNotice
+import com.v2ray.ang.contracts.ServiceStartResult
 import com.v2ray.ang.data.repository.CheckUpdateRepository
 import com.v2ray.ang.data.repository.MainRepository
 import com.v2ray.ang.data.repository.MainServiceEvent
@@ -228,6 +230,7 @@ class MainViewModel @Inject constructor(
             MainAction.FirstPageShown -> onFirstPageShown()
             MainAction.RefreshGroups -> repo.refreshGroups()
             MainAction.ToggleService -> if (state.isRunning) platform(MainEvent.StopService) else startCore()
+            is MainAction.ServiceStartCompleted -> handleServiceStartResult(action.result)
             MainAction.RestartService -> restartCore()
             MainAction.StatusBarClick -> when {
                 state.isTesting -> cancelTesting()
@@ -406,6 +409,17 @@ class MainViewModel @Inject constructor(
         setState { copy(confirmRemove = confirmRemove, doubleColumnDisplay = doubleColumn) }
         if (result.refreshList) repo.refreshGroups()
         if (result.restartService && state.isRunning) restartCore()
+    }
+
+    private fun handleServiceStartResult(result: ServiceStartResult) {
+        when (result.notice) {
+            ServiceStartNotice.ProxySharingWarning -> toast(R.string.toast_warning_pref_proxysharing_short)
+            ServiceStartNotice.Starting -> toast(R.string.toast_services_start)
+            null -> Unit
+        }
+        if (result is ServiceStartResult.Rejected) {
+            result.reason?.takeIf(String::isNotBlank)?.let { toastError(it) }
+        }
     }
 
     private fun startCore() {

@@ -131,6 +131,10 @@ object AppConfig {
     const val BROADCAST_ACTION_ACTIVITY = "$ANG_PACKAGE.action.activity"
     const val BROADCAST_ACTION_WIDGET_CLICK = "$ANG_PACKAGE.action.widget.click"
 
+    /** External activity-entry actions shared with non-UI platform components. */
+    const val ACTION_OPEN_MAIN = "com.v2ray.ang.action.OPEN_MAIN"
+    const val ACTION_SCAN = "com.v2ray.ang.action.SCAN_QR_CODE"
+
     /** Tasker extras. */
     const val TASKER_EXTRA_BUNDLE = "com.twofortyfouram.locale.intent.extra.BUNDLE"
     const val TASKER_EXTRA_STRING_BLURB = "com.twofortyfouram.locale.intent.extra.BLURB"

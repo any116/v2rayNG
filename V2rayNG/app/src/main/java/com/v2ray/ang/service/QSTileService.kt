@@ -14,6 +14,7 @@ import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.helper.MessageHelper
+import com.v2ray.ang.helper.ServiceStartFeedback
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import java.lang.ref.SoftReference
@@ -100,7 +101,9 @@ class QSTileService : TileService() {
                 // Cold start: :daemon may not have settled its storage bootstrap yet, and the
                 // run mode (VPN / root / proxy-only) must not be picked from a cold snapshot.
                 // The async helper waits for storage on a scope the tile does not own.
-                LauncherManager.startServiceWhenReadyAsync(this)
+                LauncherManager.startServiceWhenReadyAsync(this) {
+                    ServiceStartFeedback.show(applicationContext, it)
+                }
             }
 
             Tile.STATE_ACTIVE -> {

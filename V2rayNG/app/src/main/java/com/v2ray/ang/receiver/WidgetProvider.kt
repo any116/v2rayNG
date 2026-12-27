@@ -12,6 +12,7 @@ import com.v2ray.ang.data.StorageBootstrap
 import com.v2ray.ang.enums.platform.WidgetRunState
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.WidgetStateManager
+import com.v2ray.ang.helper.ServiceStartFeedback
 import com.v2ray.ang.ui.ExternalEntry
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.ui.widget.SwitchWidget
@@ -93,7 +94,9 @@ class WidgetProvider : GlanceAppWidgetReceiver() {
         }
 
         WidgetStateManager.publish(WidgetRunState.STARTING)
-        if (!LauncherManager.startServiceWhenReady(context)) {
+        val result = LauncherManager.startServiceWhenReady(context)
+        ServiceStartFeedback.show(context, result)
+        if (!result.accepted) {
             WidgetStateManager.publish(WidgetRunState.STOPPED)
         }
     }

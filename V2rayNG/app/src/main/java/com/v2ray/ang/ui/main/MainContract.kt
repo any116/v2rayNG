@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.main
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.Immutable
+import com.v2ray.ang.contracts.ServiceStartResult
 import com.v2ray.ang.dto.connection.ConnectionTestResult
 import com.v2ray.ang.dto.profile.GroupMapItem
 import com.v2ray.ang.dto.profile.ServerScrollPosition
@@ -63,6 +64,7 @@ sealed interface MainAction : BaseAction {
     data object FirstPageShown : MainAction
     data object RefreshGroups : MainAction
     data object ToggleService : MainAction
+    data class ServiceStartCompleted(val result: ServiceStartResult) : MainAction
     data object RestartService : MainAction
     data object StatusBarClick : MainAction
     data object TestAllServers : MainAction
