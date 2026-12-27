@@ -1,7 +1,8 @@
 # 项目级规范索引
 
-本目录是 v2rayNG 的强制规范库。写代码前按下表对照阅读；
-**规范与源码冲突时以源码为准**，并在同一次改动里修正规范。
+本目录是 v2rayNG 的分领域工程规范库；仓库级权威指南是根目录 [`AGENT.md`](../../AGENT.md)。先读 AGENT.md，再按任务阅读下表列出的规范，不要求无差别通读所有文件。
+
+规范描述与实现不一致时，以当前源码为准；发现差异时，在同一变更中修正文档。技术版本以 `V2rayNG/gradle/libs.versions.toml` 和 `V2rayNG/app/build.gradle.kts` 为准，下面的版本表仅作快速索引。
 
 ## 文件一览
 
@@ -40,14 +41,14 @@
 
 ## 技术基线（改依赖前先核对）
 
-| 项 | 版本 |
-| --- | --- |
-| Kotlin / AGP | 2.5.0 / 9.5.3（KSP 2.3.16） |
-| Compose BOM Alpha / Material3 | 2026.12.01 / 1.6.0-alpha03 |
-| Hilt / androidx.hilt | 2.61 / 1.4.0 |
-| Room 3 / SQLite driver | 3.0.3 / sqlite-bundled 2.7.1 |
-| Paging | 3.5.3 |
-| Glance | 1.3.0-alpha02 |
-| compileSdk / targetSdk / minSdk | 37.2 / 37 / 24 |
+| 项 | 版本 | 以此处为准 |
+| --- | --- | --- |
+| Kotlin / AGP | 2.5.0 / 9.5.3（KSP 2.3.16） | `V2rayNG/gradle/libs.versions.toml` |
+| Compose BOM Alpha / Material3 | 2026.12.01 / 1.6.0-alpha03 | 版本目录 / Compose BOM 管理 |
+| Hilt / androidx.hilt | 2.61 / 1.4.0 | `V2rayNG/gradle/libs.versions.toml` |
+| Room 3 / SQLite driver | 3.0.3 / sqlite-bundled 2.7.1 | 版本目录；Room schema 见 `V2rayNG/app/schemas/` |
+| Paging | 3.5.3 | `V2rayNG/gradle/libs.versions.toml` |
+| Glance | 1.3.0-alpha02 | `V2rayNG/gradle/libs.versions.toml` |
+| compileSdk / targetSdk / minSdk | 37.2 / 37 / 24 | `V2rayNG/app/build.gradle.kts` |
 
-全部版本收敛在 `V2rayNG/gradle/libs.versions.toml`，`build.gradle.kts` 一律用 `libs.xxx`。
+变更版本前先查对应配置文件；本表只作快速定位，不替代配置本身。

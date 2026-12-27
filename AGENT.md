@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENT.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+本文件是仓库唯一的 Agent 工程指南，适用于所有 AI Agent；包含项目概览、构建与测试、架构、编码约定及探索步骤。按任务阅读 [`docs/project-rules/README.md`](docs/project-rules/README.md) 所列的对应规范。
 
 ## Project Overview
 
@@ -53,8 +53,7 @@ bash compile-hevtun.sh   # 构建 hev-socks5-tunnel（需要 NDK_HOME）→ libs
 
 ## Dependency Management
 
-全部版本收敛在 `V2rayNG/gradle/libs.versions.toml`，`build.gradle.kts` 一律用 `libs.xxx`，
-禁止硬编码版本号。关键版本：
+全部依赖版本以 `V2rayNG/gradle/libs.versions.toml` 为准；本文件中的版本表是便于阅读的项目配置摘要，更新依赖时必须同步核对。
 
 | 依赖 | 版本 | 说明 |
 | --- | --- | --- |
@@ -324,7 +323,7 @@ CI 不跑 `test`、不跑 `lint`，所以**本地必须自己跑**。
 ## AI 探索项目的方式
 
 1. 先读本文件，建立包结构与分层的心智模型；
-2. 读 `ui/base/` 全部 9 个文件——这是所有屏幕的契约，不读会写出违反 UDF 的代码；
+2. 读 `V2rayNG/app/src/main/java/com/v2ray/ang/ui/base/` 全部 8 个文件——这是所有屏幕的契约，不读会写出违反 UDF 的代码；
 3. 读 `AppConfig.kt` 找常量，不要自己造 key；
 4. 找一个同类型的现有屏作模板（pref 型看 `settings/`，编辑型看 `server/` 或
    `subscription/`，列表型看 `perappproxy/`，复杂型看 `main/`），保持风格一致；

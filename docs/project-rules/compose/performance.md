@@ -1,6 +1,6 @@
 # Compose 规范 · 性能与重组控制
 
-Kotlin 2.4 的 Compose 编译器插件默认开启 **Strong Skipping**：
+Kotlin 项目配置启用了 **Strong Skipping**：
 只要参数类型稳定（或是 lambda），Composable 就能被跳过。因此本章的重点是
 **让参数稳定 + 让订阅范围最小**，而不是到处塞 `remember`。
 
