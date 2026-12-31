@@ -265,6 +265,7 @@
     <string name="title_pref_dns_hosts">Сопоставления DNS (формат: domain:address,…)</string>
 
     <string name="title_pref_delay_test_url">Сервис проверки задержки</string>
+    <string name="title_pref_delay_test_timeout_ms">Тайм-аут проверки задержки (мс)</string>
     <string name="title_pref_real_ping_concurrency">Параллельная проверка задержки</string>
 
     <string name="title_pref_ip_api_url">Сервис проверки текущего соединения</string>

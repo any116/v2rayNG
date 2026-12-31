@@ -447,7 +447,11 @@ object CoreServiceManager {
             try {
                 if (synchronized(lifecycleJobsLock) { epoch != probeEpoch }) return@launch
                 val result = try {
-                    ConnectionTestResult(coreController.measureDelay(SettingsManager.getDelayTestUrl()), "")
+                    val delay = coreController.measureDelay(
+                        SettingsManager.getDelayTestUrl(),
+                        SettingsManager.getDelayTestTimeoutSeconds()
+                    )
+                    ConnectionTestResult(delay, "")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

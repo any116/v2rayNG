@@ -245,6 +245,7 @@
     <string name="title_pref_dns_hosts">هاستا DNS (قالوو: domain:address,…)</string>
 
     <string name="title_pref_delay_test_url">نشۊوی اینترنتی آزمایش تئخیر واقعی</string>
+    <string name="title_pref_delay_test_timeout_ms">مهلت تست تئخیر واقعی (میلی‌ثانیه)</string>
     <string name="title_pref_real_ping_concurrency">تعداڌ هوم زمووی تست تئخیر واقعی</string>
 
     <string name="title_pref_ip_api_url">نشۊوی اینترنتی آزمایش دووسمندیا منپیز هیم سکویی</string>

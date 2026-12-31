@@ -271,6 +271,7 @@
     <string name="title_pref_dns_hosts">DNS 主機對應（格式：domain:address,…）</string>
 
     <string name="title_pref_delay_test_url">真連接延遲測試 URL</string>
+    <string name="title_pref_delay_test_timeout_ms">真連接延遲測試逾時（毫秒）</string>
     <string name="title_pref_real_ping_concurrency">同時執行的真實延遲測試數</string>
 
     <string name="title_pref_ip_api_url">目前連線資訊測試 URL</string>

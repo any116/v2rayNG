@@ -69,8 +69,8 @@ object CoreNativeManager {
      * @param testUrl The URL to test against
      * @return Delay in milliseconds, or -1 if test failed
      */
-    fun measureOutboundDelay(config: String, testUrl: String): Long = try {
-        Libv2ray.measureOutboundDelay(config, testUrl)
+    fun measureOutboundDelay(config: String, testUrl: String, timeoutSeconds: Long): Long = try {
+        Libv2ray.measureOutboundDelay(config, testUrl, timeoutSeconds)
     } catch (e: Exception) {
         LogUtil.e(AppConfig.TAG, "Failed to measure outbound delay", e)
         -1L

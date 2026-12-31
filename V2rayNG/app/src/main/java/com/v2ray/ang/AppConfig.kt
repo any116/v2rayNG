@@ -93,6 +93,7 @@ object AppConfig {
     const val DNS_PARALLEL_QUERY_OFF = "off"
     const val PREF_DNS_HOSTS = "pref_dns_hosts"
     const val PREF_DELAY_TEST_URL = "pref_delay_test_url"
+    const val PREF_DELAY_TEST_TIMEOUT_MS = "pref_delay_test_timeout_ms"
     const val PREF_IP_API_URL = "pref_ip_api_url"
     const val PREF_ROOT_CERTIFICATE_PROVIDER = "pref_root_certificate_provider"
     const val PREF_LOGLEVEL = "pref_core_loglevel"
@@ -170,6 +171,8 @@ object AppConfig {
     const val TG_CHANNEL_URL = "https://t.me/github_2dust"
     const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
     const val DELAY_TEST_URL2 = "https://www.google.com/generate_204"
+    const val DELAY_TEST_TIMEOUT_MS = 3_000L
+    const val DELAY_TEST_MAX_TIMEOUT_MS = 60_000L
     const val OBSERVATORY_LEAST_PING_INTERVAL = "3m"
     const val OBSERVATORY_LEAST_LOAD_INTERVAL = "5m"
     const val OBSERVATORY_LEAST_LOAD_METHOD = "HEAD"

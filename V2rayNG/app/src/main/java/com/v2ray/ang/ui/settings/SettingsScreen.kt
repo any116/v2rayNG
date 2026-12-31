@@ -709,6 +709,13 @@ private fun AdvancedSection(state: SettingsUiState, onAction: (SettingsAction) -
         onAction = onAction
     )
     TextItem(
+        StringPref.DELAY_TEST_TIMEOUT_MS,
+        state[StringPref.DELAY_TEST_TIMEOUT_MS],
+        R.string.title_pref_delay_test_timeout_ms,
+        keyboardNumber = true,
+        onAction = onAction
+    )
+    TextItem(
         StringPref.REAL_PING_CONCURRENCY,
         state[StringPref.REAL_PING_CONCURRENCY],
         R.string.title_pref_real_ping_concurrency,

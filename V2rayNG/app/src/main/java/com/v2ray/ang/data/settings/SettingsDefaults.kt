@@ -29,6 +29,7 @@ internal object SettingsDefaults {
         Entry(AppConfig.PREF_REMOTE_DNS, AppConfig.DNS_PROXY),
         Entry(AppConfig.PREF_DOMESTIC_DNS, AppConfig.DNS_DIRECT),
         Entry(AppConfig.PREF_DELAY_TEST_URL, AppConfig.DELAY_TEST_URL),
+        Entry(AppConfig.PREF_DELAY_TEST_TIMEOUT_MS, AppConfig.DELAY_TEST_TIMEOUT_MS.toString()),
         Entry(AppConfig.PREF_IP_API_URL, AppConfig.IP_API_URL),
         Entry(AppConfig.PREF_ROOT_CERTIFICATE_PROVIDER, RootCertificateProvider.SYSTEM.value),
         Entry(AppConfig.PREF_PREDICTIVE_BACK, "true", SettingsStore.KIND_BOOL),

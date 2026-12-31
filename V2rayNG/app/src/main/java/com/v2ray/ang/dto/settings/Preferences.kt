@@ -104,6 +104,7 @@ enum class StringPref(val key: String, val default: String) {
     ),
 
     DELAY_TEST_URL(AppConfig.PREF_DELAY_TEST_URL, ""),
+    DELAY_TEST_TIMEOUT_MS(AppConfig.PREF_DELAY_TEST_TIMEOUT_MS, AppConfig.DELAY_TEST_TIMEOUT_MS.toString()),
     REAL_PING_CONCURRENCY(AppConfig.PREF_REAL_PING_CONCURRENCY, "16"),
     IP_API_URL(AppConfig.PREF_IP_API_URL, ""),
     ROOT_CERTIFICATE_PROVIDER(AppConfig.PREF_ROOT_CERTIFICATE_PROVIDER, RootCertificateProvider.SYSTEM.value),

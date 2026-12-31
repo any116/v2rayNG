@@ -23,6 +23,7 @@ object SettingsChangeManager {
         AppConfig.PREF_IS_BOOTED,
         AppConfig.PREF_AUTO_CHECK_UPDATE,
         AppConfig.PREF_DELAY_TEST_URL,
+        AppConfig.PREF_DELAY_TEST_TIMEOUT_MS,
         AppConfig.PREF_REAL_PING_CONCURRENCY,
         AppConfig.PREF_IP_API_URL,
         AppConfig.PREF_PREDICTIVE_BACK

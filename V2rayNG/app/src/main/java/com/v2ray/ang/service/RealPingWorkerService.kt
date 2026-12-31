@@ -113,6 +113,7 @@ class RealPingWorkerService(
 
     /** Read once per batch: the caller refreshed the snapshot right before constructing us. */
     private val testUrl = SettingsManager.getDelayTestUrl()
+    private val timeoutSeconds = SettingsManager.getDelayTestTimeoutSeconds()
 
     private val job = SupervisorJob()
     private val executor: ExecutorService = Executors.newFixedThreadPool(workerCount, RealPingThreadFactory)
@@ -250,7 +251,7 @@ class RealPingWorkerService(
             return retFailure
         }
         return RealPingExecutionLimiter.run(config.configType) {
-            CoreNativeManager.measureOutboundDelay(configResult.content, testUrl)
+            CoreNativeManager.measureOutboundDelay(configResult.content, testUrl, timeoutSeconds)
         }
     }
 

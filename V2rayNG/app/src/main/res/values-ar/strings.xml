@@ -265,6 +265,7 @@
     <string name="title_pref_dns_hosts">تعيينات مضيفي DNS (التنسيق: domain:address,…)</string>
 
     <string name="title_pref_delay_test_url">عنوان URL لاختبار التأخير الحقيقي</string>
+    <string name="title_pref_delay_test_timeout_ms">مهلة اختبار التأخير الحقيقي (مللي ثانية)</string>
     <string name="title_pref_real_ping_concurrency">اختبارات تأخير حقيقي متزامنة</string>
 
     <string name="title_pref_ip_api_url">عنوان URL لاختبار معلومات الاتصال الحالي</string>

@@ -1,5 +1,5 @@
 diff --git a/libv2ray_main.go b/libv2ray_main.go
-index 82a4eca..4d926e9 100644
+index f077023..285ba0e 100644
 --- a/libv2ray_main.go
 +++ b/libv2ray_main.go
 @@ -145,7 +145,7 @@ func (x *CoreController) StartLoop(configContent string, tunFd int32) error {
@@ -12,10 +12,10 @@ index 82a4eca..4d926e9 100644
  	x.queueNotification(true)
  	return nil
 diff --git a/libv2ray_utils.go b/libv2ray_utils.go
-index b1c026e..2582645 100644
+index 4059238..542f16f 100644
 --- a/libv2ray_utils.go
 +++ b/libv2ray_utils.go
-@@ -7,10 +7,12 @@ import (
+@@ -7,11 +7,13 @@ import (
  	"io"
  	"net"
  	"net/http"
@@ -24,16 +24,13 @@ index b1c026e..2582645 100644
  	"strings"
  	"time"
  
+ 	corestats "github.com/xtls/xray-core/app/stats"
 +	xctx "github.com/xtls/xray-core/common/ctx"
  	corenet "github.com/xtls/xray-core/common/net"
  	"github.com/xtls/xray-core/common/serial"
  	core "github.com/xtls/xray-core/core"
-@@ -18,10 +20,10 @@ import (
- 	coreserial "github.com/xtls/xray-core/infra/conf/serial"
- )
- 
--const delayProbeTimeout = 12 * time.Second
-+const delayProbeTimeout = 3 * time.Second
+@@ -29,7 +31,7 @@ func resolveDelayTimeout(timeoutSec int64) time.Duration {
+ }
  
  // QueryAllOutboundTrafficStats retrieves and resets all outbound traffic counters.
 -// Returns a single-line text in format: tag,direction,value;tag,direction,value;
@@ -41,7 +38,7 @@ index b1c026e..2582645 100644
  // Returns an empty string if the stats manager is not initialized or no counters exist.
  func (x *CoreController) QueryAllOutboundTrafficStats() string {
  	x.mu.Lock()
-@@ -34,18 +36,21 @@ func (x *CoreController) QueryAllOutboundTrafficStats() string {
+@@ -42,18 +44,21 @@ func (x *CoreController) QueryAllOutboundTrafficStats() string {
  
  	x.stats.VisitCounters(func(name string, counter corestats.Counter) bool {
  		parts := strings.Split(name, ">>>")
@@ -67,18 +64,16 @@ index b1c026e..2582645 100644
  		b.WriteByte(',')
  		b.WriteString(direct)
  		b.WriteByte(',')
-@@ -57,8 +62,8 @@ func (x *CoreController) QueryAllOutboundTrafficStats() string {
+@@ -65,7 +70,7 @@ func (x *CoreController) QueryAllOutboundTrafficStats() string {
  }
  
  // MeasureDelay measures network latency to a specified URL through the current core instance
 -// Uses a 12-second timeout context and returns the round-trip time in milliseconds
--// An error is returned if the connection fails or returns an unexpected status
-+// Uses a 3-second timeout bound to the core lifecycle and returns the round-trip time in milliseconds
-+// An error is returned if the core is not running, the connection fails, or the response status is unexpected
- func (x *CoreController) MeasureDelay(url string) (int64, error) {
++// Returns the round-trip time in milliseconds
+ // An error is returned if the connection fails or returns an unexpected status
+ func (x *CoreController) MeasureDelay(url string, timeoutSec int64) (int64, error) {
  	x.mu.Lock()
- 	instance := x.instance
-@@ -131,6 +136,9 @@ func newProbeInstance(ctx context.Context, configContent string) (*core.Instance
+@@ -139,6 +144,9 @@ func newProbeInstance(ctx context.Context, configContent string) (*core.Instance
  
  // measureInstDelay measures the delay for an instance to a given URL
  func measureInstDelay(ctx context.Context, inst *core.Instance, url string) (int64, error) {
@@ -88,7 +83,7 @@ index b1c026e..2582645 100644
  	if url == "" {
  		url = "https://www.google.com/generate_204"
  	}
-@@ -160,7 +168,7 @@ func measureInstDelay(ctx context.Context, inst *core.Instance, url string) (int
+@@ -168,7 +176,7 @@ func measureInstDelay(ctx context.Context, inst *core.Instance, url string) (int
  
  	defer tr.CloseIdleConnections()
  

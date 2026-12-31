@@ -92,6 +92,10 @@ class SettingsViewModel @Inject constructor(
     private suspend fun onTextChanged(pref: StringPref, value: String) {
         val text = value.trim()
         val normalized = when (pref) {
+            StringPref.DELAY_TEST_TIMEOUT_MS -> text.toLongOrNull()
+                ?.takeIf { it > 0 }
+                ?.coerceAtMost(AppConfig.DELAY_TEST_MAX_TIMEOUT_MS)
+                ?.toString() ?: pref.default
             StringPref.OBS_LEAST_PING_INTERVAL,
             StringPref.OBS_LEAST_LOAD_INTERVAL,
             StringPref.OBS_LEAST_LOAD_TIMEOUT -> validDuration(text) ?: return

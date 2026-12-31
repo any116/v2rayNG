@@ -331,6 +331,12 @@ object SettingsManager {
         }
     }
 
+    fun getDelayTestTimeoutSeconds(): Long {
+        val timeoutMs = Prefs.string(AppConfig.PREF_DELAY_TEST_TIMEOUT_MS)?.toLongOrNull()
+            ?.takeIf { it > 0 } ?: AppConfig.DELAY_TEST_TIMEOUT_MS
+        return (timeoutMs.coerceAtMost(AppConfig.DELAY_TEST_MAX_TIMEOUT_MS) + 999L) / 1_000L
+    }
+
     /** Clamped to 1..128; the stored value is user editable text. */
     fun getRealPingConcurrency(): Int {
         val value = Prefs.string(AppConfig.PREF_REAL_PING_CONCURRENCY)?.toIntOrNull() ?: 16

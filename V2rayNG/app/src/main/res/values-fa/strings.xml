@@ -265,6 +265,7 @@
     <string name="title_pref_dns_hosts">نگاشت‌های میزبان DNS (قالب: domain:address,…)</string>
 
     <string name="title_pref_delay_test_url">URL آزمایش تأخیر واقعی</string>
+    <string name="title_pref_delay_test_timeout_ms">مهلت آزمایش تأخیر واقعی (میلی‌ثانیه)</string>
     <string name="title_pref_real_ping_concurrency">آزمایش‌های هم‌زمان تأخیر واقعی</string>
 
     <string name="title_pref_ip_api_url">URL آزمایش اطلاعات اتصال فعلی</string>
