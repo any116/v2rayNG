@@ -132,7 +132,7 @@
     <string name="server_lab_masque_warp_address">عناوين نفق WARP (مفصولة بفواصل)</string>
     <string name="server_lab_masque_warp_address_error">أدخل عنوان IPv4 صالحاً واحداً وعنوان IPv6 صالحاً واحداً كحد أقصى</string>
     <string name="server_lab_masque_warp_auth_error">لا يمكن لـ WARP عبر MASQUE استخدام اسم مستخدم أو كلمة مرور</string>
-    <string name="server_lab_xdrive_remote_folder">remoteFolder</string>
+    <string name="server_lab_xdrive_endpoint">endpoint</string>
     <string name="server_lab_xdrive_service_google_drive" translatable="false">google-drive</string>
     <string name="server_lab_xdrive_secrets">بيانات اعتماد XDRIVE (مفصولة بفواصل)</string>
     <string name="server_lab_xdrive_google_drive_secrets_hint">Google Drive: ClientID, ClientSecret, RefreshToken</string>

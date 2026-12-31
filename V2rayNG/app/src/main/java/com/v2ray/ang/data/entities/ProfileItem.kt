@@ -67,11 +67,12 @@ data class ProfileItem(
     var masqueWarpPrivateKey: String? = null,
     var masqueWarpPublicKey: String? = null,
     var masqueWarpAddress: String? = null,
-    var remoteFolder: String? = null,
+    var endpoint: String? = null,
     var service: String? = null,
     var secrets: String? = null,
     var template: String? = null,
     var s3: String? = null,
+    var db: String? = null,
     var xdriveExtra: String? = null,
     var finalMask: String? = null,
 

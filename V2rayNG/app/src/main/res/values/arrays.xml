@@ -42,6 +42,7 @@
         <item>local</item>
         <item>@string/server_lab_xdrive_service_google_drive</item>
         <item>s3</item>
+        <item>db</item>
         <item>template</item>
     </string-array>
 

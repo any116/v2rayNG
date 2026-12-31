@@ -3,12 +3,14 @@ package com.v2ray.ang.ui.server
 import androidx.annotation.StringRes
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.TLS
+import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_DB
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_GOOGLE_DRIVE
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_S3
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_TEMPLATE
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
+import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.ui.base.BaseText
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.MultiplexPolicy
@@ -146,11 +148,14 @@ internal object ServerValidator {
             if (configType != EConfigType.VLESS) {
                 errors[ServerField.NETWORK] = R.string.server_lab_xdrive_vless_error
             }
+            if (form.streamSecurity == AppConfig.REALITY) {
+                errors[ServerField.STREAM_SECURITY] = R.string.server_lab_xdrive_security_error
+            }
             if (form.service !in XdriveConfigValidator.services) {
                 errors[ServerField.SERVICE] = R.string.server_lab_xdrive_service_error
             }
-            if (form.service != XDRIVE_SERVICE_TEMPLATE && form.remoteFolder.isBlank()) {
-                errors[ServerField.REMOTE_FOLDER] = R.string.server_lab_xdrive_remote_folder
+            if (form.service != XDRIVE_SERVICE_TEMPLATE && form.endpoint.isBlank()) {
+                errors[ServerField.ENDPOINT] = R.string.server_lab_xdrive_endpoint
             }
             if (configType == EConfigType.VLESS &&
                 (form.encryption.isBlank() || form.encryption.equals("none", ignoreCase = true))
@@ -169,14 +174,27 @@ internal object ServerValidator {
                     }
                 }
                 XDRIVE_SERVICE_S3 -> {
+                    if (!XdriveConfigValidator.isValidS3Endpoint(form.endpoint)) {
+                        errors[ServerField.ENDPOINT] = R.string.server_lab_xdrive_s3_endpoint_error
+                    }
                     if (!XdriveConfigValidator.isValidS3(form.s3)) {
                         errors[ServerField.S3] = R.string.server_lab_xdrive_s3_error
                     }
                     if (secrets != null && !XdriveConfigValidator.isValidS3Secrets(secrets)) {
                         errors[ServerField.SECRETS] = R.string.server_lab_xdrive_s3_secrets_error
                     }
-                    if (!XdriveConfigValidator.isValidS3RemoteFolder(form.remoteFolder)) {
-                        errors[ServerField.REMOTE_FOLDER] = R.string.server_lab_xdrive_s3_remote_folder_error
+                }
+                XDRIVE_SERVICE_DB -> {
+                    val type = XdriveConfigValidator.dbType(form.endpoint)
+                    if (type == null) {
+                        errors[ServerField.ENDPOINT] = R.string.server_lab_xdrive_db_endpoint_error
+                    } else {
+                        if (secrets != null && !XdriveConfigValidator.isValidDbSecrets(type, secrets)) {
+                            errors[ServerField.SECRETS] = R.string.server_lab_xdrive_db_secrets_error
+                        }
+                        if (!XdriveConfigValidator.isValidDb(type, form.db)) {
+                            errors[ServerField.DB] = R.string.server_lab_xdrive_db_error
+                        }
                     }
                 }
                 XDRIVE_SERVICE_TEMPLATE -> {
@@ -191,6 +209,14 @@ internal object ServerValidator {
         }
         if (form.finalMask.isNotBlank() && JsonUtil.parseString(form.finalMask) == null) {
             errors[ServerField.FINAL_MASK] = R.string.server_lab_final_mask
+        } else if (form.network == NetworkType.XDRIVE.type &&
+            !XdriveConfigValidator.isValidFinalMask(
+                form.finalMask.nullIfBlank(),
+                h3 = XdriveConfigValidator.usesH3(form.streamSecurity, form.alpn),
+                googleDrive = form.service == XDRIVE_SERVICE_GOOGLE_DRIVE
+            )
+        ) {
+            errors[ServerField.FINAL_MASK] = R.string.server_lab_xdrive_final_mask_error
         }
         if (form.network == NetworkType.XDRIVE.type && form.flow.isNotBlank()) {
             errors[ServerField.FLOW] = R.string.server_lab_xdrive_flow_error

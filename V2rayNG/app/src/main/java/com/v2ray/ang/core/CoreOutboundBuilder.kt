@@ -76,11 +76,17 @@ object CoreOutboundBuilder {
     private fun isUsableXdriveProfile(profileItem: ProfileItem): Boolean {
         if (profileItem.configType != EConfigType.VLESS) return false
         if (profileItem.method.isNullOrBlank() || profileItem.method.equals("none", ignoreCase = true)) return false
-        if (!profileItem.flow.isNullOrBlank()) return false
+        if (!profileItem.flow.isNullOrBlank() || profileItem.security == AppConfig.REALITY) return false
 
         val service = profileItem.service ?: return false
+        val h3 = XdriveConfigValidator.usesH3(profileItem.security, profileItem.alpn)
+        if (!XdriveConfigValidator.isValidFinalMask(
+                profileItem.finalMask, h3, service == AppConfig.XDRIVE_SERVICE_GOOGLE_DRIVE
+            )) {
+            return false
+        }
         if (service !in XdriveConfigValidator.services) return false
-        if (service != AppConfig.XDRIVE_SERVICE_TEMPLATE && profileItem.remoteFolder.isNullOrBlank()) return false
+        if (service != AppConfig.XDRIVE_SERVICE_TEMPLATE && profileItem.endpoint.isNullOrBlank()) return false
 
         val credentials = if (XdriveConfigValidator.usesSecrets(service)) {
             XdriveConfigValidator.parseSecrets(profileItem.secrets) ?: return false
@@ -89,9 +95,14 @@ object CoreOutboundBuilder {
         }
         return when (service) {
             AppConfig.XDRIVE_SERVICE_GOOGLE_DRIVE -> XdriveConfigValidator.isValidGoogleDriveSecrets(credentials)
-            AppConfig.XDRIVE_SERVICE_S3 -> XdriveConfigValidator.isValidS3(profileItem.s3) &&
-                XdriveConfigValidator.isValidS3Secrets(credentials) &&
-                XdriveConfigValidator.isValidS3RemoteFolder(profileItem.remoteFolder)
+            AppConfig.XDRIVE_SERVICE_S3 -> XdriveConfigValidator.isValidS3Endpoint(profileItem.endpoint) &&
+                XdriveConfigValidator.isValidS3(profileItem.s3) &&
+                XdriveConfigValidator.isValidS3Secrets(credentials)
+            AppConfig.XDRIVE_SERVICE_DB -> {
+                val type = XdriveConfigValidator.dbType(profileItem.endpoint) ?: return false
+                XdriveConfigValidator.isValidDb(type, profileItem.db) &&
+                    XdriveConfigValidator.isValidDbSecrets(type, credentials)
+            }
             AppConfig.XDRIVE_SERVICE_TEMPLATE -> XdriveConfigValidator.isValidTemplate(profileItem.template)
             else -> true
         }
@@ -503,7 +514,7 @@ object CoreOutboundBuilder {
                         ?: return null
                 } ?: OutboundBean.StreamSettingsBean.XdriveSettingsBean()
                 settings.service = service
-                settings.remoteFolder = profileItem.remoteFolder.nullIfBlank()
+                settings.endpoint = profileItem.endpoint.nullIfBlank()
                 if (XdriveConfigValidator.usesSecrets(service)) {
                     settings.secrets = (XdriveConfigValidator.parseSecrets(profileItem.secrets) ?: return null)
                         .takeIf { it.isNotEmpty() }
@@ -511,6 +522,7 @@ object CoreOutboundBuilder {
                 when (service) {
                     AppConfig.XDRIVE_SERVICE_TEMPLATE -> settings.template = JsonUtil.parseString(profileItem.template)
                     AppConfig.XDRIVE_SERVICE_S3 -> settings.s3 = JsonUtil.parseString(profileItem.s3)
+                    AppConfig.XDRIVE_SERVICE_DB -> settings.db = JsonUtil.parseString(profileItem.db)
                 }
                 streamSettings.xdriveSettings = settings
             }
@@ -652,6 +664,7 @@ object CoreOutboundBuilder {
             profileItem.insecure == true && profileItem.pinnedCA256.isNullOrEmpty()
         val sni = if (profileItem.sni.isNullOrEmpty()) {
             when {
+                profileItem.network == NetworkType.XDRIVE.type -> null
                 !sniExt.isNullOrBlank() && Utils.isDomainName(sniExt) -> sniExt
                 !profileItem.server.isNullOrBlank() && Utils.isDomainName(profileItem.server) -> profileItem.server
                 else -> sniExt

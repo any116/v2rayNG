@@ -132,7 +132,7 @@
     <string name="server_lab_masque_warp_address">WARP টানেলের ঠিকানা (কমা দিয়ে পৃথক)</string>
     <string name="server_lab_masque_warp_address_error">সর্বাধিক একটি বৈধ IPv4 এবং একটি বৈধ IPv6 ঠিকানা লিখুন</string>
     <string name="server_lab_masque_warp_auth_error">MASQUE-এর মাধ্যমে WARP ব্যবহারকারীর নাম বা পাসওয়ার্ড ব্যবহার করতে পারে না</string>
-    <string name="server_lab_xdrive_remote_folder">remoteFolder</string>
+    <string name="server_lab_xdrive_endpoint">endpoint</string>
     <string name="server_lab_xdrive_service_google_drive" translatable="false">google-drive</string>
     <string name="server_lab_xdrive_secrets">XDRIVE-এর পরিচয়পত্র (কমা দিয়ে আলাদা করুন)</string>
     <string name="server_lab_xdrive_google_drive_secrets_hint">Google Drive: ClientID, ClientSecret, RefreshToken</string>

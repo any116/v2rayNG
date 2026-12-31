@@ -4,6 +4,8 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.text.TextRange
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.repository.toProfileItem
+import com.v2ray.ang.data.repository.toServerFormData
 import com.v2ray.ang.enums.profile.EConfigType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -76,7 +78,7 @@ class ServerEditorStateTest {
             maxPacketSize = 1100
         }
         val editor = ServerEditorState()
-        editor.initialize(ServerForm.from(initial), "")
+        editor.initialize(initial.toServerFormData(), "")
         editor[ServerField.MIN_PACKET_SIZE].setTextAndPlaceCursorAtEnd("700")
         editor[ServerField.MAX_PACKET_SIZE].setTextAndPlaceCursorAtEnd("1000")
         val saved = checkNotNull(with(ServerEditorState.Saver) { saverScope.save(editor) })
@@ -94,7 +96,7 @@ class ServerEditorStateTest {
     fun disablingObfsClearsCredentialsAndPacketSizesAcrossRestoration() {
         val initial = ProfileItem(configType = EConfigType.HYSTERIA2).apply { obfs = "gecko" }
         val editor = ServerEditorState()
-        editor.initialize(ServerForm.from(initial), "")
+        editor.initialize(initial.toServerFormData(), "")
         assertEquals("512", editor.text(ServerField.MIN_PACKET_SIZE))
         assertEquals("1200", editor.text(ServerField.MAX_PACKET_SIZE))
 
@@ -132,7 +134,7 @@ class ServerEditorStateTest {
             maxPacketSize = 1100
         }
         val editor = ServerEditorState()
-        editor.initialize(ServerForm.from(initial), "")
+        editor.initialize(initial.toServerFormData(), "")
 
         editor.selectObfs("salamander")
         val saved = checkNotNull(with(ServerEditorState.Saver) { saverScope.save(editor) })

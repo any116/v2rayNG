@@ -132,7 +132,7 @@
     <string name="server_lab_masque_warp_address">WARP 通道位址（以逗號分隔）</string>
     <string name="server_lab_masque_warp_address_error">請輸入最多一個有效的 IPv4 位址和一個有效的 IPv6 位址</string>
     <string name="server_lab_masque_warp_auth_error">透過 MASQUE 使用 WARP 不可使用使用者名稱或密碼</string>
-    <string name="server_lab_xdrive_remote_folder">remoteFolder</string>
+    <string name="server_lab_xdrive_endpoint">endpoint</string>
     <string name="server_lab_xdrive_service">XDRIVE 服務</string>
     <string name="server_lab_xdrive_service_google_drive" translatable="false">google-drive</string>
     <string name="server_lab_xdrive_secrets">XDRIVE 憑證資料（以半形逗號分隔）</string>

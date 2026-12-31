@@ -1,7 +1,9 @@
 package com.v2ray.ang.fmt
 
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.data.entities.ProfileItem
 import com.v2ray.ang.enums.profile.EConfigType
+import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.extension.network.hostWithoutBrackets
 import com.v2ray.ang.util.Utils
 import java.net.URI
@@ -29,6 +31,10 @@ object VlessFmt : FmtBase() {
         config.method = queryParam["encryption"] ?: "none"
 
         getItemFromQuery(config, queryParam)
+        if (config.network == NetworkType.XDRIVE.type &&
+            config.service != AppConfig.XDRIVE_SERVICE_TEMPLATE &&
+            config.endpoint.isNullOrBlank()
+        ) return null
 
         return config
     }

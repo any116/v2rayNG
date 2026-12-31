@@ -16,6 +16,7 @@ import com.v2ray.ang.AppConfig.HYSTERIA2_GECKO_MAX_PACKET_SIZE
 import com.v2ray.ang.AppConfig.HYSTERIA2_GECKO_MIN_PACKET_SIZE
 import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_GECKO
 import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_NONE
+import com.v2ray.ang.enums.profile.NetworkType
 import com.v2ray.ang.extension.collection.moveItem
 import com.v2ray.ang.ui.components.StringOptions
 import com.v2ray.ang.ui.components.restoreTextField
@@ -119,7 +120,9 @@ internal class ServerEditorState private constructor(
                 chainMembers = members.map { ChainMember(it.id, it.remarks.text.toString()) }
             )
         ) { form, field -> field.set(form, text(field)) }
-        return ServerEditorSnapshot(form, rawContent.text.toString())
+        // Keep the draft flow for switching back, but do not submit a hidden field.
+        val submitted = if (form.network == NetworkType.XDRIVE.type) form.copy(flow = "") else form
+        return ServerEditorSnapshot(submitted, rawContent.text.toString())
     }
 
     fun addChainMember() {
@@ -176,6 +179,8 @@ internal class ServerEditorState private constructor(
             }
             // New optional fields must not discard an older restored draft.
             val optionalFields = setOf(
+                ServerField.ENDPOINT,
+                ServerField.DB,
                 ServerField.XDRIVE_EXTRA
             )
             if (ServerField.entries.any { it !in optionalFields && it !in restored }) return null

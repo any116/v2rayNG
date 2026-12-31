@@ -132,7 +132,7 @@
     <string name="server_lab_masque_warp_address">Địa chỉ đường hầm WARP (phân tách bằng dấu phẩy)</string>
     <string name="server_lab_masque_warp_address_error">Nhập tối đa một địa chỉ IPv4 hợp lệ và một địa chỉ IPv6 hợp lệ</string>
     <string name="server_lab_masque_warp_auth_error">WARP qua MASQUE không thể dùng tên người dùng hoặc mật khẩu</string>
-    <string name="server_lab_xdrive_remote_folder">remoteFolder</string>
+    <string name="server_lab_xdrive_endpoint">endpoint</string>
     <string name="server_lab_xdrive_service_google_drive" translatable="false">google-drive</string>
     <string name="server_lab_xdrive_secrets">Thông tin xác thực XDRIVE (phân cách bằng dấu phẩy)</string>
     <string name="server_lab_xdrive_google_drive_secrets_hint">Google Drive: ClientID, ClientSecret, RefreshToken</string>

@@ -10,6 +10,7 @@ import com.v2ray.ang.AppConfig.REALITY
 import com.v2ray.ang.AppConfig.TLS
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_ADDRESS_V4
 import com.v2ray.ang.AppConfig.WIREGUARD_LOCAL_MTU
+import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_DB
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_LOCAL
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_S3
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_TEMPLATE
@@ -103,7 +104,7 @@ internal fun ServerFormData.toProfileItem(initial: ProfileItem, configType: ECon
         masqueWarpPrivateKey = if (isMasque && masqueWarpEnabled) masqueWarpPrivateKey.nullIfBlank() else null,
         masqueWarpPublicKey = if (isMasque && masqueWarpEnabled) masqueWarpPublicKey.nullIfBlank() else null,
         masqueWarpAddress = if (isMasque && masqueWarpEnabled) masqueWarpAddress.nullIfBlank() else null,
-        remoteFolder = if (isXdrive) remoteFolder.nullIfBlank() else null,
+        endpoint = if (isXdrive) endpoint.nullIfBlank() else null,
         service = if (isXdrive) service.nullIfBlank() else null,
         secrets = if (isXdrive && XdriveConfigValidator.usesSecrets(service)) {
             secrets.trim().nullIfBlank()
@@ -112,6 +113,7 @@ internal fun ServerFormData.toProfileItem(initial: ProfileItem, configType: ECon
         },
         template = if (isXdrive && service == XDRIVE_SERVICE_TEMPLATE) template.nullIfBlank() else null,
         s3 = if (isXdrive && service == XDRIVE_SERVICE_S3) s3.nullIfBlank() else null,
+        db = if (isXdrive && service == XDRIVE_SERVICE_DB) db.nullIfBlank() else null,
         xdriveExtra = if (isXdrive) xdriveExtra.nullIfBlank() else null,
         finalMask = finalMask.nullIfBlank(),
         seed = seed.nullIfBlank(),
@@ -194,11 +196,12 @@ internal fun ProfileItem.toServerFormData(): ServerFormData {
             masqueWarpPrivateKey = this.masqueWarpPrivateKey.orEmpty(),
             masqueWarpPublicKey = this.masqueWarpPublicKey.orEmpty(),
             masqueWarpAddress = this.masqueWarpAddress.orEmpty(),
-            remoteFolder = this.remoteFolder.orEmpty(),
+            endpoint = this.endpoint.orEmpty(),
             service = this.service ?: XDRIVE_SERVICE_LOCAL,
             secrets = this.secrets.orEmpty(),
             template = this.template.orEmpty(),
             s3 = this.s3.orEmpty(),
+            db = this.db.orEmpty(),
             xdriveExtra = this.xdriveExtra.orEmpty(),
             finalMask = this.finalMask.orEmpty(),
             seed = this.seed.orEmpty(),

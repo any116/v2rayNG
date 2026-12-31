@@ -132,7 +132,7 @@
     <string name="server_lab_masque_warp_address">Адреса туннеля WARP (через запятую)</string>
     <string name="server_lab_masque_warp_address_error">Введите не более одного корректного IPv4- и одного корректного IPv6-адреса</string>
     <string name="server_lab_masque_warp_auth_error">WARP через MASQUE нельзя использовать с именем пользователя или паролем</string>
-    <string name="server_lab_xdrive_remote_folder">remoteFolder</string>
+    <string name="server_lab_xdrive_endpoint">endpoint</string>
     <string name="server_lab_xdrive_service_google_drive" translatable="false">google-drive</string>
     <string name="server_lab_xdrive_secrets">Учётные данные XDRIVE (через запятую)</string>
     <string name="server_lab_xdrive_google_drive_secrets_hint">Google Drive: ClientID, ClientSecret, RefreshToken</string>

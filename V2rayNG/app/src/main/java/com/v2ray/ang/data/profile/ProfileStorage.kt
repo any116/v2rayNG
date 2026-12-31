@@ -19,8 +19,8 @@ internal object ProfilePayloadCodec {
         "password", "method", "flow", "multiplex", "username", "network", "headerType", "host", "path",
         "seed", "kcpMtu", "kcpTti", "quicSecurity", "quicKey", "mode", "serviceName",
         "authority", "xhttpMode", "xhttpExtra", "masqueHeaders", "masqueWarp", "masqueWarpPrivateKey",
-        "masqueWarpPublicKey", "masqueWarpAddress", "remoteFolder", "service", "secrets",
-        "template", "s3", "xdriveExtra",
+        "masqueWarpPublicKey", "masqueWarpAddress", "endpoint", "service", "secrets",
+        "template", "s3", "db", "xdriveExtra",
         "finalMask", "security", "sni", "alpn",
         "fingerPrint", "insecure", "echConfigList", "verifyPeerCertByName", "pinnedCA256",
         "publicKey", "shortId", "spiderX", "mldsa65Verify", "secretKey", "preSharedKey",
@@ -33,6 +33,7 @@ internal object ProfilePayloadCodec {
     )
 
     private val retiredFields = setOf(
+        "remoteFolder",
         "segmentBytes", "flushIntervalMs", "pollIntervalMs", "maxPollIntervalMs",
         "sessionTtlSeconds", "concurrency", "eagerWindowMs", "holeTimeoutMs",
     )

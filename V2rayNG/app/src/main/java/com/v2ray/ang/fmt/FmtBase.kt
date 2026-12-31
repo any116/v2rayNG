@@ -8,6 +8,7 @@ import com.v2ray.ang.extension.network.hostWithoutBrackets
 import com.v2ray.ang.extension.text.nullIfBlank
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.Utils
+import com.v2ray.ang.util.XdriveConfigValidator
 import java.net.URI
 
 open class FmtBase {
@@ -76,11 +77,12 @@ open class FmtBase {
         config.path = queryParam["path"]
 
         if (config.network == NetworkType.XDRIVE.type) {
-            config.remoteFolder = queryParam["remoteFolder"]
+            config.endpoint = queryParam["endpoint"].nullIfBlank()
             config.service = queryParam["service"]
             config.secrets = queryParam["secrets"]
             config.template = queryParam["template"]
             config.s3 = queryParam["s3"]
+            config.db = queryParam["db"]
             config.xdriveExtra = queryParam["extra"]
         }
 
@@ -189,13 +191,16 @@ open class FmtBase {
             }
 
             NetworkType.XDRIVE -> {
-                config.remoteFolder.nullIfBlank()?.let { dicQuery["remoteFolder"] = it }
+                config.endpoint.nullIfBlank()?.let { dicQuery["endpoint"] = it }
                 config.service.nullIfBlank()?.let { dicQuery["service"] = it }
-                config.secrets.nullIfBlank()?.let { dicQuery["secrets"] = it }
-                config.template.nullIfBlank()?.let { dicQuery["template"] = it }
                 config.xdriveExtra.nullIfBlank()?.let { dicQuery["extra"] = it }
-                if (config.service == AppConfig.XDRIVE_SERVICE_S3) {
-                    config.s3.nullIfBlank()?.let { dicQuery["s3"] = it }
+                if (XdriveConfigValidator.usesSecrets(config.service.orEmpty())) {
+                    config.secrets.nullIfBlank()?.let { dicQuery["secrets"] = it }
+                }
+                when (config.service) {
+                    AppConfig.XDRIVE_SERVICE_TEMPLATE -> config.template.nullIfBlank()?.let { dicQuery["template"] = it }
+                    AppConfig.XDRIVE_SERVICE_S3 -> config.s3.nullIfBlank()?.let { dicQuery["s3"] = it }
+                    AppConfig.XDRIVE_SERVICE_DB -> config.db.nullIfBlank()?.let { dicQuery["db"] = it }
                 }
             }
 

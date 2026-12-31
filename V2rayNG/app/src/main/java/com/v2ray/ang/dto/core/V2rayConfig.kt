@@ -286,7 +286,7 @@ data class V2rayConfig(
             )
 
             data class XdriveSettingsBean(
-                var remoteFolder: String? = null,
+                var endpoint: String? = null,
                 var service: String? = null,
                 var secrets: List<String>? = null,
                 var concurrency: Long? = null,
@@ -299,7 +299,8 @@ data class V2rayConfig(
                 var holeTimeoutMs: Long? = null,
                 var xmux: JsonObject? = null,
                 var template: JsonObject? = null,
-                var s3: JsonObject? = null
+                var s3: JsonObject? = null,
+                var db: JsonObject? = null
             )
 
             //https://xtls.github.io/config/transport.html#finalmaskobject

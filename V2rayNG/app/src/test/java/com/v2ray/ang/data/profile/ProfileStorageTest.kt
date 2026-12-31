@@ -120,7 +120,7 @@ internal class ProfileStorageTest {
     fun xdriveServiceFieldsRoundTripThroughThePayload() {
         val original = profile("xdrive", type = EConfigType.VLESS).apply {
             network = NetworkType.XDRIVE.type
-            remoteFolder = "folder"
+            endpoint = "folder"
             service = "template"
             secrets = "user, pass"
             template = "{\"put\":{\"url\":\"https://storage.example/{name}\"}}"
@@ -128,7 +128,7 @@ internal class ProfileStorageTest {
 
         val restored = original.toMetadataItem().merge(original.toPayloadItem())
 
-        assertEquals(original.remoteFolder, restored.remoteFolder)
+        assertEquals(original.endpoint, restored.endpoint)
         assertEquals(original.service, restored.service)
         assertEquals(original.secrets, restored.secrets)
         assertEquals(original.template, restored.template)
@@ -152,10 +152,10 @@ internal class ProfileStorageTest {
     fun s3SettingsRoundTripAndCanBeClearedFromThePayload() {
         val original = profile("s3", type = EConfigType.VLESS).apply {
             network = NetworkType.XDRIVE.type
-            remoteFolder = "streams/client"
+            endpoint = "https://s3.example.com/bucket"
             service = "s3"
             secrets = "access, secret, token"
-            s3 = """{"endpoint":"https://s3.example.com","bucket":"bucket","pathStyle":true}"""
+            s3 = """{"region":"us-east-1","prefix":"streams/client/"}"""
         }
         val payload = original.toPayloadItem()
         val restored = original.toMetadataItem().merge(payload)
@@ -163,7 +163,7 @@ internal class ProfileStorageTest {
         assertEquals(original.s3, restored.s3)
         assertEquals(original.secrets, restored.secrets)
         assertEquals(original.service, restored.service)
-        assertEquals(original.remoteFolder, restored.remoteFolder)
+        assertEquals(original.endpoint, restored.endpoint)
         assertFalse(original.computeDedupeKey() == original.copy(s3 = "{}").computeDedupeKey())
 
         val cleared = original.copy(service = "local", s3 = null, secrets = null)

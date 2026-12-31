@@ -1,6 +1,8 @@
 package com.v2ray.ang.ui.server
 
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.repository.toProfileItem
+import com.v2ray.ang.data.repository.toServerFormData
 import com.v2ray.ang.enums.profile.EConfigType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -16,7 +18,7 @@ class WireguardFormTest {
             remoteDNS = "9.9.9.9,2620:fe::fe"
         }
 
-        val saved = ServerForm.from(profile).toProfileItem(profile, EConfigType.WIREGUARD)
+        val saved = profile.toServerFormData().toProfileItem(profile, EConfigType.WIREGUARD)
 
         assertEquals(profile.remoteDNS, saved.remoteDNS)
     }

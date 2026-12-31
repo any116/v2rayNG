@@ -19,11 +19,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_GECKO
 import com.v2ray.ang.AppConfig.HYSTERIA2_OBFS_NONE
+import com.v2ray.ang.AppConfig.REALITY
+import com.v2ray.ang.AppConfig.TLS
+import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_DB
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_GOOGLE_DRIVE
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_S3
 import com.v2ray.ang.AppConfig.XDRIVE_SERVICE_TEMPLATE
-import com.v2ray.ang.AppConfig.REALITY
-import com.v2ray.ang.AppConfig.TLS
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
@@ -342,13 +343,14 @@ private fun NetworkFields(
                 R.string.server_lab_xdrive_service, ServerField.SERVICE, editor, options.xdriveServices, fieldErrors
             )
             ServerTextField(
-                R.string.server_lab_xdrive_remote_folder, ServerField.REMOTE_FOLDER,
+                R.string.server_lab_xdrive_endpoint, ServerField.ENDPOINT,
                 editor, fieldErrors
             )
             if (XdriveConfigValidator.usesSecrets(service)) {
                 val hint = when (service) {
                     XDRIVE_SERVICE_GOOGLE_DRIVE -> stringResource(R.string.server_lab_xdrive_google_drive_secrets_hint)
                     XDRIVE_SERVICE_S3 -> stringResource(R.string.server_lab_xdrive_s3_secrets)
+                    XDRIVE_SERVICE_DB -> stringResource(R.string.server_lab_xdrive_db_secrets)
                     else -> null
                 }
                 FormTextField(
@@ -367,6 +369,15 @@ private fun NetworkFields(
                         ?: stringResource(R.string.server_lab_xdrive_s3_hint)
                 )
             }
+            if (service == XDRIVE_SERVICE_DB) {
+                FormTextField(
+                    label = stringResource(R.string.server_lab_xdrive_db),
+                    state = editor[ServerField.DB],
+                    isError = ServerField.DB in fieldErrors,
+                    supportingText = fieldErrors.errorMessage(ServerField.DB)
+                        ?: stringResource(R.string.server_lab_xdrive_db_hint)
+                )
+            }
             if (service == XDRIVE_SERVICE_TEMPLATE) {
                 ServerTextField(
                     R.string.server_lab_xdrive_template, ServerField.TEMPLATE,
@@ -380,6 +391,7 @@ private fun NetworkFields(
                 supportingText = fieldErrors.errorMessage(ServerField.XDRIVE_EXTRA)
                     ?: stringResource(R.string.server_lab_xdrive_extra_hint)
             )
+            ServerTextField(R.string.server_lab_final_mask, ServerField.FINAL_MASK, editor, fieldErrors)
             return@Column
         }
 
@@ -482,10 +494,11 @@ private fun StreamSecurityFields(
     val streamSecurity by remember(editor) {
         derivedStateOf { editor[ServerField.STREAM_SECURITY].text.toString() }
     }
-    val streamSecurityOptions = if (configType == EConfigType.MASQUE) {
-        StringOptions(listOf(TLS))
-    } else {
-        options.streamSecurities
+    val streamSecurityOptions = when {
+        configType == EConfigType.MASQUE -> StringOptions(listOf(TLS))
+        editor.text(ServerField.NETWORK) == NetworkType.XDRIVE.type ->
+            StringOptions(options.streamSecurities.values.filterNot { it == REALITY })
+        else -> options.streamSecurities
     }
     Column(verticalArrangement = Arrangement.spacedBy(ServerDimens.FieldSpacing)) {
         ServerDropdownField(

@@ -3,6 +3,8 @@ package com.v2ray.ang.ui.server
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.data.entities.ProfileItem
+import com.v2ray.ang.data.repository.toProfileItem
+import com.v2ray.ang.data.repository.toServerFormData
 import com.v2ray.ang.enums.profile.EConfigType
 import com.v2ray.ang.enums.profile.NetworkType
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -13,12 +15,12 @@ class XdriveFormTest {
 
     @Test
     fun templateKeepsOptionalFolderAndSecretsWhenSaved() {
-        val form = validTemplateForm(remoteFolder = "folder", secrets = "user, pass")
+        val form = validTemplateForm(endpoint = "folder", secrets = "user, pass")
         val saved = form.toProfileItem(ProfileItem.create(EConfigType.VLESS), EConfigType.VLESS)
 
         assertEquals(NetworkType.XDRIVE.type, saved.network)
         assertEquals(AppConfig.XDRIVE_SERVICE_TEMPLATE, saved.service)
-        assertEquals("folder", saved.remoteFolder)
+        assertEquals("folder", saved.endpoint)
         assertEquals("user, pass", saved.secrets)
         assertEquals(form.template, saved.template)
         assertEquals(null, saved.flow)
@@ -28,7 +30,7 @@ class XdriveFormTest {
     fun templateFolderAndSecretsAreOptional() {
         val errors = ServerValidator.validateForm(
             EConfigType.VLESS,
-            validTemplateForm(remoteFolder = "", secrets = "")
+            validTemplateForm(endpoint = "", secrets = "")
         )
         assertTrue(errors.isEmpty(), errors.toString())
     }
@@ -42,7 +44,7 @@ class XdriveFormTest {
             encryption = "native-encryption",
             network = NetworkType.XDRIVE.type,
             service = AppConfig.XDRIVE_SERVICE_GOOGLE_DRIVE,
-            remoteFolder = "folder-id",
+            endpoint = "folder-id",
             secrets = "client-id, client-secret, refresh-token",
         )
 
@@ -61,13 +63,18 @@ class XdriveFormTest {
     }
 
     @Test
-    fun switchingToXdriveIgnoresTheHiddenFlow() {
-        val form = validTemplateForm().copy(flow = "xtls-rprx-vision")
+    fun switchingToXdriveKeepsTheDraftButSavesWithoutFlow() {
+        val editor = ServerEditorState()
+        editor.initialize(validTemplateForm().copy(network = NetworkType.TCP.type, flow = "xtls-rprx-vision"), "")
+        editor.selectNetwork(NetworkType.XDRIVE.type, null)
+        val form = editor.snapshot().form
         val saved = form.toProfileItem(ProfileItem.create(EConfigType.VLESS), EConfigType.VLESS)
 
+        assertEquals("xtls-rprx-vision", editor.text(ServerField.FLOW))
+        assertEquals("", form.flow)
         assertTrue(ServerValidator.validateForm(EConfigType.VLESS, form).isEmpty())
         assertEquals(null, saved.flow)
-        assertEquals(null, ServerValidator.validateProfile(EConfigType.VLESS, saved))
+        assertTrue(ServerValidator.validateForm(EConfigType.VLESS, saved.toServerFormData()).isEmpty())
     }
 
     @Test
@@ -75,7 +82,7 @@ class XdriveFormTest {
         val nonVlessErrors = ServerValidator.validateForm(EConfigType.VMESS, validTemplateForm())
         val oldServiceErrors = ServerValidator.validateForm(
             EConfigType.VLESS,
-            validTemplateForm(service = "Google Drive", remoteFolder = "folder", secrets = "a, b, c")
+            validTemplateForm(service = "Google Drive", endpoint = "folder", secrets = "a, b, c")
         )
 
         assertEquals(R.string.server_lab_xdrive_vless_error, nonVlessErrors[ServerField.NETWORK])
@@ -95,40 +102,44 @@ class XdriveFormTest {
     fun s3SettingsAndCredentialsSurviveEditing() {
         val form = validS3Form()
         val saved = form.toProfileItem(ProfileItem.create(EConfigType.VLESS), EConfigType.VLESS)
-        val restored = ServerForm.from(saved)
+        val restored = saved.toServerFormData()
 
         assertEquals(AppConfig.XDRIVE_SERVICE_S3, saved.service)
         assertEquals(form.s3, saved.s3)
         assertEquals("access, secret, token", saved.secrets)
-        assertEquals(form.remoteFolder, restored.remoteFolder)
+        assertEquals(form.endpoint, restored.endpoint)
         assertEquals(form.s3, restored.s3)
         assertEquals(form.secrets, restored.secrets)
         assertEquals(null, saved.template)
         assertTrue(ServerValidator.validateForm(EConfigType.VLESS, form).isEmpty())
-        assertEquals(null, ServerValidator.validateProfile(EConfigType.VLESS, saved))
+        assertTrue(ServerValidator.validateForm(EConfigType.VLESS, saved.toServerFormData()).isEmpty())
     }
 
     @Test
     fun s3ValidationIsSharedByFormAndProfile() {
         val cases = listOf(
-            Triple(validS3Form().copy(s3 = "{}"), ServerField.S3, R.string.server_lab_xdrive_s3_error),
+            Triple(
+                validS3Form().copy(s3 = "{\"bucket\":\"bucket\"}"),
+                ServerField.S3,
+                R.string.server_lab_xdrive_s3_error
+            ),
             Triple(
                 validS3Form().copy(secrets = "access, , token"),
                 ServerField.SECRETS,
                 R.string.server_lab_xdrive_s3_secrets_error
             ),
             Triple(
-                validS3Form().copy(remoteFolder = "../streams"),
-                ServerField.REMOTE_FOLDER,
-                R.string.server_lab_xdrive_s3_remote_folder_error
+                validS3Form().copy(endpoint = "../streams"),
+                ServerField.ENDPOINT,
+                R.string.server_lab_xdrive_s3_endpoint_error
             )
         )
         cases.forEach { (form, field, message) ->
             assertEquals(message, ServerValidator.validateForm(EConfigType.VLESS, form)[field])
             val profile = form.toProfileItem(ProfileItem.create(EConfigType.VLESS), EConfigType.VLESS)
             assertEquals(
-                com.v2ray.ang.ui.base.BaseText.of(message),
-                ServerValidator.validateProfile(EConfigType.VLESS, profile)
+                message,
+                ServerValidator.validateForm(EConfigType.VLESS, profile.toServerFormData())[field]
             )
         }
     }
@@ -139,9 +150,12 @@ class XdriveFormTest {
         val saved = form.toProfileItem(ProfileItem.create(EConfigType.VLESS), EConfigType.VLESS)
 
         assertTrue(ServerValidator.validateForm(EConfigType.VLESS, form).isEmpty())
-        assertEquals(form.xdriveExtra, ServerForm.from(saved).xdriveExtra)
+        assertEquals(form.xdriveExtra, saved.toServerFormData().xdriveExtra)
         assertEquals(null, form.copy(xdriveExtra = " ").toProfileItem(saved, EConfigType.VLESS).xdriveExtra)
-        assertEquals(null, form.copy(network = NetworkType.TCP.type).toProfileItem(saved, EConfigType.VLESS).xdriveExtra)
+        assertEquals(
+            null,
+            form.copy(network = NetworkType.TCP.type).toProfileItem(saved, EConfigType.VLESS).xdriveExtra
+        )
         assertEquals(
             R.string.server_lab_xdrive_extra_error,
             ServerValidator.validateForm(EConfigType.VLESS, form.copy(xdriveExtra = "[]"))[ServerField.XDRIVE_EXTRA]
@@ -161,14 +175,29 @@ class XdriveFormTest {
         assertEquals(null, tcp.secrets)
     }
 
+    @Test
+    fun dbOptionsOnlySurviveForDatabaseStorage() {
+        val form = validS3Form().copy(
+            service = AppConfig.XDRIVE_SERVICE_DB,
+            endpoint = "redis://db.example.org/0",
+            secrets = "password",
+            db = """{"prefix":"link-a"}"""
+        )
+        assertTrue(ServerValidator.validateForm(EConfigType.VLESS, form).isEmpty())
+        val saved = form.toProfileItem(ProfileItem.create(EConfigType.VLESS), EConfigType.VLESS)
+        assertEquals(form.db, saved.toServerFormData().db)
+        assertEquals(null, saved.s3)
+        assertEquals(null, validS3Form().toProfileItem(saved, EConfigType.VLESS).db)
+    }
+
     private fun validS3Form() = validTemplateForm(
         service = AppConfig.XDRIVE_SERVICE_S3,
-        remoteFolder = "streams/client/",
+        endpoint = "https://s3.example.com/bucket",
         secrets = "access, secret, token"
-    ).copy(s3 = """{"endpoint":"https://s3.example.com","bucket":"bucket","pathStyle":true}""")
+    ).copy(s3 = """{"region":"us-east-1","prefix":"streams/client/"}""")
 
     private fun validTemplateForm(
-        remoteFolder: String = "",
+        endpoint: String = "",
         secrets: String = "",
         service: String = AppConfig.XDRIVE_SERVICE_TEMPLATE,
         template: String = templateJson(),
@@ -179,7 +208,7 @@ class XdriveFormTest {
         encryption = "native-encryption",
         network = NetworkType.XDRIVE.type,
         service = service,
-        remoteFolder = remoteFolder,
+        endpoint = endpoint,
         secrets = secrets,
         template = template,
     )

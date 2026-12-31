@@ -65,7 +65,7 @@ class CoreOutboundBuilderTest {
         """.trimIndent()
         val profile = xdriveProfile().apply {
             service = AppConfig.XDRIVE_SERVICE_TEMPLATE
-            remoteFolder = "folder"
+            endpoint = "folder"
             secrets = "user, pass"
             this.template = template
         }
@@ -74,7 +74,7 @@ class CoreOutboundBuilderTest {
         CoreOutboundBuilder.populateTransportSettings(stream, profile)
 
         val settings = checkNotNull(stream.xdriveSettings)
-        assertEquals("folder", settings.remoteFolder)
+        assertEquals("folder", settings.endpoint)
         assertEquals(AppConfig.XDRIVE_SERVICE_TEMPLATE, settings.service)
         assertEquals(listOf("user", "pass"), settings.secrets)
         assertEquals(JsonUtil.parseString(template).toString(), settings.template.toString())
@@ -89,7 +89,7 @@ class CoreOutboundBuilderTest {
         val json = checkNotNull(JsonUtil.parseString(JsonUtil.toJson(settings)))
 
         assertEquals(AppConfig.XDRIVE_SERVICE_S3, settings.service)
-        assertEquals("streams/client/", settings.remoteFolder)
+        assertEquals("https://s3.example.com/bucket", settings.endpoint)
         assertEquals(listOf("access", "secret", "token"), settings.secrets)
         assertEquals(JsonUtil.parseString(profile.s3), json.getAsJsonObject("s3"))
         assertNull(settings.template)
@@ -122,6 +122,26 @@ class CoreOutboundBuilderTest {
     }
 
     @Test
+    fun dbTransportKeepsEndpointOptionsAndCredentials() {
+        val profile = xdriveProfile().apply {
+            service = AppConfig.XDRIVE_SERVICE_DB
+            endpoint = "mysql://db.example.org/mydb/objects"
+            secrets = "user, password"
+            db = """{"maxOpenConns":8,"maxIdleConns":4}"""
+        }
+        val outbound = checkNotNull(CoreOutboundBuilder.convert(profile))
+        val settings = checkNotNull(outbound.streamSettings?.xdriveSettings)
+        val json = checkNotNull(JsonUtil.parseString(JsonUtil.toJson(settings)))
+        assertEquals(AppConfig.XDRIVE_SERVICE_DB, settings.service)
+        assertEquals(profile.endpoint, settings.endpoint)
+        assertTrue(!json.has("remoteFolder"))
+        assertNull(settings.template)
+        assertNull(settings.s3)
+        assertEquals(listOf("user", "password"), settings.secrets)
+        assertEquals(JsonUtil.parseString(profile.db), json.getAsJsonObject("db"))
+    }
+
+    @Test
     fun s3SettingsAreNotEmittedForOtherServices() {
         val profile = s3Profile().apply { service = AppConfig.XDRIVE_SERVICE_LOCAL }
         val stream = OutboundBean.StreamSettingsBean()
@@ -135,17 +155,19 @@ class CoreOutboundBuilderTest {
     @Test
     fun invalidS3ProfilesAreNotConvertedIntoCoreOutbounds() {
         assertNotNull(CoreOutboundBuilder.convert(s3Profile().apply { secrets = "access, secret" }))
-        assertNull(CoreOutboundBuilder.convert(s3Profile().apply { s3 = null }))
-        assertNull(CoreOutboundBuilder.convert(s3Profile().apply { s3 = "{}" }))
+        val defaults = checkNotNull(CoreOutboundBuilder.convert(s3Profile().copy(s3 = null)))
+        assertNull(checkNotNull(defaults.streamSettings?.xdriveSettings).s3)
+        assertNotNull(CoreOutboundBuilder.convert(s3Profile().copy(s3 = "{}")))
+        assertNull(CoreOutboundBuilder.convert(s3Profile().apply { s3 = "{\"bucket\":\"bucket\"}" }))
         assertNull(CoreOutboundBuilder.convert(s3Profile().apply { secrets = "access, , token" }))
-        assertNull(CoreOutboundBuilder.convert(s3Profile().apply { remoteFolder = "/streams" }))
+        assertNull(CoreOutboundBuilder.convert(s3Profile().apply { endpoint = "/streams" }))
     }
 
     private fun s3Profile() = xdriveProfile().apply {
         service = AppConfig.XDRIVE_SERVICE_S3
-        remoteFolder = "streams/client/"
+        endpoint = "https://s3.example.com/bucket"
         secrets = "access, secret, token"
-        s3 = """{"endpoint":"https://s3.example.com","region":"us-east-1","bucket":"bucket","pathStyle":true}"""
+        s3 = """{"region":"us-east-1","prefix":"streams/client/"}"""
     }
 
     @Test
